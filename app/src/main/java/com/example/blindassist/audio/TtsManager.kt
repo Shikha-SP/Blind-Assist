@@ -10,28 +10,42 @@ import java.util.Locale
 
 class TtsManager(context: Context) : TextToSpeech.OnInitListener {
 
-    private var tts: TextToSpeech? = TextToSpeech(context.applicationContext, this)
+    private var tts: TextToSpeech? = null
     private var isInitialized = false
-    private val pendingSpeechQueue = mutableListOf<Pair<String, (() -> Unit)?>>()
     private val completionCallbacks = mutableMapOf<String, () -> Unit>()
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    // Queue of (text, isFlush, onComplete) held until TTS is ready
+    private data class PendingItem(val text: String, val flush: Boolean, val onComplete: (() -> Unit)?)
+    private val pendingQueue = mutableListOf<PendingItem>()
+
+    // Called once TTS is initialized — we then replay any queued speech
+    var onReadyCallback: (() -> Unit)? = null
+
+    init {
+        tts = TextToSpeech(context.applicationContext, this)
+    }
+
     override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) {
-            val result = tts?.setLanguage(Locale.US)
-            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                Log.e("TtsManager", "Language US is not supported or missing data")
-            } else {
+        mainHandler.post {
+            if (status == TextToSpeech.SUCCESS) {
+                val result = tts?.setLanguage(Locale.US)
+                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    Log.e("TtsManager", "Language not supported, trying device default")
+                    tts?.setLanguage(Locale.getDefault())
+                }
                 isInitialized = true
                 setupUtteranceListener()
-                // Flush pending speech requests
-                for ((text, callback) in pendingSpeechQueue) {
-                    speakInternal(text, callback)
+                // Flush all pending speech in order
+                for (item in pendingQueue) {
+                    speakInternal(item.text, item.onComplete, item.flush)
                 }
-                pendingSpeechQueue.clear()
+                pendingQueue.clear()
+                // Notify caller that TTS is ready
+                onReadyCallback?.invoke()
+            } else {
+                Log.e("TtsManager", "TTS init failed: $status")
             }
-        } else {
-            Log.e("TtsManager", "TTS Initialization failed with status: $status")
         }
     }
 
@@ -42,63 +56,62 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
             override fun onDone(utteranceId: String?) {
                 utteranceId?.let { id ->
                     val cb = completionCallbacks.remove(id)
-                    cb?.let { mainHandler.post(it) }
+                    if (cb != null) mainHandler.post(cb)
                 }
             }
 
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
-                utteranceId?.let { id ->
-                    completionCallbacks.remove(id)
-                }
+                utteranceId?.let { completionCallbacks.remove(it) }
             }
 
             override fun onError(utteranceId: String?, errorCode: Int) {
-                utteranceId?.let { id ->
-                    completionCallbacks.remove(id)
-                }
+                utteranceId?.let { completionCallbacks.remove(it) }
             }
         })
     }
 
     fun speak(text: String, flush: Boolean = true, onComplete: (() -> Unit)? = null) {
         if (!isInitialized) {
-            if (flush) pendingSpeechQueue.clear()
-            pendingSpeechQueue.add(Pair(text, onComplete))
+            if (flush) pendingQueue.clear()
+            pendingQueue.add(PendingItem(text, flush, onComplete))
             return
         }
         speakInternal(text, onComplete, flush)
     }
 
-    private fun speakInternal(text: String, onComplete: (() -> Unit)?, flush: Boolean = true) {
-        val utteranceId = "utt_${System.currentTimeMillis()}_${(0..1000).random()}"
-        if (onComplete != null) {
-            completionCallbacks[utteranceId] = onComplete
-        }
-        val queueMode = if (flush) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-        tts?.speak(text, queueMode, null, utteranceId)
+    private fun speakInternal(text: String, onComplete: (() -> Unit)?, flush: Boolean) {
+        val uid = "utt_${System.currentTimeMillis()}_${(0..9999).random()}"
+        if (onComplete != null) completionCallbacks[uid] = onComplete
+        val mode = if (flush) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+        tts?.speak(text, mode, null, uid)
     }
 
-    fun speakGreetingAndMenu(onComplete: (() -> Unit)? = null) {
-        speak("Welcome to Blind Assist. What would you like to do today?", flush = true)
-        speak("Option 1. Navigate. Help me get somewhere.", flush = false)
-        speak("Option 2. What's Around Me? Tell me what is around me.", flush = false)
-        speak("Option 3. Ask Blind Assist. Ask me a question.", flush = false)
-        speak("Option 4. Settings.", flush = false)
-        speak("Say 1, 2, 3, or 4 to choose an option, or say repeat to hear the options again.", flush = false, onComplete = onComplete)
+    /**
+     * Speaks the full welcome greeting and menu, then calls [onComplete] when the last
+     * sentence finishes. Safe to call before TTS is ready — will queue automatically.
+     */
+    fun speakGreetingAndMenu(isRepeat: Boolean = false, onComplete: (() -> Unit)? = null) {
+        if (!isRepeat) {
+            speak("Welcome to Blind Assist.", flush = true)
+            speak("What would you like to do today?", flush = false)
+        } else {
+            speak("Here are the options again.", flush = true)
+        }
+        speak("First option. Navigate. Get directions to a destination.", flush = false)
+        speak("Second option. What's Around Me? Discover nearby places and objects.", flush = false)
+        speak("Third option. Ask Blind Assist. Ask any question or get help.", flush = false)
+        speak("Fourth option. Settings. Adjust app preferences.", flush = false)
+        speak("Press and hold anywhere on the screen to speak, then release when done.", flush = false, onComplete = onComplete)
     }
 
     fun stop() {
-        if (isInitialized) {
-            tts?.stop()
-        }
+        tts?.stop()
     }
 
     fun shutdown() {
-        if (isInitialized) {
-            tts?.stop()
-            tts?.shutdown()
-            isInitialized = false
-        }
+        tts?.stop()
+        tts?.shutdown()
+        isInitialized = false
     }
 }

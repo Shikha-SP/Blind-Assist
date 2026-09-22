@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.blindassist.ui.theme.HighContrastBlack
+import com.example.blindassist.ui.theme.HighContrastCyan
 import com.example.blindassist.ui.theme.HighContrastWhite
 import com.example.blindassist.ui.theme.HighContrastYellow
 
@@ -28,6 +29,7 @@ fun PlaceholderScreen(
     title: String,
     message: String,
     onBack: () -> Unit,
+    isListening: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -50,7 +52,20 @@ fun PlaceholderScreen(
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = if (isListening)
+                    "🎤 Listening… release to send"
+                else
+                    "Press and hold anywhere to speak",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Normal,
+                color = if (isListening) HighContrastCyan else HighContrastWhite.copy(alpha = 0.65f),
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
 
             Text(
                 text = message,
