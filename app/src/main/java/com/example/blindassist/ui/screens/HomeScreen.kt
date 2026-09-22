@@ -16,13 +16,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -52,11 +49,11 @@ fun HomeScreen(
         // App Title
         Text(
             text = "Blind Assist",
-            fontSize = 32.sp,
+            fontSize = 34.sp,
             fontWeight = FontWeight.Bold,
             color = HighContrastYellow,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)
+            modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
         )
 
         // Subtitle / Greeting Text
@@ -66,7 +63,17 @@ fun HomeScreen(
             fontWeight = FontWeight.Medium,
             color = HighContrastWhite,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 20.dp)
+            modifier = Modifier.padding(bottom = 12.dp)
+        )
+
+        // Hardware Shortcut Tip
+        Text(
+            text = "🔊 Tip: Press Volume Up to listen | Volume Down to stop",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Normal,
+            color = HighContrastCyan,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(bottom = 16.dp)
         )
 
         // Voice Input Trigger Button
@@ -74,7 +81,7 @@ fun HomeScreen(
             onClick = onVoiceInputRequested,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp),
+                .height(68.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (isListening) HighContrastCyan else HighContrastYellow,
                 contentColor = HighContrastBlack
@@ -82,13 +89,14 @@ fun HomeScreen(
             shape = RoundedCornerShape(12.dp)
         ) {
             Text(
-                text = if (isListening) "🎤 Listening..." else "🎤 Tap for Voice Input",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold
+                text = if (isListening) "🎤 Listening... (Say 1, 2, 3, 4, or Repeat)" else "🎤 Tap or Press Vol Up for Voice Input",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
         // Option 1: Navigate
         MenuOptionButton(
@@ -143,7 +151,7 @@ private fun MenuOptionButton(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .height(100.dp),
+            .height(96.dp),
         colors = CardDefaults.cardColors(
             containerColor = DarkCardSurface
         ),
@@ -153,7 +161,7 @@ private fun MenuOptionButton(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(14.dp),
             verticalArrangement = Arrangement.Center
         ) {
             Text(
@@ -162,10 +170,10 @@ private fun MenuOptionButton(
                 fontWeight = FontWeight.Bold,
                 color = HighContrastYellow
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
-                fontSize = 16.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Normal,
                 color = HighContrastWhite
             )

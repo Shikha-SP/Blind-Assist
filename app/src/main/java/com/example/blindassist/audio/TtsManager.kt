@@ -1,6 +1,8 @@
 package com.example.blindassist.audio
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
@@ -12,6 +14,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     private var isInitialized = false
     private val pendingSpeechQueue = mutableListOf<Pair<String, (() -> Unit)?>>()
     private val completionCallbacks = mutableMapOf<String, () -> Unit>()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
@@ -38,7 +41,8 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
 
             override fun onDone(utteranceId: String?) {
                 utteranceId?.let { id ->
-                    completionCallbacks.remove(id)?.invoke()
+                    val cb = completionCallbacks.remove(id)
+                    cb?.let { mainHandler.post(it) }
                 }
             }
 
@@ -75,12 +79,13 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         tts?.speak(text, queueMode, null, utteranceId)
     }
 
-    fun speakGreetingAndMenu() {
+    fun speakGreetingAndMenu(onComplete: (() -> Unit)? = null) {
         speak("Welcome to Blind Assist. What would you like to do today?", flush = true)
         speak("Option 1. Navigate. Help me get somewhere.", flush = false)
         speak("Option 2. What's Around Me? Tell me what is around me.", flush = false)
         speak("Option 3. Ask Blind Assist. Ask me a question.", flush = false)
         speak("Option 4. Settings.", flush = false)
+        speak("Say 1, 2, 3, or 4 to choose an option, or say repeat to hear the options again.", flush = false, onComplete = onComplete)
     }
 
     fun stop() {

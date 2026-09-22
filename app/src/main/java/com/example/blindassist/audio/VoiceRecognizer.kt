@@ -3,6 +3,8 @@ package com.example.blindassist.audio
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -14,6 +16,7 @@ enum class MenuOption {
     WHATS_AROUND_ME,
     ASK_BLIND_ASSIST,
     SETTINGS,
+    REPEAT,
     UNKNOWN
 }
 
@@ -25,54 +28,72 @@ class VoiceRecognizer(
 
     private var speechRecognizer: SpeechRecognizer? = null
     private var isListening = false
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     init {
-        if (SpeechRecognizer.isRecognitionAvailable(context)) {
-            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context).apply {
-                setRecognitionListener(this@VoiceRecognizer)
+        mainHandler.post {
+            if (SpeechRecognizer.isRecognitionAvailable(context)) {
+                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context.applicationContext).apply {
+                    setRecognitionListener(this@VoiceRecognizer)
+                }
+            } else {
+                Log.e("VoiceRecognizer", "Speech recognition is not available on this device")
             }
         }
     }
 
     fun startListening() {
-        if (isListening) return
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-        }
-        try {
-            speechRecognizer?.startListening(intent)
-            isListening = true
-        } catch (e: Exception) {
-            Log.e("VoiceRecognizer", "Failed to start listening", e)
-            isListening = false
-            onError("Failed to start voice input.")
+        mainHandler.post {
+            if (isListening) return@post
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+            }
+            try {
+                speechRecognizer?.startListening(intent)
+                isListening = true
+                Log.d("VoiceRecognizer", "Started listening")
+            } catch (e: Exception) {
+                Log.e("VoiceRecognizer", "Failed to start listening", e)
+                isListening = false
+                onError("Failed to start voice input.")
+            }
         }
     }
 
     fun stopListening() {
-        if (isListening) {
-            speechRecognizer?.stopListening()
-            isListening = false
+        mainHandler.post {
+            if (isListening) {
+                speechRecognizer?.stopListening()
+                isListening = false
+                Log.d("VoiceRecognizer", "Stopped listening")
+            }
         }
     }
 
     fun destroy() {
-        speechRecognizer?.destroy()
-        speechRecognizer = null
-        isListening = false
+        mainHandler.post {
+            speechRecognizer?.destroy()
+            speechRecognizer = null
+            isListening = false
+        }
     }
 
-    override fun onReadyForSpeech(params: Bundle?) {}
+    override fun onReadyForSpeech(params: Bundle?) {
+        Log.d("VoiceRecognizer", "onReadyForSpeech")
+    }
 
-    override fun onBeginningOfSpeech() {}
+    override fun onBeginningOfSpeech() {
+        Log.d("VoiceRecognizer", "onBeginningOfSpeech")
+    }
 
     override fun onRmsChanged(rmsdB: Float) {}
 
     override fun onBufferReceived(buffer: ByteArray?) {}
 
     override fun onEndOfSpeech() {
+        Log.d("VoiceRecognizer", "onEndOfSpeech")
         isListening = false
     }
 
@@ -81,21 +102,35 @@ class VoiceRecognizer(
         val message = when (error) {
             SpeechRecognizer.ERROR_NO_MATCH -> "No match found"
             SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Speech timeout"
-            else -> "Speech error: $error"
+            SpeechRecognizer.ERROR_AUDIO -> "Audio recording error"
+            SpeechRecognizer.ERROR_CLIENT -> "Client side error"
+            SpeechRecognizer.ERROR_NETWORK -> "Network error"
+            else -> "Speech error code: $error"
         }
-        Log.w("VoiceRecognizer", message)
-        onError(message)
+        Log.w("VoiceRecognizer", "onError: $message ($error)")
+        mainHandler.post { onError(message) }
     }
 
     override fun onResults(results: Bundle?) {
         isListening = false
         val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
         if (!matches.isNullOrEmpty()) {
-            val spokenText = matches[0]
-            val option = parseCommand(spokenText)
-            onResult(option, spokenText)
+            Log.d("VoiceRecognizer", "onResults: $matches")
+            var matchedOption = MenuOption.UNKNOWN
+            var matchedText = matches[0]
+
+            for (text in matches) {
+                val opt = parseCommand(text)
+                if (opt != MenuOption.UNKNOWN) {
+                    matchedOption = opt
+                    matchedText = text
+                    break
+                }
+            }
+
+            mainHandler.post { onResult(matchedOption, matchedText) }
         } else {
-            onResult(MenuOption.UNKNOWN, "")
+            mainHandler.post { onResult(MenuOption.UNKNOWN, "") }
         }
     }
 
@@ -106,6 +141,12 @@ class VoiceRecognizer(
     companion object {
         fun parseCommand(text: String): MenuOption {
             val cleaned = text.lowercase(Locale.ROOT).trim()
+
+            // Check Repeat Command
+            if (cleaned.contains("repeat") || cleaned.contains("again") || 
+                cleaned.contains("say options") || cleaned.contains("read options") || cleaned.contains("options again")) {
+                return MenuOption.REPEAT
+            }
 
             // Check Option 1: Navigate
             if (cleaned.contains("1") || cleaned.contains("one") || cleaned.contains("navigate") || 

@@ -3,7 +3,7 @@ package com.example.blindassist
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.util.Log
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -12,7 +12,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +33,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var ttsManager: TtsManager
     private var voiceRecognizer: VoiceRecognizer? = null
 
+    // State callback references for hardware button handling
+    private var triggerVoiceInputLambda: (() -> Unit)? = null
+    private var cancelVoiceInputLambda: (() -> Unit)? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -46,7 +49,7 @@ class MainActivity : ComponentActivity() {
                 var isListening by remember { mutableStateOf(false) }
                 val context = LocalContext.current
 
-                // Launcher for microphone runtime permission
+                // Launcher for microphone permission
                 val micPermissionLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.RequestPermission()
                 ) { isGranted ->
@@ -54,29 +57,63 @@ class MainActivity : ComponentActivity() {
                         ttsManager.speak("Microphone access enabled.", flush = true) {
                             startVoiceListening(
                                 onListeningStateChange = { isListening = it },
-                                onOptionSelected = { option -> currentScreen = option }
+                                onNavigate = { currentScreen = it }
                             )
                         }
                     } else {
                         ttsManager.speak(
-                            "Microphone access was not granted. You can still use the buttons on the screen.",
+                            "Microphone access was not granted. You can still use the buttons on the screen or press Volume Up.",
                             flush = true
                         )
                     }
+                }
+
+                // Voice Trigger Helper
+                val requestVoiceInput = {
+                    val hasPermission = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.RECORD_AUDIO
+                    ) == PackageManager.PERMISSION_GRANTED
+
+                    if (hasPermission) {
+                        startVoiceListening(
+                            onListeningStateChange = { isListening = it },
+                            onNavigate = { currentScreen = it }
+                        )
+                    } else {
+                        ttsManager.speak(
+                            "Blind Assist needs microphone access to understand your voice commands. Please allow microphone access.",
+                            flush = true
+                        ) {
+                            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    }
+                }
+
+                // Store lambdas for hardware volume button events
+                triggerVoiceInputLambda = requestVoiceInput
+                cancelVoiceInputLambda = {
+                    ttsManager.stop()
+                    voiceRecognizer?.stopListening()
+                    isListening = false
                 }
 
                 // Initialize VoiceRecognizer
                 DisposableEffect(Unit) {
                     voiceRecognizer = VoiceRecognizer(
                         context = context,
-                        onResult = { option, spokenText ->
+                        onResult = { option, _ ->
                             isListening = false
-                            handleOptionSelection(option, onNavigate = { currentScreen = it })
+                            handleOptionSelection(
+                                option = option,
+                                onNavigate = { currentScreen = it },
+                                onRequestListening = requestVoiceInput
+                            )
                         },
-                        onError = { error ->
+                        onError = { _ ->
                             isListening = false
                             ttsManager.speak(
-                                "I didn't understand that. Please say one, two, three, or four.",
+                                "I didn't understand that. Please say 1, 2, 3, 4, or repeat.",
                                 flush = true
                             )
                         }
@@ -87,9 +124,20 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // Announce welcome message & main menu on initial launch
+                // Announce welcome message & menu on initial launch, then auto-listen
                 LaunchedEffect(Unit) {
-                    ttsManager.speakGreetingAndMenu()
+                    ttsManager.speakGreetingAndMenu {
+                        val hasPermission = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.RECORD_AUDIO
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (hasPermission) {
+                            startVoiceListening(
+                                onListeningStateChange = { isListening = it },
+                                onNavigate = { currentScreen = it }
+                            )
+                        }
+                    }
                 }
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
@@ -98,28 +146,13 @@ class MainActivity : ComponentActivity() {
                             HomeScreen(
                                 isListening = isListening,
                                 onOptionSelected = { option ->
-                                    handleOptionSelection(option, onNavigate = { currentScreen = it })
-                                },
-                                onVoiceInputRequested = {
-                                    triggerVoiceInput(
-                                        context = context,
-                                        onPermissionNeeded = {
-                                            // Speak rationale before launching Android permission request
-                                            ttsManager.speak(
-                                                "Blind Assist needs microphone access to understand your voice commands. Please allow microphone access.",
-                                                flush = true
-                                            ) {
-                                                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                            }
-                                        },
-                                        onPermissionGranted = {
-                                            startVoiceListening(
-                                                onListeningStateChange = { isListening = it },
-                                                onOptionSelected = { option -> currentScreen = option }
-                                            )
-                                        }
+                                    handleOptionSelection(
+                                        option = option,
+                                        onNavigate = { currentScreen = it },
+                                        onRequestListening = requestVoiceInput
                                     )
                                 },
+                                onVoiceInputRequested = requestVoiceInput,
                                 modifier = Modifier.padding(innerPadding)
                             )
                         }
@@ -172,7 +205,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
-                        MenuOption.UNKNOWN -> {
+                        MenuOption.REPEAT, MenuOption.UNKNOWN -> {
                             currentScreen = null
                         }
                     }
@@ -181,26 +214,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun triggerVoiceInput(
-        context: android.content.Context,
-        onPermissionNeeded: () -> Unit,
-        onPermissionGranted: () -> Unit
-    ) {
-        val hasPermission = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
-
-        if (hasPermission) {
-            onPermissionGranted()
-        } else {
-            onPermissionNeeded()
+    // Hardware Volume Button Control for Hands-Free Accessibility
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        return when (keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP -> {
+                triggerVoiceInputLambda?.invoke()
+                true
+            }
+            KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                cancelVoiceInputLambda?.invoke()
+                true
+            }
+            else -> super.onKeyDown(keyCode, event)
         }
     }
 
     private fun startVoiceListening(
         onListeningStateChange: (Boolean) -> Unit,
-        onOptionSelected: (MenuOption) -> Unit
+        onNavigate: (MenuOption) -> Unit
     ) {
         ttsManager.speak("Listening.", flush = true) {
             onListeningStateChange(true)
@@ -208,7 +239,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun handleOptionSelection(option: MenuOption, onNavigate: (MenuOption) -> Unit) {
+    private fun handleOptionSelection(
+        option: MenuOption,
+        onNavigate: (MenuOption) -> Unit,
+        onRequestListening: () -> Unit
+    ) {
         when (option) {
             MenuOption.NAVIGATE -> {
                 ttsManager.speak("Navigation selected.", flush = true)
@@ -230,9 +265,16 @@ class MainActivity : ComponentActivity() {
                 onNavigate(MenuOption.SETTINGS)
             }
 
+            MenuOption.REPEAT -> {
+                onNavigate(MenuOption.UNKNOWN)
+                ttsManager.speakGreetingAndMenu {
+                    onRequestListening()
+                }
+            }
+
             MenuOption.UNKNOWN -> {
                 ttsManager.speak(
-                    "I didn't understand that. Please say one, two, three, or four.",
+                    "I didn't understand that. Please say 1, 2, 3, 4, or repeat.",
                     flush = true
                 )
             }
