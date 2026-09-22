@@ -90,28 +90,38 @@ fun NavigationScreen(
         }
     }
 
-    // Handle location updates lifecycle cleanup
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                locationHelper.stopLocationUpdates()
-            } else if (event == Lifecycle.Event.ON_START && hasPermission) {
-                locationHelper.startLocationUpdates { loc -> currentLocation = loc }
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            locationHelper.stopLocationUpdates()
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
-
-    // Create osmdroid MapView instance
+    // Create osmdroid MapView instance with compliant User-Agent header
     val mapView = remember {
+        org.osmdroid.config.Configuration.getInstance().apply {
+            userAgentValue = "Netra/1.0 (${context.packageName})"
+        }
         MapView(context).apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
             controller.setZoom(16.5)
+        }
+    }
+
+    // Handle location updates & MapView lifecycle cleanup
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    mapView.onResume()
+                    if (hasPermission) locationHelper.startLocationUpdates { loc -> currentLocation = loc }
+                }
+                Lifecycle.Event.ON_PAUSE -> {
+                    mapView.onPause()
+                    locationHelper.stopLocationUpdates()
+                }
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            mapView.onPause()
+            locationHelper.stopLocationUpdates()
+            lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
 

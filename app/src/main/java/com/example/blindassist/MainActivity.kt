@@ -59,8 +59,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // Initialize osmdroid configuration user agent
-        org.osmdroid.config.Configuration.getInstance().userAgentValue = packageName
+        // Initialize osmdroid configuration user agent following OSM tile usage policy
+        org.osmdroid.config.Configuration.getInstance().userAgentValue = "Netra/1.0 ($packageName)"
 
         ttsManager    = TtsManager(this)
         geminiManager = GeminiManager(BuildConfig.GEMINI_API_KEY)
