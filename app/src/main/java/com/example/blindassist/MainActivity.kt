@@ -29,6 +29,7 @@ import com.example.blindassist.audio.NavigationHelper
 import com.example.blindassist.audio.TtsManager
 import com.example.blindassist.audio.VoiceRecognizer
 import com.example.blindassist.ui.screens.HomeScreen
+import com.example.blindassist.ui.screens.NavigationScreen
 import com.example.blindassist.ui.screens.PlaceholderScreen
 import com.example.blindassist.ui.theme.BlindAssistTheme
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +58,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        // Initialize osmdroid configuration user agent
+        org.osmdroid.config.Configuration.getInstance().userAgentValue = packageName
 
         ttsManager    = TtsManager(this)
         geminiManager = GeminiManager(BuildConfig.GEMINI_API_KEY)
@@ -88,7 +92,7 @@ class MainActivity : ComponentActivity() {
                     if (granted) onGranted()
                     else {
                         ttsManager.speak(
-                            "Blind Assist needs microphone access. Please allow it.",
+                            "Netra needs microphone access. Please allow it.",
                             flush = true
                         ) { micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) }
                     }
@@ -318,9 +322,7 @@ class MainActivity : ComponentActivity() {
                                 modifier      = Modifier.padding(innerPadding)
                             )
 
-                            MenuOption.NAVIGATE -> PlaceholderScreen(
-                                title   = "Navigate",
-                                message = "Navigation will be available here.",
+                            MenuOption.NAVIGATE -> NavigationScreen(
                                 onBack  = { currentScreen = null; ttsManager.speak("Main menu.", flush = true) },
                                 isListening = isListening,
                                 modifier = Modifier.padding(innerPadding)
@@ -335,7 +337,7 @@ class MainActivity : ComponentActivity() {
                             )
 
                             MenuOption.ASK_BLIND_ASSIST -> PlaceholderScreen(
-                                title   = "Ask Blind Assist",
+                                title   = "Ask Netra",
                                 message = "Voice assistant will be available here.",
                                 onBack  = { currentScreen = null; ttsManager.speak("Main menu.", flush = true) },
                                 isListening = isListening,

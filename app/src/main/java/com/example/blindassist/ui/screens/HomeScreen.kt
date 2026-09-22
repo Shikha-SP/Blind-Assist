@@ -57,7 +57,7 @@ fun HomeScreen(
         ) {
             // App Title
             Text(
-                text = "Blind Assist",
+                text = "Netra",
                 fontSize = 34.sp,
                 fontWeight = FontWeight.Bold,
                 color = HighContrastYellow,
@@ -67,7 +67,7 @@ fun HomeScreen(
 
             // Subtitle / Greeting Text
             Text(
-                text = "Welcome to Blind Assist.\nWhat would you like to do today?",
+                text = "Welcome to Netra.\nWhat would you like to do today?",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Medium,
                 color = HighContrastWhite,
@@ -108,10 +108,10 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Option 3: Ask Blind Assist
+            // Option 3: Ask Netra
             MenuOptionButton(
                 optionNumber = 3,
-                title = "Ask Blind Assist",
+                title = "Ask Netra",
                 subtitle = "Ask any question or get help.",
                 onClick = { onOptionSelected(MenuOption.ASK_BLIND_ASSIST) }
             )

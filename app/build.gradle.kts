@@ -65,6 +65,10 @@ dependencies {
     // Networking (needed by Gemini SDK internally)
     implementation(libs.okhttp)
 
+    // OpenStreetMap & Location
+    implementation(libs.osmdroid)
+    implementation(libs.play.services.location)
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)

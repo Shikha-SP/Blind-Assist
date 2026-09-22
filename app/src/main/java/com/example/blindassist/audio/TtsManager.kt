@@ -93,14 +93,14 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
      */
     fun speakGreetingAndMenu(isRepeat: Boolean = false, onComplete: (() -> Unit)? = null) {
         if (!isRepeat) {
-            speak("Welcome to Blind Assist.", flush = true)
+            speak("Welcome to Netra.", flush = true)
             speak("What would you like to do today?", flush = false)
         } else {
             speak("Here are the options again.", flush = true)
         }
         speak("First option. Navigate. Get directions to a destination.", flush = false)
         speak("Second option. What's Around Me? Discover nearby places and objects.", flush = false)
-        speak("Third option. Ask Blind Assist. Ask any question or get help.", flush = false)
+        speak("Third option. Ask Netra. Ask any question or get help.", flush = false)
         speak("Fourth option. Settings. Adjust app preferences.", flush = false)
         speak("Press and hold anywhere on the screen to speak, then release when done.", flush = false, onComplete = onComplete)
     }
