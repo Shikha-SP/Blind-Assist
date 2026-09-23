@@ -32,15 +32,21 @@ class VoiceRecognizer(
     private var hasSpoken = false
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    /** False on devices with no speech recognition service at all. */
+    val isAvailable: Boolean get() = SpeechRecognizer.isRecognitionAvailable(context)
+
     init {
-        mainHandler.post {
-            if (SpeechRecognizer.isRecognitionAvailable(context)) {
-                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context.applicationContext).apply {
-                    setRecognitionListener(this@VoiceRecognizer)
-                }
-            } else {
-                Log.e("VoiceRecognizer", "Speech recognition not available on this device")
-            }
+        mainHandler.post { createRecognizer() }
+    }
+
+    private fun createRecognizer() {
+        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+            Log.e("VoiceRecognizer", "Speech recognition not available on this device")
+            return
+        }
+        speechRecognizer?.destroy()
+        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context.applicationContext).apply {
+            setRecognitionListener(this@VoiceRecognizer)
         }
     }
 
@@ -49,15 +55,25 @@ class VoiceRecognizer(
             if (isListening) return@post
             hasSpoken = false
 
+            if (speechRecognizer == null) createRecognizer()
+            if (speechRecognizer == null) {
+                onError("unavailable", false)
+                return@post
+            }
+
+
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "en-US")
-                putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, recognitionLanguage())
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 10)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1000L)
+                // Some recognizer implementations refuse to return results unless
+                // they can attribute the request to a package.
+                putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+                // Blind users often pause mid-sentence while orienting themselves,
+                // so give them noticeably longer than the platform default.
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
             }
             try {
                 speechRecognizer?.startListening(intent)
@@ -77,6 +93,47 @@ class VoiceRecognizer(
                 speechRecognizer?.stopListening()
                 isListening = false
             }
+        }
+    }
+
+    /**
+     * Which language to recognize in.
+     *
+     * The app is English-only (the menu, the prompts and the router prompt all
+     * assume English), so following a non-English device locale just guarantees
+     * failure. When the phone is not set to English we ask for Indian English,
+     * whose acoustic model handles South Asian accents far better than en-US.
+     */
+    private fun recognitionLanguage(): String {
+        val locale = Locale.getDefault()
+        if (locale.language == "en") return locale.toLanguageTag()
+        return if (locale.country in SOUTH_ASIA) "en-IN" else "en-US"
+    }
+
+    /** Aborts the current session without delivering a result. */
+    fun cancel() {
+        mainHandler.post {
+            speechRecognizer?.cancel()
+            isListening = false
+        }
+    }
+
+    /**
+     * Throws away the current session and listens again from scratch.
+     *
+     * Used when the user presses to talk while a prompt has already opened the
+     * microphone: whatever that session captured is partial or empty, and the
+     * user expects their press to be the start of their turn.
+     *
+     * cancel() is asynchronous, so the restart is posted after a short delay --
+     * calling startListening() immediately after cancel() makes the recognizer
+     * abort the new session along with the old one.
+     */
+    fun restart() {
+        mainHandler.post {
+            speechRecognizer?.cancel()
+            isListening = false
+            mainHandler.postDelayed({ startListening() }, RESTART_DELAY_MS)
         }
     }
 
@@ -113,11 +170,23 @@ class VoiceRecognizer(
             SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "timeout"
             SpeechRecognizer.ERROR_AUDIO -> "audio_error"
             SpeechRecognizer.ERROR_CLIENT -> "client_error"
-            SpeechRecognizer.ERROR_NETWORK -> "network_error"
+            SpeechRecognizer.ERROR_NETWORK,
+            SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "network_error"
+            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "busy"
+            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "no_permission"
             else -> "error_$error"
         }
         Log.w("VoiceRecognizer", "onError: $message ($error) (hasSpoken=$hasSpoken)")
-        mainHandler.post { onError(message, hasSpoken) }
+        mainHandler.post {
+            // These leave the underlying service in a state where the next
+            // startListening() would fail too, so rebuild it now.
+            if (error == SpeechRecognizer.ERROR_CLIENT ||
+                error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+            ) {
+                createRecognizer()
+            }
+            onError(message, hasSpoken)
+        }
     }
 
     override fun onResults(results: Bundle?) {
@@ -147,6 +216,11 @@ class VoiceRecognizer(
     override fun onEvent(eventType: Int, params: Bundle?) {}
 
     companion object {
+        /** Gap between cancel() and the next startListening(); see [restart]. */
+        private const val RESTART_DELAY_MS = 250L
+
+        private val SOUTH_ASIA = setOf("NP", "IN", "BD", "LK", "PK", "BT")
+
         fun parseCommand(raw: String): MenuOption {
             val text = raw.lowercase(Locale.ROOT).trim()
             Log.d("VoiceRecognizer", "Parsing: '$text'")
@@ -154,9 +228,9 @@ class VoiceRecognizer(
             // ── HOME / MAIN MENU ──────────────────────────────────────────────
             if (
                 text.containsAny(
-                    "homepage", "home screen", "main menu", "go home", "go back to home",
-                    "go back home", "back to homepage", "take me home", "go to homepage",
-                    "take me to homepage", "return home", "return to home"
+                    "homepage", "home page", "home screen", "main menu", "go home", "go back to home",
+                    "go back home", "back to homepage", "back to home page", "take me home", "go to homepage",
+                    "go to home page", "take me to homepage", "take me to home page", "return home", "return to home"
                 ) ||
                 text == "home" || text == "back" || text == "go back"
             ) {

@@ -59,17 +59,22 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
 
-    // Gemini AI SDK
-    implementation(libs.google.generativeai)
-    // Networking (needed by Gemini SDK internally)
+    // Networking: Gemini REST calls, geocoding and routing
     implementation(libs.okhttp)
 
     // OpenStreetMap & Location
     implementation(libs.osmdroid)
     implementation(libs.play.services.location)
 
+    // CameraX — preview strip (object detection hooks in later)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+
     testImplementation(libs.junit)
+    testImplementation(libs.org.json)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)

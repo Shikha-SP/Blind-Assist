@@ -1,36 +1,36 @@
 package com.example.blindassist.audio
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.util.Log
-
+/**
+ * Utility functions for formatting distances and durations into
+ * natural-language strings suitable for TTS read-out.
+ *
+ * (Previously launched Google Maps; that functionality has been replaced
+ *  by the in-app RoutingManager.)
+ */
 object NavigationHelper {
 
     /**
-     * Opens Google Maps turn-by-turn navigation to [destination].
-     * Falls back to a geo search if Maps is not installed.
+     * Converts metres to a spoken distance string.
+     * Examples: 8 → "8 meters", 350 → "350 meters", 1400 → "1.4 kilometers"
      */
-    fun navigateTo(context: Context, destination: String) {
-        val encoded = Uri.encode(destination)
-        // google.navigation:q=<dest> triggers turn-by-turn in Maps
-        val mapsUri  = Uri.parse("google.navigation:q=$encoded")
-        val mapsIntent = Intent(Intent.ACTION_VIEW, mapsUri).apply {
-            setPackage("com.google.android.apps.maps")
-        }
+    fun formatDistance(meters: Double): String = when {
+        meters < 1000 -> "${meters.toInt()} meters"
+        else          -> "${"%.1f".format(meters / 1000)} kilometers"
+    }
 
-        if (mapsIntent.resolveActivity(context.packageManager) != null) {
-            Log.d("NavigationHelper", "Launching Maps navigation to: $destination")
-            context.startActivity(mapsIntent)
-        } else {
-            // Maps not installed → open browser geo search as fallback
-            Log.w("NavigationHelper", "Maps not found, falling back to geo URI")
-            val geoUri    = Uri.parse("geo:0,0?q=$encoded")
-            val geoIntent = Intent(Intent.ACTION_VIEW, geoUri)
-            if (geoIntent.resolveActivity(context.packageManager) != null) {
-                context.startActivity(geoIntent)
-            } else {
-                Log.e("NavigationHelper", "No map app found at all")
+    /**
+     * Converts seconds to a spoken duration string.
+     * Examples: 45s → "less than a minute", 900s → "15 minutes", 3900s → "1 hour and 5 minutes"
+     */
+    fun formatDuration(seconds: Double): String = when {
+        seconds < 60   -> "less than a minute"
+        seconds < 3600 -> "${(seconds / 60).toInt()} minutes"
+        else -> {
+            val h = (seconds / 3600).toInt()
+            val m = ((seconds % 3600) / 60).toInt()
+            buildString {
+                append("$h hour${if (h > 1) "s" else ""}")
+                if (m > 0) append(" and $m minute${if (m > 1) "s" else ""}")
             }
         }
     }

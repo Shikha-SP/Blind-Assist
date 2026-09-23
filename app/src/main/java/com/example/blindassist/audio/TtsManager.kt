@@ -15,8 +15,17 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     private val completionCallbacks = mutableMapOf<String, () -> Unit>()
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    /** Utterance id of the last thing queued, used to detect "is anything still playing". */
+    private var lastUtteranceId: String? = null
+
+    /** True between the first speak() and the moment the queue drains. */
+    @Volatile
+    var isSpeaking: Boolean = false
+        private set
+
     // Queue of (text, isFlush, onComplete) held until TTS is ready
     private data class PendingItem(val text: String, val flush: Boolean, val onComplete: (() -> Unit)?)
+
     private val pendingQueue = mutableListOf<PendingItem>()
 
     // Called once TTS is initialized — we then replay any queued speech
@@ -51,9 +60,12 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
 
     private fun setupUtteranceListener() {
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {}
+            override fun onStart(utteranceId: String?) {
+                isSpeaking = true
+            }
 
             override fun onDone(utteranceId: String?) {
+                if (utteranceId == lastUtteranceId) isSpeaking = false
                 utteranceId?.let { id ->
                     val cb = completionCallbacks.remove(id)
                     if (cb != null) mainHandler.post(cb)
@@ -61,17 +73,27 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
             }
 
             @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) {
-                utteranceId?.let { completionCallbacks.remove(it) }
-            }
+            override fun onError(utteranceId: String?) = handleError(utteranceId)
 
-            override fun onError(utteranceId: String?, errorCode: Int) {
-                utteranceId?.let { completionCallbacks.remove(it) }
+            override fun onError(utteranceId: String?, errorCode: Int) = handleError(utteranceId)
+
+            private fun handleError(utteranceId: String?) {
+                if (utteranceId == lastUtteranceId) isSpeaking = false
+                // Still run the callback: a failed announcement must not strand the
+                // conversation waiting for a microphone that never opens.
+                utteranceId?.let { id ->
+                    val cb = completionCallbacks.remove(id)
+                    if (cb != null) mainHandler.post(cb)
+                }
             }
         })
     }
 
     fun speak(text: String, flush: Boolean = true, onComplete: (() -> Unit)? = null) {
+        if (text.isBlank()) {
+            onComplete?.let { mainHandler.post(it) }
+            return
+        }
         if (!isInitialized) {
             if (flush) pendingQueue.clear()
             pendingQueue.add(PendingItem(text, flush, onComplete))
@@ -82,9 +104,22 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
 
     private fun speakInternal(text: String, onComplete: (() -> Unit)?, flush: Boolean) {
         val uid = "utt_${System.currentTimeMillis()}_${(0..9999).random()}"
+        if (flush) {
+            // A flush cancels everything already queued, so their completion
+            // callbacks will never fire — drop them instead of leaking.
+            completionCallbacks.clear()
+        }
         if (onComplete != null) completionCallbacks[uid] = onComplete
+        lastUtteranceId = uid
+        isSpeaking = true
         val mode = if (flush) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-        tts?.speak(text, mode, null, uid)
+        val result = tts?.speak(text, mode, null, uid)
+        if (result != TextToSpeech.SUCCESS) {
+            Log.e("TtsManager", "speak() failed for: $text")
+            isSpeaking = false
+            completionCallbacks.remove(uid)
+            onComplete?.let { mainHandler.post(it) }
+        }
     }
 
     /**
@@ -105,12 +140,22 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         speak("Press and hold anywhere on the screen to speak, then release when done.", flush = false, onComplete = onComplete)
     }
 
+    /**
+     * Stops playback immediately.
+     *
+     * Pending completion callbacks are dropped: they would otherwise fire later and,
+     * for example, re-open the microphone long after the user moved on.
+     */
     fun stop() {
+        pendingQueue.clear()
+        completionCallbacks.clear()
+        lastUtteranceId = null
+        isSpeaking = false
         tts?.stop()
     }
 
     fun shutdown() {
-        tts?.stop()
+        stop()
         tts?.shutdown()
         isInitialized = false
     }
