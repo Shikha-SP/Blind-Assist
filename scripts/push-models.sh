@@ -6,7 +6,7 @@
 # `gradlew connectedAndroidTest` — leaves the app with no model and no voice.
 # Re-run this after any uninstall.
 #
-# Usage: scripts/push-models.sh [MODEL_SRC_DIR]
+# Usage: scripts/push-models.sh [MODEL_SRC_DIR]   (default: ~/NetraModels)
 #
 # VOICE picks the Piper voice (default en_US-lessac-medium). The app uses the
 # best-quality voice it finds under files/piper/, so pushing a -medium voice
@@ -23,7 +23,10 @@ PKG=io.github.shikhasp.netra
 ADB="${ADB:-${LOCALAPPDATA:-$HOME}/Android/Sdk/platform-tools/adb.exe}"
 command -v "$ADB" >/dev/null 2>&1 || ADB=adb
 
-SRC="${1:-$LOCALAPPDATA/Temp/opencode/models}"
+SRC="${1:-$HOME/NetraModels}"
+# adb.exe is a Windows program and path conversion is switched off above, so a
+# Git Bash path like /c/Users/... must be turned into C:/Users/... first.
+if command -v cygpath >/dev/null 2>&1; then SRC="$(cygpath -m "$SRC")"; fi
 LLM="$SRC/functiongemma.litertlm"
 VOICE_NAME="${VOICE:-en_US-lessac-medium}"
 VOICE="$SRC/piper_x/vits-piper-$VOICE_NAME"
