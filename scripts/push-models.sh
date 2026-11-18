@@ -31,7 +31,10 @@ VOICE="$SRC/piper_x/vits-piper-$VOICE_NAME"
 [ -n "${SKIP_LLM:-}" ] || [ -f "$LLM" ] || { echo "missing LLM bundle: $LLM" >&2; exit 1; }
 [ -d "$VOICE" ] || { echo "missing Piper voice dir: $VOICE" >&2
   echo "download: https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-$VOICE_NAME.tar.bz2" >&2; exit 1; }
-"$ADB" shell pm list packages | grep -q "^package:$PKG$" || {
+# `pm path` only looks at the main user. `pm list packages` walks every user
+# and fails on Samsung phones with a Secure Folder ("Shell does not have
+# permission to access user 150").
+[[ "$("$ADB" shell pm path "$PKG" 2>/dev/null)" == package:* ]] || {
   echo "$PKG is not installed — install the app first" >&2; exit 1; }
 
 stage() {  # stage <local> <relative-dest-under-filesDir>
