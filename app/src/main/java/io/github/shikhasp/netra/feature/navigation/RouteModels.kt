@@ -14,9 +14,11 @@ data class GeocodedPlace(
 }
 
 data class RouteStep(
-    val instruction: String,  // human-readable, e.g. "Turn left onto Thamel Marg"
+    /** Human-readable, e.g. "Turn left onto Thamel Marg". */
+    val instruction: String,
     val distanceMeters: Double,
-    val lat: Double,          // waypoint where this step starts
+    /** Where this step starts. */
+    val lat: Double,
     val lon: Double,
     /**
      * Compass bearing the walker should be heading once this manoeuvre is done.

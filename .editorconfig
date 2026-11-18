@@ -1,0 +1,37 @@
+# Shared formatting rules. Android Studio reads this file automatically, and
+# `gradlew spotlessApply` uses it to configure ktlint.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{kt,kts}]
+# Android's Kotlin style (100 columns, Android Studio defaults).
+ktlint_code_style = android_studio
+max_line_length = 100
+# Trailing commas on declarations keep diffs small when a parameter is added.
+ij_kotlin_allow_trailing_comma = true
+ij_kotlin_allow_trailing_comma_on_call_site = false
+# Composables are named like classes (HomeScreen, MicButton).
+ktlint_function_naming_ignore_when_annotated_with = Composable
+# Long lines are still wrapped by the formatter wherever it can, but are not
+# reported as errors: the FunctionGemma prompt strings and some log messages
+# are clearer on one line.
+ktlint_standard_max-line-length = disabled
+
+[*.{yml,yaml}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.bat]
+end_of_line = crlf
+
+[*.py]
+max_line_length = 100
