@@ -1,0 +1,17 @@
+# Dataset config for the "blind assist walk street complete" dataset
+# (Roboflow Universe, esera, CC BY 4.0).
+# Download from Roboflow and unzip so the folder structure matches:
+#   datasets/blind-assist-walk-street/train/images
+#   datasets/blind-assist-walk-street/valid/images
+#   datasets/blind-assist-walk-street/test/images  (optional)
+
+path: ../datasets/blind-assist-walk-street
+train: train/images
+val: valid/images
+test: test/images   # leave this line even if test/ doesn't exist — YOLO ignores missing splits
+
+nc: 3
+names:
+  0: stairs
+  1: pole
+  2: trash_bin

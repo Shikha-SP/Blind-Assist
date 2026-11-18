@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Data and training output (too large for Git; see training/README.md)
+datasets/
+runs/
+
+# Model weights and test clips (downloaded or produced locally)
+*.pt
+*.onnx
+*.tflite
+videos/*
+!videos/.gitkeep
+models/*
+!models/.gitkeep
