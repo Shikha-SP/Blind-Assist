@@ -66,4 +66,5 @@ echo "Pushing espeak-ng-data (many small files, slowest step)..."
 "$ADB" shell rm -rf /data/local/tmp/netra_espeak
 
 echo "Done. Verifying:"
-"$ADB" shell run-as "$PKG" ls -l files/models "files/piper/$VOICE_NAME"
+[ -n "${SKIP_LLM:-}" ] || "$ADB" shell run-as "$PKG" ls -l files/models
+"$ADB" shell run-as "$PKG" ls -l "files/piper/$VOICE_NAME"
