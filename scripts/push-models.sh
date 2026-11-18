@@ -19,7 +19,7 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 export MSYS2_ARG_CONV_EXCL="*"
 
-PKG=com.example.blindassist
+PKG=io.github.shikhasp.netra
 ADB="${ADB:-${LOCALAPPDATA:-$HOME}/Android/Sdk/platform-tools/adb.exe}"
 command -v "$ADB" >/dev/null 2>&1 || ADB=adb
 

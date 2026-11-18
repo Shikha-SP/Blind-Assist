@@ -24,5 +24,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Blind Assist"
+rootProject.name = "Netra"
 include(":app")

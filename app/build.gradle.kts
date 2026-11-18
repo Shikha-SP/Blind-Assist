@@ -4,13 +4,13 @@ plugins {
 }
 
 android {
-    namespace = "com.example.blindassist"
+    namespace = "io.github.shikhasp.netra"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.blindassist"
+        applicationId = "io.github.shikhasp.netra"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
