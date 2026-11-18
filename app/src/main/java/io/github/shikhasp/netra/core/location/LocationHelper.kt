@@ -14,9 +14,9 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.resume
 
 private const val TAG = "LocationHelper"
 
@@ -26,7 +26,7 @@ enum class LocationMode {
     IDLE,
 
     /** Tight loop used while walking a route. */
-    NAVIGATING
+    NAVIGATING,
 }
 
 class LocationHelper(private val context: Context) {
@@ -50,21 +50,23 @@ class LocationHelper(private val context: Context) {
 
         fun hasLocationPermission(context: Context): Boolean {
             val fineGranted = ContextCompat.checkSelfPermission(
-                context, Manifest.permission.ACCESS_FINE_LOCATION
+                context,
+                Manifest.permission.ACCESS_FINE_LOCATION
             ) == PackageManager.PERMISSION_GRANTED
 
             val coarseGranted = ContextCompat.checkSelfPermission(
-                context, Manifest.permission.ACCESS_COARSE_LOCATION
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION
             ) == PackageManager.PERMISSION_GRANTED
 
             return fineGranted || coarseGranted
         }
 
         /** True only for ACCESS_FINE_LOCATION — coarse alone is useless for turn-by-turn. */
-        fun hasPreciseLocationPermission(context: Context): Boolean =
-            ContextCompat.checkSelfPermission(
-                context, Manifest.permission.ACCESS_FINE_LOCATION
-            ) == PackageManager.PERMISSION_GRANTED
+        fun hasPreciseLocationPermission(context: Context): Boolean = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
 
         /**
          * True when the device's location toggle is on. Permission alone is not
@@ -74,7 +76,7 @@ class LocationHelper(private val context: Context) {
         fun isLocationEnabled(context: Context): Boolean = try {
             val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
             lm?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true ||
-                    lm?.isProviderEnabled(LocationManager.NETWORK_PROVIDER) == true
+                lm?.isProviderEnabled(LocationManager.NETWORK_PROVIDER) == true
         } catch (e: Exception) {
             Log.e(TAG, "Could not read location provider state", e)
             false
@@ -132,7 +134,7 @@ class LocationHelper(private val context: Context) {
      */
     fun startLocationUpdates(
         mode: LocationMode = LocationMode.NAVIGATING,
-        onLocationUpdated: (Location) -> Unit
+        onLocationUpdated: (Location) -> Unit,
     ) {
         if (!hasLocationPermission(context)) {
             Log.w(TAG, "startLocationUpdates called without permission")
@@ -194,31 +196,33 @@ class LocationHelper(private val context: Context) {
         if (!hasLocationPermission(context)) return null
 
         return withTimeoutOrNull(timeoutMs) {
-                suspendCancellableCoroutine { cont ->
-                    val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L)
-                        .setMinUpdateIntervalMillis(500L)
-                        .setWaitForAccurateLocation(false)
-                        .build()
+            suspendCancellableCoroutine { cont ->
+                val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L)
+                    .setMinUpdateIntervalMillis(500L)
+                    .setWaitForAccurateLocation(false)
+                    .build()
 
-                    val callback = object : LocationCallback() {
-                        override fun onLocationResult(result: LocationResult) {
-                            val loc = result.lastLocation ?: return
-                            lastKnown = loc
-                            fusedLocationClient.removeLocationUpdates(this)
-                            if (cont.isActive) cont.resume(loc)
-                        }
+                val callback = object : LocationCallback() {
+                    override fun onLocationResult(result: LocationResult) {
+                        val loc = result.lastLocation ?: return
+                        lastKnown = loc
+                        fusedLocationClient.removeLocationUpdates(this)
+                        if (cont.isActive) cont.resume(loc)
                     }
+                }
 
-                    cont.invokeOnCancellation { fusedLocationClient.removeLocationUpdates(callback) }
+                cont.invokeOnCancellation { fusedLocationClient.removeLocationUpdates(callback) }
 
-                    try {
-                        fusedLocationClient.requestLocationUpdates(
-                            request, callback, Looper.getMainLooper()
-                        )
-                    } catch (e: SecurityException) {
-                        Log.e(TAG, "SecurityException awaiting fix", e)
-                        if (cont.isActive) cont.resume(null)
-                    }
+                try {
+                    fusedLocationClient.requestLocationUpdates(
+                        request,
+                        callback,
+                        Looper.getMainLooper()
+                    )
+                } catch (e: SecurityException) {
+                    Log.e(TAG, "SecurityException awaiting fix", e)
+                    if (cont.isActive) cont.resume(null)
+                }
             }
         }
     }
@@ -304,6 +308,5 @@ class LocationHelper(private val context: Context) {
         return if (parts.isNotEmpty()) parts.joinToString(", ") else fallbackCoordinatesString(location)
     }
 
-    private fun fallbackCoordinatesString(location: Location): String =
-        "Lat: ${"%.4f".format(location.latitude)}, Lon: ${"%.4f".format(location.longitude)}"
+    private fun fallbackCoordinatesString(location: Location): String = "Lat: ${"%.4f".format(location.latitude)}, Lon: ${"%.4f".format(location.longitude)}"
 }

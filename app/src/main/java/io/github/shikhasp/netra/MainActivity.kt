@@ -97,7 +97,10 @@ class MainActivity : ComponentActivity() {
         }
         // Exported so the adb shell can reach it; never registered in release.
         ContextCompat.registerReceiver(
-            this, receiver, IntentFilter(DEBUG_SAY_ACTION), ContextCompat.RECEIVER_EXPORTED
+            this,
+            receiver,
+            IntentFilter(DEBUG_SAY_ACTION),
+            ContextCompat.RECEIVER_EXPORTED
         )
         return receiver
     }
@@ -124,20 +127,23 @@ private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
             modifier = Modifier
                 .fillMaxSize()
                 .then(
-                    if (screenReaderOn) Modifier
-                    else Modifier.pointerInput(Unit) {
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false)
-                            val longPress = scope.launch {
-                                delay(LONG_PRESS_MS)
-                                netra.onPressStart()
-                            }
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                if (event.changes.all { !it.pressed }) {
-                                    longPress.cancel()
-                                    netra.onPressEnd()
-                                    break
+                    if (screenReaderOn) {
+                        Modifier
+                    } else {
+                        Modifier.pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                val longPress = scope.launch {
+                                    delay(LONG_PRESS_MS)
+                                    netra.onPressStart()
+                                }
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    if (event.changes.all { !it.pressed }) {
+                                        longPress.cancel()
+                                        netra.onPressEnd()
+                                        break
+                                    }
                                 }
                             }
                         }

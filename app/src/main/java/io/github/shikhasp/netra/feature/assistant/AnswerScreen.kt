@@ -35,7 +35,7 @@ fun AnswerScreen(
     partialText: String,
     screenReaderOn: Boolean,
     onToggleListening: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier

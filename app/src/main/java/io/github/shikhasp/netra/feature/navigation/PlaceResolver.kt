@@ -26,8 +26,11 @@ sealed class PlaceResolution {
     ) : PlaceResolution() {
         /** "Bhatbhateni, near Naxal" — or just the place when that says it already. */
         val spoken: String
-            get() = if (area != null && !place.displayName.contains(area, ignoreCase = true))
-                "${place.displayName}, near $area" else place.displayName
+            get() = if (area != null && !place.displayName.contains(area, ignoreCase = true)) {
+                "${place.displayName}, near $area"
+            } else {
+                place.displayName
+            }
     }
 
     data object NotFound : PlaceResolution()
@@ -62,7 +65,7 @@ class PlaceResolver(
         val primary = spoken.first()
 
         var offline = false
-        val found = mutableListOf<Pair<GeocodedPlace, Boolean>>()  // place, confident
+        val found = mutableListOf<Pair<GeocodedPlace, Boolean>>() // place, confident
         var foundArea: String? = null
 
         suspend fun attempt(reading: Gazetteer.Reading, confident: Boolean): Boolean {
@@ -122,7 +125,8 @@ class PlaceResolver(
             if (area == null) return PlaceResolution.Offline
             area.firstOrNull()?.let {
                 return PlaceResolution.Found(
-                    it, needsConfirmation = true,
+                    it,
+                    needsConfirmation = true,
                     note = "I couldn't find ${heard.name}, but I found $areaName."
                 )
             }

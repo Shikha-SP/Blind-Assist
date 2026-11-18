@@ -8,6 +8,12 @@ import com.google.ai.edge.litertlm.InputData
 import com.google.ai.edge.litertlm.ResponseCallback
 import com.google.ai.edge.litertlm.SamplerConfig
 import com.google.ai.edge.litertlm.SessionConfig
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -15,12 +21,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.coroutines.resume
 
 private const val TAG = "FunctionGemmaManager"
 
@@ -52,7 +52,7 @@ enum class AssistantAction {
     REPEAT,
 
     /** Nothing actionable; just speak [AssistantReply.speak] back. */
-    UNKNOWN
+    UNKNOWN,
 }
 
 /**
@@ -68,7 +68,7 @@ data class AssistantReply(
     /** True when the reply is an error stand-in rather than a real interpretation. */
     val isFailure: Boolean = false,
     /** Technical cause, shown on screen so a failure can be reported precisely. */
-    val detail: String? = null
+    val detail: String? = null,
 )
 
 /**
@@ -85,7 +85,7 @@ data class ConversationContext(
     /** Destination of the route currently being walked, if any. */
     val navigatingTo: String? = null,
     /** Roughly where the user is, for disambiguating nearby place names. */
-    val nearbyPlace: String? = null
+    val nearbyPlace: String? = null,
 )
 
 /** One user/assistant exchange kept in the rolling transcript. */
@@ -167,12 +167,14 @@ class FunctionGemmaManager(context: Context) {
     }
 
     private fun transcript(): String = synchronized(transcriptLock) {
-        if (history.isEmpty()) "(this is the first thing the user has said)"
-        else history.joinToString("\n") { "User: ${it.user}\nNetra: ${it.assistant}" }
+        if (history.isEmpty()) {
+            "(this is the first thing the user has said)"
+        } else {
+            history.joinToString("\n") { "User: ${it.user}\nNetra: ${it.assistant}" }
+        }
     }
 
-    private fun nowString(): String =
-        SimpleDateFormat("EEEE, MMMM d, yyyy, h:mm a", Locale.US).format(Date())
+    private fun nowString(): String = SimpleDateFormat("EEEE, MMMM d, yyyy, h:mm a", Locale.US).format(Date())
 
     // ── Model loading ─────────────────────────────────────────────────────────
 
@@ -256,7 +258,7 @@ class FunctionGemmaManager(context: Context) {
         missingReply: AssistantReply,
         userSpeech: String,
         ctx: ConversationContext,
-        generation: suspend () -> String?
+        generation: suspend () -> String?,
     ): AssistantReply {
         // The engine loads in the background at construction; wait for it so
         // the first spoken command is not mistaken for a missing model.
@@ -313,17 +315,16 @@ class FunctionGemmaManager(context: Context) {
      * conversation so far plus [ctx] (which screen they are on, what the app
      * just asked them) to resolve short replies.
      */
-    suspend fun interpret(userSpeech: String, ctx: ConversationContext): AssistantReply =
-        withContext(Dispatchers.IO) {
-            val prompt = buildRouterPrompt(userSpeech, ctx)
-            val missing = AssistantReply(
-                AssistantAction.UNKNOWN,
-                speak = MODEL_MISSING_SPEECH,
-                isFailure = true,
-                detail = "model-unavailable"
-            )
-            routerReply(missing, userSpeech, ctx) { generate(prompt) }
-        }
+    suspend fun interpret(userSpeech: String, ctx: ConversationContext): AssistantReply = withContext(Dispatchers.IO) {
+        val prompt = buildRouterPrompt(userSpeech, ctx)
+        val missing = AssistantReply(
+            AssistantAction.UNKNOWN,
+            speak = MODEL_MISSING_SPEECH,
+            isFailure = true,
+            detail = "model-unavailable"
+        )
+        routerReply(missing, userSpeech, ctx) { generate(prompt) }
+    }
 
     private fun buildRouterPrompt(userSpeech: String, ctx: ConversationContext): String = buildString {
         append(START_OF_TURN).append("\ndeveloper\n")
@@ -351,13 +352,11 @@ class FunctionGemmaManager(context: Context) {
     /**
      * Answers a question via the answer_netra function call, carrying the
      * previous turns in the prompt so follow-ups such as "and tomorrow?" still
-     * work. Falls back to deterministic responses because FunctionGemma's
-     * bible is function calling, not general chat.
-     */
-    /**
-     * The model's answer, or null when it produced none (model missing, failed,
-     * or no usable function call) so the caller can try something better than
-     * a canned apology.
+     * work.
+     *
+     * Returns the model's answer, or null when it produced none (model missing,
+     * failed, or no usable function call) so the caller can try something
+     * better than a canned apology.
      */
     suspend fun ask(question: String): String? = withContext(Dispatchers.IO) {
         val prompt = buildAnswerPrompt(question)
@@ -471,7 +470,7 @@ class FunctionGemmaManager(context: Context) {
 
         const val MODEL_MISSING_SPEECH =
             "Netra's offline language model isn't installed yet. Please add the " +
-                    "FunctionGemma model file to the device."
+                "FunctionGemma model file to the device."
 
         val ROUTER_GUIDANCE = """
             Route the user's utterance to an app action by calling handle_command once.
@@ -595,16 +594,16 @@ internal fun fallbackAnswer(question: String): String {
     val words = q.split(Regex("[^a-z]+")).filter { it.isNotEmpty() }
     if (words.any { it in DANGER_WORDS }) {
         return "That sounds serious. Please call the emergency services on 100 right " +
-                "now, and tell them where you are. Call 100 now, then I can help you " +
-                "with what to do next."
+            "now, and tell them where you are. Call 100 now, then I can help you " +
+            "with what to do next."
     }
     if (words.any { it in WEATHER_WORDS }) {
         return "I don't have live weather data on this phone. Please check the weather " +
-                "app on your phone or ask someone nearby."
+            "app on your phone or ask someone nearby."
     }
 
     return "Sorry, I couldn't find an answer to that. I'm best with questions like, " +
-            "what is something, or who is someone, when the phone is online."
+        "what is something, or who is someone, when the phone is online."
 }
 
 private val CALL_PATTERN = Regex(

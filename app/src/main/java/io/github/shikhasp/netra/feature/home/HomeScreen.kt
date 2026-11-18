@@ -32,7 +32,7 @@ fun HomeScreen(
     statusMessage: String?,
     onOptionSelected: (MenuOption) -> Unit,
     onToggleListening: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Box(
         modifier = modifier

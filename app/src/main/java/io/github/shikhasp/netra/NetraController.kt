@@ -146,8 +146,11 @@ class NetraController(
         prefs.useLlmFallback = value
         useLlmFallback = value
         say(
-            if (value) "The language model is on. Unusual phrasing will work, but replies take longer."
-            else "The language model is off. Replies are instant, but I'll only understand plain commands."
+            if (value) {
+                "The language model is on. Unusual phrasing will work, but replies take longer."
+            } else {
+                "The language model is off. Replies are instant, but I'll only understand plain commands."
+            }
         )
     }
 
@@ -282,8 +285,7 @@ class NetraController(
     }
 
     /** How to tell the user to start talking, given how they drive the screen. */
-    private fun talkHint(): String =
-        if (screenReaderOn) "Use the Talk to Netra button." else "Press and hold anywhere to talk."
+    private fun talkHint(): String = if (screenReaderOn) "Use the Talk to Netra button." else "Press and hold anywhere to talk."
 
     // ── Speaking ─────────────────────────────────────────────────────────────
 
@@ -330,7 +332,8 @@ class NetraController(
     // ── Listening ────────────────────────────────────────────────────────────
 
     private fun hasMic() = ContextCompat.checkSelfPermission(
-        app, Manifest.permission.RECORD_AUDIO
+        app,
+        Manifest.permission.RECORD_AUDIO
     ) == PackageManager.PERMISSION_GRANTED
 
     fun onPressStart() {
@@ -431,12 +434,19 @@ class NetraController(
         earcons.failure()
         val message = when (code) {
             "no_match", "timeout" -> "I didn't catch that."
+
             "no_permission" -> "I need microphone access to hear you."
-            "network_error" -> "I couldn't reach the speech service, and there's no " +
+
+            "network_error" ->
+                "I couldn't reach the speech service, and there's no " +
                     "offline language pack on this phone."
-            "unavailable" -> "Speech recognition isn't available on this phone. " +
+
+            "unavailable" ->
+                "Speech recognition isn't available on this phone. " +
                     "Please install or enable Google speech services, then restart Netra."
+
             "busy" -> "The microphone was busy. Try once more."
+
             else -> "Something went wrong with the microphone."
         }
         reprompt(message)
@@ -548,7 +558,7 @@ class NetraController(
                 awaiting = Awaiting.NOTHING
                 say(
                     "The camera is on. I can't describe obstacles yet, that's still " +
-                            "being built. Say main menu to go back."
+                        "being built. Say main menu to go back."
                 )
             }
 
@@ -565,8 +575,11 @@ class NetraController(
 
             VoiceIntent.REPEAT_LAST -> {
                 val last = tts.lastSpoken
-                if (last.isNullOrBlank()) say("I haven't said anything yet.")
-                else say(last)
+                if (last.isNullOrBlank()) {
+                    say("I haven't said anything yet.")
+                } else {
+                    say(last)
+                }
             }
 
             VoiceIntent.WHERE_AM_I -> answerWhereAmI()
@@ -598,7 +611,7 @@ class NetraController(
             // On the Ask Netra screen the natural next thing is another
             // question, often a bare word: "apple".
             VoiceIntent.UNKNOWN if currentScreen == MenuOption.ASK_NETRA &&
-                    routed.transcript.isNotBlank() -> {
+                routed.transcript.isNotBlank() -> {
                 val words = IntentRouter.tokenize(routed.transcript).size
                 answerQuestion(if (words <= 3) "what is ${routed.transcript}" else routed.transcript)
             }
@@ -608,8 +621,11 @@ class NetraController(
                 earcons.failure()
                 val heard = routed.transcript.takeIf { it.isNotBlank() }
                 reprompt(
-                    if (heard != null) "I heard, $heard. But I'm not sure what you meant."
-                    else "I didn't catch that."
+                    if (heard != null) {
+                        "I heard, $heard. But I'm not sure what you meant."
+                    } else {
+                        "I didn't catch that."
+                    }
                 )
             }
         }
@@ -630,11 +646,14 @@ class NetraController(
         }
         when (awaiting) {
             Awaiting.DESTINATION -> ask("$message Where do you want to go?", Awaiting.DESTINATION)
+
             Awaiting.CONFIRM_DESTINATION -> ask(
                 "$message Say yes to go to ${pendingDestination ?: "there"}, or no to pick somewhere else.",
                 Awaiting.CONFIRM_DESTINATION
             )
+
             Awaiting.QUESTION -> ask("$message What would you like to know?", Awaiting.QUESTION)
+
             Awaiting.NOTHING -> say("$message ${talkHint()}")
         }
     }
@@ -694,8 +713,8 @@ class NetraController(
         val nav = navState
         val prompt = if (nav.isActive) {
             "[The user is walking to ${nav.destinationName}. " +
-                    "Remaining: ${SpokenUnits.formatDistance(nav.remainingMeters)}. " +
-                    "Next: ${nav.currentStep?.instruction ?: "unknown"}.]\n\n$question"
+                "Remaining: ${SpokenUnits.formatDistance(nav.remainingMeters)}. " +
+                "Next: ${nav.currentStep?.instruction ?: "unknown"}.]\n\n$question"
         } else {
             question
         }
@@ -721,15 +740,20 @@ class NetraController(
     fun selectOption(option: MenuOption) {
         when (option) {
             MenuOption.NAVIGATE -> handleIntent(RoutedIntent(VoiceIntent.NAVIGATE, confidence = 1f))
+
             MenuOption.WHATS_AROUND_ME -> handleIntent(RoutedIntent(VoiceIntent.WHATS_AROUND_ME, confidence = 1f))
+
             MenuOption.ASK_NETRA -> {
                 currentScreen = MenuOption.ASK_NETRA
                 ask("What would you like to know?", Awaiting.QUESTION)
             }
 
             MenuOption.SETTINGS -> handleIntent(RoutedIntent(VoiceIntent.SETTINGS, confidence = 1f))
+
             MenuOption.REPEAT -> handleIntent(RoutedIntent(VoiceIntent.REPEAT_MENU, confidence = 1f))
+
             MenuOption.HOME -> goHome()
+
             MenuOption.UNKNOWN -> Unit
         }
     }
@@ -763,9 +787,12 @@ class NetraController(
     private fun refreshNearbyPlace(location: Location) {
         val last = addressFixedAt
         val movedFar = last == null ||
-                RoutingManager.distanceBetween(
-                    last.latitude, last.longitude, location.latitude, location.longitude
-                ) > ADDRESS_REFRESH_M
+            RoutingManager.distanceBetween(
+                last.latitude,
+                last.longitude,
+                location.latitude,
+                location.longitude
+            ) > ADDRESS_REFRESH_M
         if (!movedFar) return
         addressFixedAt = location
         locationHelper.getReadableAddress(location) { address -> nearbyPlaceName = address }
@@ -818,13 +845,13 @@ class NetraController(
             when (val found = placeResolver.resolve(alternatives, near = origin)) {
                 PlaceResolution.Offline -> ask(
                     "I couldn't reach the map service. Check your internet connection, " +
-                            "then tell me where you want to go.",
+                        "then tell me where you want to go.",
                     Awaiting.DESTINATION
                 )
 
                 PlaceResolution.NotFound -> ask(
                     "Sorry, I couldn't find $spoken. Try saying the name again, " +
-                            "or a well known place near it.",
+                        "or a well known place near it.",
                     Awaiting.DESTINATION
                 )
 
@@ -891,7 +918,7 @@ class NetraController(
         if (here == null) {
             ask(
                 "I couldn't get a GPS signal. Try moving somewhere with a clearer view of the sky, " +
-                        "then tell me where you want to go.",
+                    "then tell me where you want to go.",
                 Awaiting.DESTINATION
             )
             return null
@@ -909,7 +936,7 @@ class NetraController(
         if (route == null || route.steps.isEmpty()) {
             ask(
                 "Sorry, I couldn't work out a walking route to ${place.displayName}. " +
-                        "Check your internet, or tell me somewhere else.",
+                    "Check your internet, or tell me somewhere else.",
                 Awaiting.DESTINATION
             )
             return
@@ -963,8 +990,11 @@ class NetraController(
         for (event in update.events) {
             when (event) {
                 is NavEvent.Say -> say(event.text, flush = event.flush, tag = event.tag)
+
                 is NavEvent.TurnBuzz -> haptics.turn(event.leftNotRight)
+
                 NavEvent.OffRouteBuzz -> haptics.offRoute()
+
                 NavEvent.Arrived -> {
                     haptics.arrived()
                     beginIdleTracking()
@@ -1017,7 +1047,7 @@ class NetraController(
 
     fun onPermissionsResult(granted: Map<String, Boolean>) {
         val locationGranted = granted[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-                granted[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+            granted[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (locationGranted) beginIdleTracking()
 
         val message = when {

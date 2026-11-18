@@ -1,13 +1,13 @@
 package io.github.shikhasp.netra.feature.assistant
 
 import android.util.Log
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
-import java.net.URLEncoder
-import java.util.concurrent.TimeUnit
 
 /**
  * Short spoken answers to "what is / who is" questions, from Wikipedia.
@@ -36,7 +36,7 @@ object Wikipedia {
             val title = bestTitle(topic) ?: return@withContext null
             val json = get(
                 "https://en.wikipedia.org/api/rest_v1/page/summary/" +
-                        URLEncoder.encode(title.replace(' ', '_'), "UTF-8").replace("+", "%20")
+                    URLEncoder.encode(title.replace(' ', '_'), "UTF-8").replace("+", "%20")
             ) ?: return@withContext null
             if (json.optString("type") == "disambiguation") {
                 Log.d(TAG, "'$title' is a disambiguation page")
@@ -57,7 +57,7 @@ object Wikipedia {
     private fun bestTitle(topic: String): String? {
         val json = get(
             "https://en.wikipedia.org/w/rest.php/v1/search/page?limit=1&q=" +
-                    URLEncoder.encode(topic, "UTF-8")
+                URLEncoder.encode(topic, "UTF-8")
         ) ?: return null
         val pages = json.optJSONArray("pages") ?: return null
         if (pages.length() == 0) return null

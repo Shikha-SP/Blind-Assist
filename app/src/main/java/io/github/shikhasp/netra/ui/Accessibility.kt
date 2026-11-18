@@ -28,7 +28,7 @@ fun rememberScreenReaderEnabled(): State<Boolean> {
 
     DisposableEffect(context) {
         val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE)
-                as? AccessibilityManager
+            as? AccessibilityManager
 
         // Users turn TalkBack on and off with a shortcut mid-session, so this
         // cannot be read once at startup.
@@ -51,6 +51,6 @@ fun rememberScreenReaderEnabled(): State<Boolean> {
 
 fun isScreenReaderOn(context: Context): Boolean {
     val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE)
-            as? AccessibilityManager ?: return false
+        as? AccessibilityManager ?: return false
     return manager.isEnabled && manager.isTouchExplorationEnabled
 }

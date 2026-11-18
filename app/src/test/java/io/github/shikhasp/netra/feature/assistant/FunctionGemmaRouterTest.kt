@@ -20,8 +20,8 @@ class FunctionGemmaRouterTest {
     @Test
     fun `parses a handle_command call with escaped values`() {
         val raw = "<start_function_call>call:handle_command{action:<escape>NAVIGATE<escape>," +
-                "destination:<escape>Thamel<escape>,question:<escape><escape>," +
-                "speak:<escape>Thamel.<escape>}<end_function_call>"
+            "destination:<escape>Thamel<escape>,question:<escape><escape>," +
+            "speak:<escape>Thamel.<escape>}<end_function_call>"
 
         val calls = parseFunctionCalls(raw)
         assertEquals(1, calls.size)
@@ -52,8 +52,8 @@ class FunctionGemmaRouterTest {
     @Test
     fun `escaped commas inside values survive parsing`() {
         val raw = "<start_function_call>call:handle_command{action:<escape>ASK<escape>," +
-                "question:<escape>What is the weather, in Thamel?<escape>," +
-                "speak:<escape>Okay.<escape>}<end_function_call>"
+            "question:<escape>What is the weather, in Thamel?<escape>," +
+            "speak:<escape>Okay.<escape>}<end_function_call>"
         val calls = parseFunctionCalls(raw)
         assertEquals("What is the weather, in Thamel?", calls[0].arguments["question"])
     }

@@ -14,7 +14,7 @@ data class Fix(
     /** Degrees from true north the user is facing, or null if unknown. */
     val heading: Double? = null,
     /** Metres per second, when the fix reports it. */
-    val speedMps: Float? = null
+    val speedMps: Float? = null,
 )
 
 /** Something the app should do in response to a fix. */
@@ -73,8 +73,7 @@ class NavigationEngine(private val prefsHeadingGuidance: () -> Boolean = { true 
     }
 
     /** True when [last] never happened, or happened longer ago than [cooldownMs]. */
-    private fun due(last: Long?, now: Long, cooldownMs: Long): Boolean =
-        last == null || now - last > cooldownMs
+    private fun due(last: Long?, now: Long, cooldownMs: Long): Boolean = last == null || now - last > cooldownMs
 
     private fun once(key: String, block: () -> Unit) {
         if (announced.add(key)) block()
@@ -99,7 +98,7 @@ class NavigationEngine(private val prefsHeadingGuidance: () -> Boolean = { true 
                 lastGpsWarningAt = fix.timeMs
                 events += NavEvent.Say(
                     "The GPS signal is weak, so my directions may be off. " +
-                            "Try moving away from tall buildings.",
+                        "Try moving away from tall buildings.",
                     tag = TAG_NAV
                 )
             }
@@ -143,7 +142,7 @@ class NavigationEngine(private val prefsHeadingGuidance: () -> Boolean = { true 
             once("final_leg") {
                 events += NavEvent.Say(
                     "Continue for ${SpokenUnits.formatDistance(remaining)} to " +
-                            state.destinationName + ".",
+                        state.destinationName + ".",
                     tag = TAG_NAV
                 )
             }
@@ -262,8 +261,11 @@ class NavigationEngine(private val prefsHeadingGuidance: () -> Boolean = { true 
                     val bearing = Geo.bearing(fix.point, first.latLon)
                     val delta = Geo.bearingDelta(heading, bearing)
                     append(
-                        if (abs(delta) <= FACING_OK_DEGREES) "You're facing the right way. "
-                        else "First, turn ${Geo.relativeDirection(delta)}. "
+                        if (abs(delta) <= FACING_OK_DEGREES) {
+                            "You're facing the right way. "
+                        } else {
+                            "First, turn ${Geo.relativeDirection(delta)}. "
+                        }
                     )
                 } else {
                     append("Head ${Geo.compassPoint(first.bearingAfter)}. ")
@@ -279,8 +281,8 @@ class NavigationEngine(private val prefsHeadingGuidance: () -> Boolean = { true 
         val remaining = state.remainingMeters
         val walkingSeconds = remaining / WALKING_MPS
         return "About ${SpokenUnits.formatDistance(remaining)} left to " +
-                "${state.destinationName}, roughly " +
-                "${SpokenUnits.formatDuration(walkingSeconds)} of walking."
+            "${state.destinationName}, roughly " +
+            "${SpokenUnits.formatDuration(walkingSeconds)} of walking."
     }
 
     /** Answer for "which way now?". */

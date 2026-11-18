@@ -53,7 +53,7 @@ data class NavigationState(
     val userHeading: Double? = null,
 
     /** Bearing from the user to the next turn, degrees from true north. */
-    val bearingToNextTurn: Double? = null
+    val bearingToNextTurn: Double? = null,
 ) {
     /** The step the user is currently heading toward. */
     val currentStep: RouteStep?

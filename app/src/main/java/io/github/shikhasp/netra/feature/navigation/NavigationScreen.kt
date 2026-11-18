@@ -50,7 +50,7 @@ fun NavigationScreen(
     onToggleListening: () -> Unit,
     /** Spoken-aloud status shown while the route is still being worked out. */
     statusMessage: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
@@ -60,7 +60,6 @@ fun NavigationScreen(
         verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (navState.destinationName.isNotBlank()) {
                 ScreenHeading("Walking to ${navState.destinationName}")
@@ -107,9 +106,11 @@ fun NavigationScreen(
                 }
             }
 
-            Column(modifier = Modifier.semantics(mergeDescendants = true) {
-                contentDescription = spoken
-            }) {
+            Column(
+                modifier = Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = spoken
+                }
+            ) {
                 Text(
                     text = instruction,
                     fontSize = 34.sp,

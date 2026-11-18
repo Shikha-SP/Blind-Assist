@@ -87,7 +87,7 @@ class TtsManager(context: Context) {
          * Navigation uses this so a fresh distance callout replaces a stale one
          * instead of the user hearing "in 200 meters" long after passing it.
          */
-        val tag: String?
+        val tag: String?,
     )
 
     // Queue of pending utterances; also holds items arriving before an engine is ready.
@@ -116,8 +116,11 @@ class TtsManager(context: Context) {
      * played at all.
      */
     fun whenReady(block: () -> Unit) {
-        if (engine?.isReady == true) mainHandler.post(block)
-        else readyWaiters += block
+        if (engine?.isReady == true) {
+            mainHandler.post(block)
+        } else {
+            readyWaiters += block
+        }
     }
 
     /** Switches between Piper and the phone's own voice. */
@@ -173,7 +176,7 @@ class TtsManager(context: Context) {
         text: String,
         flush: Boolean = true,
         tag: String? = null,
-        onComplete: (() -> Unit)? = null
+        onComplete: (() -> Unit)? = null,
     ) {
         if (text.isBlank()) {
             onComplete?.let { mainHandler.post(it) }
@@ -250,7 +253,7 @@ class TtsManager(context: Context) {
     fun speakMenu(talkHint: String, flush: Boolean = true, onComplete: (() -> Unit)? = null) {
         speak(
             "You can say navigate, what's around me, ask Netra, or settings. " +
-                    "Or just ask me anything, like, what is an apple.",
+                "Or just ask me anything, like, what is an apple.",
             flush = flush
         )
         speak("What would you like to do? $talkHint", flush = false, onComplete = onComplete)
@@ -399,15 +402,14 @@ class TtsManager(context: Context) {
 
         private fun bestVoice(dirs: List<File>): File? = dirs.maxByOrNull { voiceQuality(it.name) }
 
-        private fun modelFile(dir: File): File? =
-            dir.listFiles()?.firstOrNull { it.isFile && it.extension == "onnx" }
+        private fun modelFile(dir: File): File? = dir.listFiles()?.firstOrNull { it.isFile && it.extension == "onnx" }
 
         private fun voiceFilesComplete(dir: File): Boolean {
             val dataDir = File(dir, DATA_DIR)
             return modelFile(dir) != null &&
-                    File(dir, TOKENS_FILE).isFile &&
-                    dataDir.isDirectory &&
-                    (dataDir.listFiles()?.isNotEmpty() == true)
+                File(dir, TOKENS_FILE).isFile &&
+                dataDir.isDirectory &&
+                (dataDir.listFiles()?.isNotEmpty() == true)
         }
 
         private fun copyAssetTree(aa: AssetManager, prefix: String, dest: File): Boolean {
@@ -458,7 +460,7 @@ class TtsManager(context: Context) {
     private class PiperSpeechEngine(
         private val synth: PiperSynth,
         private val mainHandler: Handler,
-        initialRate: Float
+        initialRate: Float,
     ) : SpeechEngine {
 
         override val isReady: Boolean get() = true
@@ -558,7 +560,7 @@ class TtsManager(context: Context) {
          * flush once the real audio has been heard.
          */
         private fun awaitPlayedOut(target: Long, myGeneration: Int) {
-            val silence = ShortArray(sampleRate / 50)  // 20 ms
+            val silence = ShortArray(sampleRate / 50) // 20 ms
             val bufferMs = bufferFrames * 1000L / sampleRate
             val began = SystemClock.elapsedRealtime()
             val deadline = began + bufferMs + DRAIN_SLACK_MS
@@ -570,7 +572,7 @@ class TtsManager(context: Context) {
             Log.d(
                 TAG,
                 "Piper drain: ${SystemClock.elapsedRealtime() - began} ms, " +
-                        if (head() >= target) "played out" else "gave up at the deadline"
+                    if (head() >= target) "played out" else "gave up at the deadline"
             )
             // The head is where the mixer is, not what the speaker is playing;
             // allow for the output latency so the last word is not clipped and
@@ -635,8 +637,9 @@ class TtsManager(context: Context) {
     private class SystemSpeechEngine(
         context: Context,
         private val mainHandler: Handler,
-        private val initialRate: Float
-    ) : SpeechEngine, TextToSpeech.OnInitListener {
+        private val initialRate: Float,
+    ) : SpeechEngine,
+        TextToSpeech.OnInitListener {
 
         @Volatile
         override var isReady: Boolean = false
@@ -657,8 +660,11 @@ class TtsManager(context: Context) {
             val hasGoogle = runCatching {
                 context.packageManager.getPackageInfo(google, 0)
             }.isSuccess
-            tts = if (hasGoogle) TextToSpeech(context.applicationContext, this, google)
-            else TextToSpeech(context.applicationContext, this)
+            tts = if (hasGoogle) {
+                TextToSpeech(context.applicationContext, this, google)
+            } else {
+                TextToSpeech(context.applicationContext, this)
+            }
         }
 
         override fun onInit(status: Int) {
@@ -738,8 +744,7 @@ class TtsManager(context: Context) {
             }
         }
 
-        private fun isSouthAsia(): Boolean =
-            Locale.getDefault().country in SOUTH_ASIA
+        private fun isSouthAsia(): Boolean = Locale.getDefault().country in SOUTH_ASIA
 
         private var completion: (() -> Unit)? = null
 
@@ -800,7 +805,7 @@ internal fun voiceQuality(name: String): Int = when {
     name.endsWith("-high") -> 3
     name.endsWith("-medium") -> 2
     name.endsWith("-low") -> 1
-    else -> 0  // x_low and unknown
+    else -> 0 // x_low and unknown
 }
 
 /**

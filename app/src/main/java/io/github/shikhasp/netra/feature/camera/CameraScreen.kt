@@ -43,7 +43,7 @@ fun CameraScreen(
     onToggleListening: () -> Unit,
     /** Whatever the assistant last said about the surroundings. */
     statusMessage: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     var cameraError by remember { mutableStateOf<String?>(null) }
 
@@ -54,9 +54,11 @@ fun CameraScreen(
     ) {
         // The preview itself carries no information for a blind user, so it is
         // hidden from the accessibility tree rather than announced as an image.
-        Box(modifier = Modifier
-            .fillMaxSize()
-            .clearAndSetSemantics { }) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clearAndSetSemantics { }
+        ) {
             CameraPreview(
                 modifier = Modifier.fillMaxSize(),
                 onCameraError = { cameraError = it }

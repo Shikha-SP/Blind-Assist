@@ -32,7 +32,7 @@ class VoiceRecognizer(
     private val onResult: (List<String>) -> Unit,
     private val onError: (String, Boolean) -> Unit,
     /** Live text while the user is still speaking, for the on-screen display. */
-    private val onPartial: (String) -> Unit = {}
+    private val onPartial: (String) -> Unit = {},
 ) : RecognitionListener {
 
     private var speechRecognizer: SpeechRecognizer? = null
@@ -211,13 +211,21 @@ class VoiceRecognizer(
         isListening = false
         val message = when (error) {
             SpeechRecognizer.ERROR_NO_MATCH -> "no_match"
+
             SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "timeout"
+
             SpeechRecognizer.ERROR_AUDIO -> "audio_error"
+
             SpeechRecognizer.ERROR_CLIENT -> "client_error"
+
             SpeechRecognizer.ERROR_NETWORK,
-            SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "network_error"
+            SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+            -> "network_error"
+
             SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "busy"
+
             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "no_permission"
+
             else -> "error_$error"
         }
         Log.w(TAG, "onError: $message ($error) (hasSpoken=$hasSpoken)")

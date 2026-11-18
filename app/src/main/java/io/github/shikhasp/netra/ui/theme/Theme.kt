@@ -22,7 +22,7 @@ private val HighContrastColorScheme = darkColorScheme(
 fun NetraTheme(
     darkTheme: Boolean = true,
     dynamicColor: Boolean = false,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     MaterialTheme(
         colorScheme = HighContrastColorScheme,

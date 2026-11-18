@@ -38,7 +38,7 @@ import io.github.shikhasp.netra.ui.theme.HighContrastCyan
 import io.github.shikhasp.netra.ui.theme.HighContrastWhite
 import io.github.shikhasp.netra.ui.theme.HighContrastYellow
 
-/**
+/*
  * Shared, screen-reader-correct building blocks.
  *
  * Two rules run through all of these:
@@ -57,7 +57,7 @@ import io.github.shikhasp.netra.ui.theme.HighContrastYellow
 fun ScreenHeading(
     text: String,
     modifier: Modifier = Modifier,
-    color: Color = HighContrastYellow
+    color: Color = HighContrastYellow,
 ) {
     Text(
         text = text,
@@ -83,7 +83,7 @@ fun MenuOptionButton(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Card(
         onClick = onClick,
@@ -134,7 +134,7 @@ fun MenuOptionButton(
 fun MicButton(
     isListening: Boolean,
     onToggle: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Button(
         onClick = onToggle,
@@ -168,7 +168,7 @@ fun BigButton(
     container: Color = HighContrastYellow,
     content: Color = HighContrastBlack,
     /** What TalkBack reads, when the visible label carries a decorative glyph. */
-    spokenLabel: String = label
+    spokenLabel: String = label,
 ) {
     Button(
         onClick = onClick,
@@ -236,8 +236,11 @@ fun StatusPill(isListening: Boolean, isThinking: Boolean, partialText: String = 
 fun TalkHint(isListening: Boolean, screenReaderOn: Boolean, modifier: Modifier = Modifier) {
     if (screenReaderOn) return
     Text(
-        text = if (isListening) "Listening… release to send"
-        else "Press and hold anywhere to speak",
+        text = if (isListening) {
+            "Listening… release to send"
+        } else {
+            "Press and hold anywhere to speak"
+        },
         fontSize = 15.sp,
         color = if (isListening) HighContrastCyan else HighContrastWhite.copy(alpha = 0.65f),
         textAlign = TextAlign.Center,
@@ -253,7 +256,7 @@ fun BodyText(
     text: String,
     modifier: Modifier = Modifier,
     fontSize: Int = 20,
-    color: Color = HighContrastWhite
+    color: Color = HighContrastWhite,
 ) {
     Text(
         text = text,

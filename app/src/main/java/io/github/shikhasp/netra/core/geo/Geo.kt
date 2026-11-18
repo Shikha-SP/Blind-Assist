@@ -78,7 +78,7 @@ object Geo {
         val (bx, by) = localOffset(a, b)
 
         val segmentLengthSq = bx * bx + by * by
-        if (segmentLengthSq < 1e-9) return hypot(px, py)  // a and b coincide
+        if (segmentLengthSq < 1e-9) return hypot(px, py) // a and b coincide
 
         // Projection of a->point onto a->b, clamped to the segment.
         val t = ((px * bx + py * by) / segmentLengthSq).coerceIn(0.0, 1.0)
@@ -170,8 +170,14 @@ object Geo {
     fun compassPoint(bearing: Double): String {
         val normalized = ((bearing % 360.0) + 360.0) % 360.0
         val names = listOf(
-            "north", "north-east", "east", "south-east",
-            "south", "south-west", "west", "north-west"
+            "north",
+            "north-east",
+            "east",
+            "south-east",
+            "south",
+            "south-west",
+            "west",
+            "north-west"
         )
         return names[(((normalized + 22.5) % 360.0) / 45.0).toInt()]
     }

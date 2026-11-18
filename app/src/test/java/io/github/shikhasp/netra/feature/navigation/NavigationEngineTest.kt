@@ -51,15 +51,15 @@ class GeoTest {
     fun `point beside the line measures the perpendicular`() {
         val a = LatLon(27.7172, 85.3240)
         val b = LatLon(27.7272, 85.3240)
-        val beside = LatLon(27.7222, 85.3250)  // ~98 m east of the line
+        val beside = LatLon(27.7222, 85.3250) // ~98 m east of the line
         assertEquals(98.4, Geo.distanceToSegment(beside, a, b), 2.0)
     }
 
     @Test
     fun `point past the end measures to the endpoint not the infinite line`() {
         val a = LatLon(27.7172, 85.3240)
-        val b = LatLon(27.7182, 85.3240)          // ~111 m long segment
-        val beyond = LatLon(27.7192, 85.3240)     // ~111 m past b
+        val b = LatLon(27.7182, 85.3240) // ~111 m long segment
+        val beyond = LatLon(27.7192, 85.3240) // ~111 m past b
         assertEquals(111.2, Geo.distanceToSegment(beyond, a, b), 2.0)
     }
 
@@ -114,11 +114,9 @@ class NavigationEngineTest {
         currentStepIndex = 0
     )
 
-    private fun fixAt(point: LatLon, accuracy: Float = 8f, timeMs: Long = 1000L, heading: Double? = null, speed: Float? = 1.2f) =
-        Fix(point, accuracy, timeMs, heading, speed)
+    private fun fixAt(point: LatLon, accuracy: Float = 8f, timeMs: Long = 1000L, heading: Double? = null, speed: Float? = 1.2f) = Fix(point, accuracy, timeMs, heading, speed)
 
-    private fun sayings(events: List<NavEvent>) =
-        events.filterIsInstance<NavEvent.Say>().map { it.text }
+    private fun sayings(events: List<NavEvent>) = events.filterIsInstance<NavEvent.Say>().map { it.text }
 
     // ── The early-arrival bug ────────────────────────────────────────────────
 

@@ -14,8 +14,7 @@ class IntentRouterTest {
         pendingDestination = "Thamel"
     )
 
-    private fun intentOf(text: String, ctx: RouterContext = home) =
-        IntentRouter.route(text, ctx).intent
+    private fun intentOf(text: String, ctx: RouterContext = home) = IntentRouter.route(text, ctx).intent
 
     // ── Navigation ───────────────────────────────────────────────────────────
 
@@ -106,8 +105,11 @@ class IntentRouterTest {
     @Test
     fun `where am i is understood`() {
         listOf(
-            "where am I", "where are we", "what is my location",
-            "what street am I on", "what's my location"
+            "where am I",
+            "where are we",
+            "what is my location",
+            "what street am I on",
+            "what's my location"
         ).forEach { assertEquals(it, VoiceIntent.WHERE_AM_I, intentOf(it, walking)) }
     }
 

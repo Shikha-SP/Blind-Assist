@@ -57,7 +57,7 @@ fun SettingsScreen(
     partialText: String,
     screenReaderOn: Boolean,
     onToggleListening: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
@@ -103,7 +103,7 @@ fun SettingsScreen(
             ToggleRow(
                 label = "Use the phone's voice",
                 description = "Speak with Google's or Samsung's voice instead of Netra's own. " +
-                        "Often more natural; switch back if it sounds worse on your phone.",
+                    "Often more natural; switch back if it sounds worse on your phone.",
                 checked = usePhoneVoice,
                 onCheckedChange = onUsePhoneVoiceChange
             )
@@ -122,7 +122,7 @@ fun SettingsScreen(
             ToggleRow(
                 label = "Use the language model",
                 description = "Handles unusual phrasing, but adds several seconds. " +
-                        "Turn off for the fastest responses.",
+                    "Turn off for the fastest responses.",
                 checked = useLlmFallback,
                 onCheckedChange = onUseLlmFallbackChange
             )
@@ -155,7 +155,7 @@ fun SettingsScreen(
 private fun SettingRow(
     label: String,
     value: String,
-    controls: @Composable () -> Unit
+    controls: @Composable () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -179,7 +179,7 @@ private fun ToggleRow(
     label: String,
     description: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
         modifier = Modifier

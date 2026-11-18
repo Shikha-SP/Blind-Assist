@@ -25,8 +25,11 @@ object SpokenUnits {
             }
 
             meters < 100 -> "${(meters / 5).roundToInt() * 5} meters"
+
             meters < 1000 -> "${(meters / 10).roundToInt() * 10} meters"
+
             meters < 10_000 -> "${"%.1f".format(meters / 1000)} kilometers"
+
             else -> "${(meters / 1000).roundToInt()} kilometers"
         }
     }
@@ -41,8 +44,11 @@ object SpokenUnits {
         if (seconds.isNaN() || seconds < 0) return "less than a minute"
         return when {
             seconds < 60 -> "less than a minute"
+
             seconds < 120 -> "about a minute"
+
             seconds < 3600 -> "${(seconds / 60).roundToInt()} minutes"
+
             else -> {
                 val h = (seconds / 3600).toInt()
                 val m = ((seconds % 3600) / 60).roundToInt()

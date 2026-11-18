@@ -27,7 +27,7 @@ private const val TAG = "CommandProcessor"
  */
 class CommandProcessor(
     private val llm: FunctionGemmaManager,
-    private val prefs: Prefs
+    private val prefs: Prefs,
 ) {
 
     /** True when the last [process] call had to wait on the language model. */
@@ -106,7 +106,7 @@ class CommandProcessor(
         // run on anything else, it looked up "speak hundred percent" and read
         // out the encyclopedia entry for Percentage.
         val tokens = IntentRouter.tokenize(question)
-        val keywords = tokens.filter { it !in QUESTION_NOISE }
+        val keywords = tokens.filter { it !in questionNoise }
         val isQuestion = tokens.firstOrNull() in setOf("what", "who", "where", "when", "why", "how", "which")
         if (isQuestion && keywords.size in 1..4) {
             Wikipedia.summary(keywords.joinToString(" "))?.let {
@@ -123,21 +123,17 @@ class CommandProcessor(
      * A 270M function-calling model has close to no world knowledge, so making
      * the user wait five seconds to be told the time is the worst of both.
      */
-    fun localAnswer(question: String): String? {
-        return when (IntentRouter.route(question).intent) {
-            VoiceIntent.TIME -> spokenTime()
-            VoiceIntent.DATE -> spokenDate()
-            else -> null
-        }
+    fun localAnswer(question: String): String? = when (IntentRouter.route(question).intent) {
+        VoiceIntent.TIME -> spokenTime()
+        VoiceIntent.DATE -> spokenDate()
+        else -> null
     }
 
-    fun spokenTime(): String =
-        "It's ${SimpleDateFormat("h:mm a", Locale.US).format(Date())}."
+    fun spokenTime(): String = "It's ${SimpleDateFormat("h:mm a", Locale.US).format(Date())}."
 
-    fun spokenDate(): String =
-        "Today is ${SimpleDateFormat("EEEE, MMMM d", Locale.US).format(Date())}."
+    fun spokenDate(): String = "Today is ${SimpleDateFormat("EEEE, MMMM d", Locale.US).format(Date())}."
 
-    private val QUESTION_NOISE = setOf(
+    private val questionNoise = setOf(
         "what", "who", "why", "when", "where", "which", "how", "is", "are", "was", "were",
         "do", "does", "did", "can", "could", "would", "will", "should", "the", "a", "an",
         "of", "to", "in", "on", "me", "tell", "about", "please", "you", "i", "much", "many"

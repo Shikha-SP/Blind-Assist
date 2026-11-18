@@ -50,7 +50,11 @@ class RouterLatencyBenchmark {
                 Log.e(
                     "BENCH",
                     "'%s' -> %s dest=%s in %dms (llm=%s)".format(
-                        utterance, routed.intent, routed.destination, ms, processor.lastUsedModel
+                        utterance,
+                        routed.intent,
+                        routed.destination,
+                        ms,
+                        processor.lastUsedModel
                     )
                 )
             }

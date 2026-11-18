@@ -8,5 +8,5 @@ enum class MenuOption {
     SETTINGS,
     REPEAT,
     HOME,
-    UNKNOWN
+    UNKNOWN,
 }

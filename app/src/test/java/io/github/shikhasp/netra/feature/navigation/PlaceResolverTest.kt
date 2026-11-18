@@ -20,7 +20,7 @@ class PlaceResolverTest {
     private val bbKalanki = GeocodedPlace(27.6930, 85.2810, "Bhatbhateni, a supermarket in Kalanki", "Bhatbhateni")
     private val thamel = GeocodedPlace(27.7150, 85.3120, "Thamel", "Thamel")
 
-    private val here = LatLon(27.70, 85.30)  // nearer Kalanki than Naxal
+    private val here = LatLon(27.70, 85.30) // nearer Kalanki than Naxal
     val queries = mutableListOf<String>()
 
     private val fakeMap = PlaceResolver { query, _ ->
@@ -28,9 +28,13 @@ class PlaceResolverTest {
         when (query.lowercase()) {
             // Distance-sorted from `here`, as the real search returns them.
             "bhatbhateni" -> listOf(bbKalanki, bbNaxal, bbBaluwatar)
+
             "bhat-bhateni" -> emptyList()
+
             "naxal" -> listOf(naxal)
+
             "thamel" -> listOf(thamel)
+
             else -> emptyList()
         }
     }

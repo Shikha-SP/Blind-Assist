@@ -50,7 +50,7 @@ class AskAndEchoTest {
     @Test
     fun `encyclopedia extracts are trimmed for speech`() {
         val raw = "An apple is the round, edible fruit of an apple tree (Malus spp.). Fruit trees " +
-                "of the orchard are cultivated worldwide. The tree originated in Central Asia."
+            "of the orchard are cultivated worldwide. The tree originated in Central Asia."
         assertEquals(
             "An apple is the round, edible fruit of an apple tree. Fruit trees of the orchard are cultivated worldwide.",
             spokenExtract(raw)

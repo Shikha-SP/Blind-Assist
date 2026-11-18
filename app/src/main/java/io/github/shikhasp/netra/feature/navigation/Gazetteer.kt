@@ -99,8 +99,7 @@ object Gazetteer {
      * A phrase that is itself one known name is never split: "banes war" is
      * Baneshwor, not the area "Banes" plus a place called "War".
      */
-    private fun splitAreaUnlessWhole(tokens: List<String>): Pair<KnownPlace?, List<String>> =
-        if (exactMatch(tokens.joinToString(" ")) != null) null to tokens else splitArea(tokens)
+    private fun splitAreaUnlessWhole(tokens: List<String>): Pair<KnownPlace?, List<String>> = if (exactMatch(tokens.joinToString(" ")) != null) null to tokens else splitArea(tokens)
 
     /** Names to bias the speech recognizer towards. */
     val recognizerHints: List<String> by lazy { PLACES.map { it.name } }
@@ -141,15 +140,13 @@ object Gazetteer {
     }
 
     /** Known places that [phrase] could be a mishearing of, best first. */
-    internal fun corrections(phrase: String): List<Pair<KnownPlace, Double>> =
-        PLACES.map { it to bestScore(phrase, it) }
-            .filter { it.second >= CORRECTION_THRESHOLD }
-            .sortedByDescending { it.second }
+    internal fun corrections(phrase: String): List<Pair<KnownPlace, Double>> = PLACES.map { it to bestScore(phrase, it) }
+        .filter { it.second >= CORRECTION_THRESHOLD }
+        .sortedByDescending { it.second }
 
     private fun spellings(place: KnownPlace) = listOf(place.name) + place.aliases
 
-    private fun bestScore(phrase: String, place: KnownPlace): Double =
-        spellings(place).maxOf { similarity(phrase, it) }
+    private fun bestScore(phrase: String, place: KnownPlace): Double = spellings(place).maxOf { similarity(phrase, it) }
 
     /**
      * How alike two names sound, 0..1.
@@ -245,11 +242,9 @@ object Gazetteer {
 
     // ── The list ─────────────────────────────────────────────────────────────
 
-    private fun area(name: String, vararg aliases: String) =
-        KnownPlace(name, Kind.AREA, aliases.toList())
+    private fun area(name: String, vararg aliases: String) = KnownPlace(name, Kind.AREA, aliases.toList())
 
-    private fun landmark(name: String, vararg aliases: String) =
-        KnownPlace(name, Kind.LANDMARK, aliases.toList())
+    private fun landmark(name: String, vararg aliases: String) = KnownPlace(name, Kind.LANDMARK, aliases.toList())
 
     private val PLACES: List<KnownPlace> = listOf(
         // Neighbourhoods, chowks and towns.
@@ -280,7 +275,8 @@ object Gazetteer {
 
         // Landmarks people navigate to by name.
         KnownPlace(
-            "Bhatbhateni", Kind.LANDMARK,
+            "Bhatbhateni",
+            Kind.LANDMARK,
             aliases = listOf("bhat bhateni", "bhatbhatini", "bhatbateni"),
             searches = listOf("Bhatbhateni", "Bhat-Bhateni")
         ),
@@ -304,6 +300,6 @@ object Gazetteer {
         landmark("New Bus Park", "gongabu bus park"), landmark("Sajha Yatayat"),
         landmark("Nepal Association of the Blind"), landmark("Nepal Netra Jyoti Sangh"),
         landmark("Kathmandu Guest House"), landmark("Himalayan Java"),
-        landmark("Nepal Rastra Bank"), landmark("Bishal Bazar"),
+        landmark("Nepal Rastra Bank"), landmark("Bishal Bazar")
     )
 }

@@ -4,6 +4,8 @@ import android.location.Location
 import android.os.SystemClock
 import android.util.Log
 import io.github.shikhasp.netra.core.geo.LatLon
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -13,8 +15,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.URLEncoder
-import java.util.concurrent.TimeUnit
 
 object RoutingManager {
 
@@ -63,55 +63,60 @@ object RoutingManager {
      * and an empty list when it worked but found nothing — the caller says
      * different things for the two.
      */
-    suspend fun searchPlaces(query: String, near: LatLon?, limit: Int = 8): List<GeocodedPlace>? =
-        withContext(Dispatchers.IO) {
-            val key = "$query|${near?.let { "%.2f,%.2f".format(it.lat, it.lon) }}"
-            synchronized(searchCache) { searchCache[key] }?.let { return@withContext it }
+    suspend fun searchPlaces(query: String, near: LatLon?, limit: Int = 8): List<GeocodedPlace>? = withContext(Dispatchers.IO) {
+        val key = "$query|${near?.let { "%.2f,%.2f".format(it.lat, it.lon) }}"
+        synchronized(searchCache) { searchCache[key] }?.let { return@withContext it }
 
-            val encoded = URLEncoder.encode(query, "UTF-8")
-            val bias = if (near != null) {
-                // Roughly a 100 km box. bounded=1 makes it a hard filter.
-                val d = 0.5
-                "&viewbox=${near.lon - d},${near.lat + d},${near.lon + d},${near.lat - d}&bounded=1"
-            } else ""
-            val url = "https://nominatim.openstreetmap.org/search" +
-                    "?q=$encoded&format=json&limit=$limit&addressdetails=1&accept-language=en$bias"
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val bias = if (near != null) {
+            // Roughly a 100 km box. bounded=1 makes it a hard filter.
+            val d = 0.5
+            "&viewbox=${near.lon - d},${near.lat + d},${near.lon + d},${near.lat - d}&bounded=1"
+        } else {
+            ""
+        }
+        val url = "https://nominatim.openstreetmap.org/search" +
+            "?q=$encoded&format=json&limit=$limit&addressdetails=1&accept-language=en$bias"
 
-            try {
-                throttle()
-                val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
-                val body = client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        Log.w(TAG, "Nominatim HTTP ${response.code} for '$query'")
-                        return@withContext null
-                    }
-                    response.body?.string()
-                } ?: return@withContext null
-
-                val arr = JSONArray(body)
-                val places = (0 until arr.length()).map { i ->
-                    val obj = arr.getJSONObject(i)
-                    val name = obj.optString("name").ifBlank {
-                        obj.getString("display_name").substringBefore(",").trim()
-                    }
-                    GeocodedPlace(
-                        lat = obj.getString("lat").toDouble(),
-                        lon = obj.getString("lon").toDouble(),
-                        displayName = spokenName(name, obj),
-                        name = name
-                    )
+        try {
+            throttle()
+            val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+            val body = client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    Log.w(TAG, "Nominatim HTTP ${response.code} for '$query'")
+                    return@withContext null
                 }
-                val sorted = if (near == null) places else places.sortedBy {
+                response.body?.string()
+            } ?: return@withContext null
+
+            val arr = JSONArray(body)
+            val places = (0 until arr.length()).map { i ->
+                val obj = arr.getJSONObject(i)
+                val name = obj.optString("name").ifBlank {
+                    obj.getString("display_name").substringBefore(",").trim()
+                }
+                GeocodedPlace(
+                    lat = obj.getString("lat").toDouble(),
+                    lon = obj.getString("lon").toDouble(),
+                    displayName = spokenName(name, obj),
+                    name = name
+                )
+            }
+            val sorted = if (near == null) {
+                places
+            } else {
+                places.sortedBy {
                     distanceBetween(near.lat, near.lon, it.lat, it.lon)
                 }
-                Log.d(TAG, "Nominatim '$query' (near=${near != null}): ${sorted.map { it.displayName }}")
-                synchronized(searchCache) { searchCache[key] = sorted }
-                sorted
-            } catch (e: Exception) {
-                Log.e(TAG, "Geocoding failed for '$query'", e)
-                null
             }
+            Log.d(TAG, "Nominatim '$query' (near=${near != null}): ${sorted.map { it.displayName }}")
+            synchronized(searchCache) { searchCache[key] = sorted }
+            sorted
+        } catch (e: Exception) {
+            Log.e(TAG, "Geocoding failed for '$query'", e)
+            null
         }
+    }
 
     /**
      * Nominatim's usage policy allows one request a second. Place resolution
@@ -132,8 +137,7 @@ object RoutingManager {
 
     /** Session cache, so confirming or retrying a place costs no extra request. */
     private val searchCache = object : LinkedHashMap<String, List<GeocodedPlace>>(32, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<GeocodedPlace>>?) =
-            size > 64
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<GeocodedPlace>>?) = size > 64
     }
 
     /**
@@ -174,8 +178,8 @@ object RoutingManager {
         // geojson geometry but then set overview=false, so no geometry ever
         // arrived and off-route detection had nothing to measure against.
         val url = "https://router.project-osrm.org/route/v1/walking/" +
-                "${from.lon},${from.lat};${to.lon},${to.lat}" +
-                "?steps=true&geometries=geojson&overview=full"
+            "${from.lon},${from.lat};${to.lon},${to.lat}" +
+            "?steps=true&geometries=geojson&overview=full"
 
         return@withContext try {
             val request = Request.Builder()
@@ -197,22 +201,22 @@ object RoutingManager {
                 return@withContext null
             }
 
-            val route     = json.getJSONArray("routes").getJSONObject(0)
-            val totalM    = route.getDouble("distance")
-            val totalSec  = route.getDouble("duration")
-            val leg       = route.getJSONArray("legs").getJSONObject(0)
-            val stepsArr  = leg.getJSONArray("steps")
+            val route = json.getJSONArray("routes").getJSONObject(0)
+            val totalM = route.getDouble("distance")
+            val totalSec = route.getDouble("duration")
+            val leg = route.getJSONArray("legs").getJSONObject(0)
+            val stepsArr = leg.getJSONArray("steps")
 
             val steps = mutableListOf<RouteStep>()
             var arrival: LatLon? = null
             for (i in 0 until stepsArr.length()) {
-                val step        = stepsArr.getJSONObject(i)
-                val maneuver    = step.getJSONObject("maneuver")
-                val locArr      = maneuver.getJSONArray("location")
-                val stepLon     = locArr.getDouble(0)
-                val stepLat     = locArr.getDouble(1)
-                val dist        = step.getDouble("distance")
-                val bearing     = maneuver.optDouble("bearing_after", 0.0)
+                val step = stepsArr.getJSONObject(i)
+                val maneuver = step.getJSONObject("maneuver")
+                val locArr = maneuver.getJSONArray("location")
+                val stepLon = locArr.getDouble(0)
+                val stepLat = locArr.getDouble(1)
+                val dist = step.getDouble("distance")
+                val bearing = maneuver.optDouble("bearing_after", 0.0)
                 val instruction = buildInstruction(step)
 
                 // The arrive manoeuvre has no spoken instruction but it is the
@@ -220,7 +224,7 @@ object RoutingManager {
                 if (maneuver.optString("type") == "arrive") {
                     arrival = LatLon(stepLat, stepLon)
                 }
-                if (instruction.isBlank()) continue  // skip empty / arrive steps
+                if (instruction.isBlank()) continue // skip empty / arrive steps
                 steps.add(RouteStep(instruction, dist, stepLat, stepLon, bearing))
             }
 
@@ -229,7 +233,7 @@ object RoutingManager {
             Log.d(
                 "RoutingManager",
                 "Route: ${totalM}m, ${totalSec}s, ${steps.size} steps, " +
-                        "${geometry.size} geometry points, arrival=$arrival"
+                    "${geometry.size} geometry points, arrival=$arrival"
             )
             RouteResult(
                 totalM,
@@ -272,38 +276,43 @@ object RoutingManager {
      * suitable for TTS reading.
      */
     private fun buildInstruction(step: JSONObject): String {
-        val maneuver  = step.getJSONObject("maneuver")
-        val type      = maneuver.optString("type", "")
-        val modifier  = maneuver.optString("modifier", "")
-        val roadName  = step.optString("name", "").trim()
+        val maneuver = step.getJSONObject("maneuver")
+        val type = maneuver.optString("type", "")
+        val modifier = maneuver.optString("modifier", "")
+        val roadName = step.optString("name", "").trim()
 
         fun onto(road: String) = if (road.isNotBlank()) " onto $road" else ""
 
         return when (type) {
             "depart" -> {
                 val dir = when (modifier) {
-                    "left"        -> "left"
-                    "right"       -> "right"
+                    "left" -> "left"
+                    "right" -> "right"
                     "slight left" -> "slightly left"
-                    "slight right"-> "slightly right"
-                    else          -> "forward"
+                    "slight right" -> "slightly right"
+                    else -> "forward"
                 }
-                if (roadName.isNotBlank()) "Head $dir on $roadName"
-                else "Start your journey"
+                if (roadName.isNotBlank()) {
+                    "Head $dir on $roadName"
+                } else {
+                    "Start your journey"
+                }
             }
 
-            "arrive" -> ""   // filtered out — arrival is handled separately
+            "arrive" -> ""
+
+            // filtered out — arrival is handled separately
 
             "turn" -> {
                 when (modifier) {
-                    "uturn"        -> "Make a U-turn"
-                    "left"         -> "Turn left${onto(roadName)}"
-                    "right"        -> "Turn right${onto(roadName)}"
-                    "slight left"  -> "Turn slightly left${onto(roadName)}"
+                    "uturn" -> "Make a U-turn"
+                    "left" -> "Turn left${onto(roadName)}"
+                    "right" -> "Turn right${onto(roadName)}"
+                    "slight left" -> "Turn slightly left${onto(roadName)}"
                     "slight right" -> "Turn slightly right${onto(roadName)}"
-                    "sharp left"   -> "Turn sharply left${onto(roadName)}"
-                    "sharp right"  -> "Turn sharply right${onto(roadName)}"
-                    else           -> "Continue straight${onto(roadName)}"
+                    "sharp left" -> "Turn sharply left${onto(roadName)}"
+                    "sharp right" -> "Turn sharply right${onto(roadName)}"
+                    else -> "Continue straight${onto(roadName)}"
                 }
             }
 
@@ -311,10 +320,15 @@ object RoutingManager {
                 if (roadName.isNotBlank()) "Continue onto $roadName" else ""
 
             "roundabout", "rotary" -> {
-                val exit    = maneuver.optInt("exit", 1)
+                val exit = maneuver.optInt("exit", 1)
                 val exitStr = when (exit) {
-                    1 -> "first"; 2 -> "second"; 3 -> "third"; 4 -> "fourth"
-                    5 -> "fifth"; 6 -> "sixth"; else -> "${exit}th"
+                    1 -> "first"
+                    2 -> "second"
+                    3 -> "third"
+                    4 -> "fourth"
+                    5 -> "fifth"
+                    6 -> "sixth"
+                    else -> "${exit}th"
                 }
                 "At the roundabout, take the $exitStr exit${onto(roadName)}"
             }
@@ -324,9 +338,9 @@ object RoutingManager {
 
             "fork", "end of road" -> {
                 val dir = when {
-                    modifier.contains("left")  -> "left"
+                    modifier.contains("left") -> "left"
                     modifier.contains("right") -> "right"
-                    else                       -> "straight"
+                    else -> "straight"
                 }
                 "Keep $dir${onto(roadName)}"
             }

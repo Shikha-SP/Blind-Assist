@@ -46,9 +46,11 @@ class Haptics(context: Context) {
     fun offRoute() = pattern(longArrayOf(0, 150, 100, 150))
 
     /** Left turn: one pulse. Right turn: two. Deliberately countable. */
-    fun turn(leftNotRight: Boolean) =
-        if (leftNotRight) pattern(longArrayOf(0, 120))
-        else pattern(longArrayOf(0, 120, 120, 120))
+    fun turn(leftNotRight: Boolean) = if (leftNotRight) {
+        pattern(longArrayOf(0, 120))
+    } else {
+        pattern(longArrayOf(0, 120, 120, 120))
+    }
 
     /** Long celebratory buzz: you are there. */
     fun arrived() = pattern(longArrayOf(0, 100, 80, 100, 80, 300))

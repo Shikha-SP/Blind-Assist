@@ -24,7 +24,7 @@ data class RouteStep(
      * Compass bearing the walker should be heading once this manoeuvre is done.
      * Drives the spoken heading guidance ("you are facing the wrong way").
      */
-    val bearingAfter: Double = 0.0
+    val bearingAfter: Double = 0.0,
 ) {
     val latLon: LatLon get() = LatLon(lat, lon)
 }
@@ -50,5 +50,5 @@ data class RouteResult(
      * against the last *remaining* step — the final turn — so the app announced
      * "you have arrived" as far short as the last corner before the destination.
      */
-    val destination: LatLon? = null
+    val destination: LatLon? = null,
 )

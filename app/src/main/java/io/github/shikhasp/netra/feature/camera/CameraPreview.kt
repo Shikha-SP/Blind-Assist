@@ -54,7 +54,7 @@ fun interface FrameAnalyzer {
 fun CameraPreview(
     modifier: Modifier = Modifier,
     analyzer: FrameAnalyzer? = null,
-    onCameraError: (String) -> Unit = {}
+    onCameraError: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -136,6 +136,5 @@ fun CameraPreview(
     AndroidView(modifier = modifier, factory = { previewView })
 }
 
-fun hasCameraPermission(context: Context): Boolean =
-    ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-            PackageManager.PERMISSION_GRANTED
+fun hasCameraPermission(context: Context): Boolean = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+    PackageManager.PERMISSION_GRANTED

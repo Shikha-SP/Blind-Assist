@@ -52,7 +52,7 @@ enum class VoiceIntent {
     ASK,
 
     /** Nothing matched confidently. */
-    UNKNOWN
+    UNKNOWN,
 }
 
 /** What the app is waiting for, which changes how short replies are read. */
@@ -62,7 +62,7 @@ enum class Awaiting { NOTHING, DESTINATION, CONFIRM_DESTINATION, QUESTION }
 data class RouterContext(
     val awaiting: Awaiting = Awaiting.NOTHING,
     val isNavigating: Boolean = false,
-    val pendingDestination: String? = null
+    val pendingDestination: String? = null,
 )
 
 /**
@@ -81,7 +81,7 @@ data class RoutedIntent(
     /** The candidate transcription this decision came from. */
     val transcript: String = "",
     /** A number the command carries, e.g. the percentage for [VoiceIntent.SET_RATE]. */
-    val number: Int? = null
+    val number: Int? = null,
 )
 
 /**
@@ -299,7 +299,9 @@ object IntentRouter {
             val resolved = when {
                 // Route questions only make sense while one is running.
                 intent == VoiceIntent.HOW_FAR && !ctx.isNavigating -> VoiceIntent.ASK
+
                 intent == VoiceIntent.NEXT_TURN && !ctx.isNavigating -> VoiceIntent.ASK
+
                 else -> intent
             }
             val confidence = if (resolved == VoiceIntent.ASK && resolved != intent) 0.6f else 0.95f
@@ -320,6 +322,7 @@ object IntentRouter {
         // homophones ("to", "for") swallow ordinary sentences.
         val digit = when {
             tokens.size == 1 -> NUMBER_WORDS[tokens[0]]
+
             tokens.size == 2 && tokens[0] in CHOICE_PREFIXES ->
                 NUMBER_WORDS[tokens[1]] ?: HOMOPHONE_NUMBERS[tokens[1]]
 
@@ -336,8 +339,7 @@ object IntentRouter {
         return RoutedIntent(intent, confidence = 0.9f)
     }
 
-    private fun looksLikeQuestion(tokens: List<String>): Boolean =
-        tokens.isNotEmpty() && (tokens[0] in QUESTION_OPENERS || tokens.size >= 4)
+    private fun looksLikeQuestion(tokens: List<String>): Boolean = tokens.isNotEmpty() && (tokens[0] in QUESTION_OPENERS || tokens.size >= 4)
 
     // ── Destination extraction ───────────────────────────────────────────────
 
@@ -425,13 +427,12 @@ object IntentRouter {
     }
 
     /** True when any phrase appears as a run of whole words inside [tokens]. */
-    private fun matches(tokens: List<String>, phrases: List<List<String>>): Boolean =
-        phrases.any { containsPhrase(tokens, it) }
+    private fun matches(tokens: List<String>, phrases: List<List<String>>): Boolean = phrases.any { containsPhrase(tokens, it) }
 
     private fun containsPhrase(
         tokens: List<String>,
         phrase: List<String>,
-        exact: Boolean = false
+        exact: Boolean = false,
     ): Boolean {
         if (phrase.isEmpty() || phrase.size > tokens.size) return false
         outer@ for (start in 0..tokens.size - phrase.size) {
@@ -481,8 +482,7 @@ object IntentRouter {
 
     // ── Tables ───────────────────────────────────────────────────────────────
 
-    private fun phrases(vararg items: String): List<List<String>> =
-        items.map { it.split(" ") }
+    private fun phrases(vararg items: String): List<List<String>> = items.map { it.split(" ") }
 
     private val HOME_PHRASES = phrases(
         "main menu", "home page", "homepage", "home screen", "go home", "take me home",
@@ -550,25 +550,52 @@ object IntentRouter {
             "help me", "what are the choices"
         ),
         VoiceIntent.REPEAT_LAST to phrases(
-            "say that again", "repeat that", "what did you say", "come again",
-            "say it again", "pardon", "repeat"
+            "say that again",
+            "repeat that",
+            "what did you say",
+            "come again",
+            "say it again",
+            "pardon",
+            "repeat"
         ),
         VoiceIntent.SPEAK_FASTER to phrases(
-            "speak faster", "talk faster", "speed up", "too slow", "faster please", "faster"
+            "speak faster",
+            "talk faster",
+            "speed up",
+            "too slow",
+            "faster please",
+            "faster"
         ),
         VoiceIntent.SPEAK_SLOWER to phrases(
-            "speak slower", "talk slower", "slow down", "too fast", "slower please", "slower"
+            "speak slower",
+            "talk slower",
+            "slow down",
+            "too fast",
+            "slower please",
+            "slower"
         ),
         VoiceIntent.TIME to phrases(
-            "what time is it", "what is the time", "the time", "current time", "clock"
+            "what time is it",
+            "what is the time",
+            "the time",
+            "current time",
+            "clock"
         ),
         VoiceIntent.DATE to phrases(
-            "what day is it", "what is the date", "what is today", "todays date", "what date"
+            "what day is it",
+            "what is the date",
+            "what is today",
+            "todays date",
+            "what date"
         ),
         VoiceIntent.SETTINGS to phrases(
-            "settings", "preferences", "configure", "my preferences", "change settings"
+            "settings",
+            "preferences",
+            "configure",
+            "my preferences",
+            "change settings"
         ),
-        VoiceIntent.WHATS_AROUND_ME to phrases("camera", "use the camera"),
+        VoiceIntent.WHATS_AROUND_ME to phrases("camera", "use the camera")
     )
 
     private val YES_WORDS = setOf(
@@ -592,7 +619,11 @@ object IntentRouter {
     )
 
     private val NORMAL_SPEED_PHRASES = phrases(
-        "normal speed", "default speed", "reset the speed", "reset speed", "normal speaking speed"
+        "normal speed",
+        "default speed",
+        "reset the speed",
+        "reset speed",
+        "normal speaking speed"
     )
 
     private val PHONE_VOICE_PHRASES = phrases(
@@ -601,7 +632,12 @@ object IntentRouter {
     )
 
     private val NETRA_VOICE_PHRASES = phrases(
-        "netra voice", "netras voice", "netra s voice", "your own voice", "your voice back", "old voice"
+        "netra voice",
+        "netras voice",
+        "netra s voice",
+        "your own voice",
+        "your voice back",
+        "old voice"
     )
 
     private val WORD_NUMBERS = mapOf(
@@ -615,7 +651,7 @@ object IntentRouter {
         "what", "who", "why", "when", "which", "how", "explain", "define", "tell"
     )
 
-    private val CHOICE_PREFIXES =setOf("option", "number", "choose", "select", "item")
+    private val CHOICE_PREFIXES = setOf("option", "number", "choose", "select", "item")
 
     private val NUMBER_WORDS = mapOf(
         "1" to 1, "one" to 1, "first" to 1,
