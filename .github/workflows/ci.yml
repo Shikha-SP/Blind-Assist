@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android (format, unit tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+
+      # Matches gradle/gradle-daemon-jvm.properties so Gradle doesn't download another JDK.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Check formatting
+        run: ./gradlew spotlessCheck
+
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest
+
+      - name: Build debug APKs
+        run: ./gradlew :app:assembleDebug
+
+  ml:
+    name: ML prototype tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ml
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      # The tests only cover the pure logic, so the heavy packages
+      # (ultralytics, torch, streamlit) aren't needed here.
+      - name: Install test dependencies
+        run: pip install pytest pyttsx3
+
+      - name: Run tests
+        run: pytest tests -q
