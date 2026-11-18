@@ -6,6 +6,21 @@ final report).
 
 ---
 
+## 2026-11 · Voice: the phone's text-to-speech instead of Piper
+
+* **Removed the Piper voice** (sherpa-onnx). In testing on the Galaxy A57 the
+  Lessac voice was disliked, the switch between Piper and the phone's voice
+  was unreliable, and its weights were lost with the Windows Temp folder.
+* **The phone's TextToSpeech is now the only engine.** Blind users already
+  know their TalkBack voice and speed, Google's engine has offline Indian
+  English voices that say Nepali place names better, and the APK drops the
+  sherpa-onnx native libraries.
+* Netra respects the user's preferred engine and default voice. "Next voice"
+  (Settings, or "change your voice") steps through installed English voices;
+  "More voices" opens Android's TTS settings to install more.
+* The `SpeechEngine` interface in `TtsManager` stays, so a better on-device
+  voice can be evaluated and added later.
+
 ## 2026-11 · Project structure and tooling
 
 * **Package `io.github.shikhasp.netra`** replaces the `com.example.blindassist`
@@ -34,7 +49,7 @@ final report).
 * **On-device instead of the Gemini API.** No API key, no network needed
   for understanding commands, and no user speech leaves the phone.
 * **Piper voice via sherpa-onnx**, with the phone's TTS as a fallback and a
-  setting to prefer it.
+  setting to prefer it. *(Replaced in 2026-11, see above.)*
 * **Model weights pushed separately**, not bundled: they would make the APK
   over 300 MB and need reinstalling with every build.
 

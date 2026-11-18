@@ -28,7 +28,7 @@ core/                  Shared building blocks. No feature code.
   geo/                 LatLon, Geo (distance, bearing, polyline maths)
   location/            LocationHelper (fused location), HeadingProvider (compass)
   settings/            Prefs
-  speech/              TtsManager (Piper or system voice), VoiceRecognizer, SpokenUnits
+  speech/              TtsManager (phone's text-to-speech), VoiceRecognizer, SpokenUnits
   feedback/            Earcons, Haptics
 
 feature/               One package per thing the user can do.
@@ -70,9 +70,8 @@ ui/                    Shared UI with no feature knowledge.
    (4–8 s per turn on a Galaxy A24).
 4. `NetraController.handleIntent` acts on the `RoutedIntent`: switch screen,
    start or stop navigation, answer a question (Wikipedia), change a setting.
-5. Replies are spoken by `TtsManager` (the Piper voice if its files were
-   pushed, otherwise the phone's TTS), with earcons and haptics for state
-   changes.
+5. Replies are spoken by `TtsManager` through the phone's text-to-speech
+   engine, with earcons and haptics for state changes.
 
 ## How walking navigation flows
 
@@ -100,9 +99,10 @@ ui/                    Shared UI with no feature knowledge.
 
 ## On-device models
 
-The Piper voice (~63 MB, sherpa-onnx) and FunctionGemma 270M (~297 MB,
-LiteRT-LM) are not in the APK. They are pushed into the app's private storage
-with `scripts/push-models.sh`; see [setup.md](setup.md).
+FunctionGemma 270M (~297 MB, LiteRT-LM) is not in the APK. It is pushed into
+the app's private storage with `scripts/push-models.sh`; see
+[setup.md](setup.md). Speech uses the phone's own text-to-speech, so there is
+no voice model to ship.
 
 ## Known issues and next steps
 

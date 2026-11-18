@@ -44,9 +44,8 @@ enum class VoiceIntent {
     /** "Speak at 100 percent" — [RoutedIntent.number] holds the percentage. */
     SET_RATE,
 
-    /** Switch to the phone's own voice, or back to Netra's. */
-    USE_PHONE_VOICE,
-    USE_NETRA_VOICE,
+    /** Step to the next installed text-to-speech voice. */
+    CHANGE_VOICE,
 
     /** A general question for the language model. */
     ASK,
@@ -236,8 +235,7 @@ object IntentRouter {
         if (matches(tokens, NORMAL_SPEED_PHRASES)) {
             return RoutedIntent(VoiceIntent.SET_RATE, number = 100, confidence = 0.95f)
         }
-        if (matches(tokens, PHONE_VOICE_PHRASES)) return RoutedIntent(VoiceIntent.USE_PHONE_VOICE, confidence = 0.95f)
-        if (matches(tokens, NETRA_VOICE_PHRASES)) return RoutedIntent(VoiceIntent.USE_NETRA_VOICE, confidence = 0.95f)
+        if (matches(tokens, CHANGE_VOICE_PHRASES)) return RoutedIntent(VoiceIntent.CHANGE_VOICE, confidence = 0.95f)
         return null
     }
 
@@ -626,18 +624,10 @@ object IntentRouter {
         "normal speaking speed"
     )
 
-    private val PHONE_VOICE_PHRASES = phrases(
-        "phone voice", "phones voice", "phone s voice", "google voice", "samsung voice",
-        "change your voice", "change the voice", "different voice", "another voice", "better voice"
-    )
-
-    private val NETRA_VOICE_PHRASES = phrases(
-        "netra voice",
-        "netras voice",
-        "netra s voice",
-        "your own voice",
-        "your voice back",
-        "old voice"
+    private val CHANGE_VOICE_PHRASES = phrases(
+        "change your voice", "change the voice", "different voice", "another voice", "better voice",
+        "next voice", "new voice", "phone voice", "phones voice", "phone s voice", "google voice",
+        "samsung voice"
     )
 
     private val WORD_NUMBERS = mapOf(

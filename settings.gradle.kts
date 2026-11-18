@@ -19,8 +19,6 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        // sherpa-onnx (Piper TTS) ships its Android AAR through JitPack.
-        maven("https://jitpack.io")
     }
 }
 

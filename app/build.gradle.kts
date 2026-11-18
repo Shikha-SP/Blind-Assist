@@ -37,13 +37,13 @@ android {
 
     // Do not compress on-device model weights so they can be mmap'ed by the runtimes.
     androidResources {
-        noCompress += listOf("litertlm", "onnx")
+        noCompress += listOf("litertlm")
     }
 
-    // The LiteRT-LM and sherpa-onnx AARs each ship native libraries for every
-    // ABI, which made a single debug APK 180 MB -- 163 MB of it .so files, of
-    // which any given phone uses a quarter. That is enough to fail to install
-    // on a device that is low on space. One APK per ABI instead.
+    // Native libraries for every ABI (LiteRT-LM in particular) made a single
+    // debug APK 180 MB, mostly .so files of which any given phone uses a
+    // quarter. That is enough to fail to install on a device that is low on
+    // space. One APK per ABI instead.
     splits {
         abi {
             isEnable = true
@@ -79,9 +79,6 @@ dependencies {
 
     // On-device FunctionGemma 270M for command understanding (replaces Gemini REST)
     implementation(libs.litertlm.android)
-
-    // Piper TTS via sherpa-onnx (replaces the system TextToSpeech engine)
-    implementation(libs.sherpa.onnx)
 
     // OpenStreetMap & Location
     implementation(libs.osmdroid)

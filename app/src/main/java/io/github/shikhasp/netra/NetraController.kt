@@ -1,7 +1,9 @@
 package io.github.shikhasp.netra
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
 import android.os.SystemClock
@@ -125,15 +127,46 @@ class NetraController(
         private set
     var headingGuidance by mutableStateOf(prefs.headingGuidance)
         private set
-    var usePhoneVoice by mutableStateOf(prefs.usePhoneVoice)
+    /** The voice in use, as shown on the settings screen. */
+    var voiceName by mutableStateOf(tts.voiceName)
         private set
 
-    fun applyPhoneVoice(value: Boolean) {
-        usePhoneVoice = value
-        tts.setUsePhoneVoice(value)
+    /** Set while the phone's voice settings are open, so the voice reloads on return. */
+    private var reloadVoiceOnResume = false
+
+    /** Steps to the next installed voice and says a line in it. */
+    fun nextVoice() {
+        val label = tts.nextVoice()
+        if (label == null) {
+            say("This is the only English voice on your phone. More voices, in Settings, can add others.")
+            return
+        }
+        voiceName = label
         // Said in the new voice, so the user hears what they picked.
+        say("This is $label.")
+    }
+
+    /** Opens Android's text-to-speech settings, to install voices or change the engine. */
+    fun openVoiceSettings() {
+        say("Opening your phone's voice settings. Come back to Netra when you're done.") {
+            reloadVoiceOnResume = true
+            try {
+                app.startActivity(Intent(TTS_SETTINGS_ACTION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (e: ActivityNotFoundException) {
+                reloadVoiceOnResume = false
+                say("I couldn't open the voice settings on this phone.")
+            }
+        }
+    }
+
+    /** Called when the app comes back to the foreground. */
+    fun onResumed() {
+        if (!reloadVoiceOnResume) return
+        reloadVoiceOnResume = false
+        tts.reload()
         tts.whenReady {
-            say(if (value) "This is the phone's voice." else "This is Netra's own voice.")
+            voiceName = tts.voiceName
+            say("This is how I sound now.")
         }
     }
 
@@ -226,6 +259,7 @@ class NetraController(
         )
 
         tts.whenReady {
+            voiceName = tts.voiceName
             if (started && !greeted) {
                 greeted = true
                 greet()
@@ -602,9 +636,7 @@ class NetraController(
                 say("Speaking at ${(tts.speechRate * 100).toInt()} percent.")
             }
 
-            VoiceIntent.USE_PHONE_VOICE -> applyPhoneVoice(true)
-
-            VoiceIntent.USE_NETRA_VOICE -> applyPhoneVoice(false)
+            VoiceIntent.CHANGE_VOICE -> nextVoice()
 
             VoiceIntent.ASK -> answerQuestion(routed.question ?: routed.transcript)
 
@@ -1109,13 +1141,17 @@ class NetraController(
         /** Commands worth biasing the recognizer towards, besides place names. */
         private val COMMAND_HINTS = listOf(
             "navigate", "take me to", "main menu", "stop navigation", "where am I",
-            "what's around me", "ask Netra", "settings", "repeat", "speak slower", "speak faster"
+            "what's around me", "ask Netra", "settings", "repeat", "speak slower", "speak faster",
+            "change your voice"
         )
 
         /** Recognizers cap the bias list; beyond this more names stop helping. */
         private const val MAX_HINTS = 100
 
         private const val RATE_STEP = 0.15f
+
+        /** Android's text-to-speech settings screen (engine, voices, downloads). */
+        private const val TTS_SETTINGS_ACTION = "com.android.settings.TTS_SETTINGS"
         private const val ADDRESS_REFRESH_M = 150f
         private const val DEFAULT_ACCURACY_M = 25f
     }

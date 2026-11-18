@@ -10,7 +10,8 @@ While smart canes and other assistive technologies exist, they can be expensive 
 
 - **Voice-first control** — press and hold anywhere to talk, or use the on-screen microphone button when TalkBack is running.
 - **Walking navigation** — OpenStreetMap routing with compass-aware guidance ("the turn is on your right"), pedestrian-scale callouts, and off-route detection against the real road geometry.
-- **Offline speech** — Piper (via sherpa-onnx) for the voice, FunctionGemma 270M (via LiteRT-LM) for unusual phrasing. No cloud API keys.
+- **A familiar voice** — Netra speaks with the phone's own text-to-speech, the voice users already know from TalkBack. Any installed English voice can be picked in Settings or by saying "change your voice".
+- **On-device understanding** — FunctionGemma 270M (via LiteRT-LM) for unusual phrasing. No cloud API keys.
 - **Screen-reader correct** — works with TalkBack on *or* off, with the interaction model changing to suit.
 
 ## How command understanding works
@@ -27,7 +28,7 @@ Two layers, fastest first:
 - **Language**: Kotlin
 - **UI Framework**: Jetpack Compose
 - **Target Platform**: Android (minSdk 24, targetSdk 37)
-- **Speech out**: sherpa-onnx / Piper, with the system TextToSpeech as a fallback
+- **Speech out**: Android TextToSpeech (the phone's engine and voices, Indian English preferred in South Asia)
 - **Speech in**: Android `SpeechRecognizer` (retries offline on network failure)
 - **Maps & routing**: Nominatim geocoding + OSRM routes, osmdroid map
 - **Computer vision** (in progress): YOLO-based hazard detection, trained in `ml/`
@@ -38,7 +39,7 @@ Two layers, fastest first:
 | --- | --- |
 | `app/` | The Android app (`io.github.shikhasp.netra`) |
 | `ml/` | Python laptop prototype, dataset config, model training, tests |
-| `scripts/` | `push-models.sh` — copies the voice and LLM weights onto a phone |
+| `scripts/` | `push-models.sh` — copies the FunctionGemma model onto a phone |
 | `docs/` | [Architecture](docs/architecture.md), [setup](docs/setup.md), [decision log](docs/decisions.md) |
 
 Inside the app, code is grouped by feature:
@@ -57,12 +58,11 @@ io.github.shikhasp.netra
    git clone https://github.com/Shikha-SP/Blind-Assist.git
    ```
 2. Connect a phone with USB debugging on and press **Run**.
-3. Push the voice and LLM weights (they are not in the APK or in Git):
+3. Optionally push the FunctionGemma model (it is not in the APK or in Git):
    ```bash
-   scripts/push-models.sh ~/NetraModels
+   scripts/push-models.sh
    ```
-   Without them the app falls back to the phone's voice and rule-based
-   understanding only.
+   Without it Netra understands plain commands only.
 
 Full instructions, including phone setup, model files and instrumented
 tests, are in [docs/setup.md](docs/setup.md).

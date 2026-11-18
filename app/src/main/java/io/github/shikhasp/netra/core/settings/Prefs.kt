@@ -46,17 +46,15 @@ class Prefs(context: Context) {
         set(value) = sp.edit().putBoolean(KEY_HEADING, value).apply()
 
     /**
-     * Speak with the phone's own text-to-speech voice instead of Piper.
-     *
-     * Google's and Samsung's offline voices are considerably more natural than
-     * a Piper voice, at the cost of depending on what the phone has installed.
+     * The text-to-speech voice the user picked with "change your voice", by the
+     * engine's voice name. Null means the phone's default voice.
      */
-    var usePhoneVoice: Boolean
-        get() = sp.getBoolean(KEY_PHONE_VOICE, false)
-        set(value) = sp.edit().putBoolean(KEY_PHONE_VOICE, value).apply()
+    var voiceName: String?
+        get() = sp.getString(KEY_VOICE_NAME, null)
+        set(value) = sp.edit().putString(KEY_VOICE_NAME, value).apply()
 
     private companion object {
-        const val KEY_PHONE_VOICE = "phone_voice"
+        const val KEY_VOICE_NAME = "voice_name"
         const val KEY_HEARD_MENU = "heard_menu"
         const val KEY_SPEECH_RATE = "speech_rate"
         const val KEY_USE_LLM = "use_llm"

@@ -49,8 +49,9 @@ fun SettingsScreen(
     onUseLlmFallbackChange: (Boolean) -> Unit,
     headingGuidance: Boolean,
     onHeadingGuidanceChange: (Boolean) -> Unit,
-    usePhoneVoice: Boolean,
-    onUsePhoneVoiceChange: (Boolean) -> Unit,
+    voiceName: String,
+    onNextVoice: () -> Unit,
+    onMoreVoices: () -> Unit,
     onBack: () -> Unit,
     isListening: Boolean,
     isThinking: Boolean,
@@ -100,13 +101,28 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            ToggleRow(
-                label = "Use the phone's voice",
-                description = "Speak with Google's or Samsung's voice instead of Netra's own. " +
-                    "Often more natural; switch back if it sounds worse on your phone.",
-                checked = usePhoneVoice,
-                onCheckedChange = onUsePhoneVoiceChange
-            )
+            SettingRow(
+                label = "Voice",
+                value = voiceName
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BigButton(
+                        label = "Next voice",
+                        onClick = onNextVoice,
+                        modifier = Modifier.weight(1f),
+                        container = DarkCardSurface,
+                        content = HighContrastWhite
+                    )
+                    BigButton(
+                        label = "More voices",
+                        spokenLabel = "More voices, opens the phone's voice settings",
+                        onClick = onMoreVoices,
+                        modifier = Modifier.weight(1f),
+                        container = DarkCardSurface,
+                        content = HighContrastWhite
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 

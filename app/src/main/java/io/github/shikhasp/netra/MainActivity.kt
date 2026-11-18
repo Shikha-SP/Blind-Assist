@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -24,7 +25,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.shikhasp.netra.feature.assistant.AnswerScreen
 import io.github.shikhasp.netra.feature.camera.CameraScreen
 import io.github.shikhasp.netra.feature.home.HomeScreen
@@ -42,6 +42,8 @@ import kotlinx.coroutines.launch
  */
 class MainActivity : ComponentActivity() {
 
+    private val netraViewModel: NetraViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -53,8 +55,8 @@ class MainActivity : ComponentActivity() {
                 val screenReaderOn by rememberScreenReaderEnabled()
 
                 // Held by a ViewModel so a rotation or theme change does not
-                // reload the 297 MB language model and the 63 MB voice.
-                val netra = viewModel<NetraViewModel>().controller
+                // reload the 297 MB language model.
+                val netra = netraViewModel.controller
 
                 // Users toggle TalkBack mid-session, so this is pushed in on
                 // every change rather than captured once.
@@ -78,6 +80,12 @@ class MainActivity : ComponentActivity() {
                 NetraApp(netra = netra, screenReaderOn = screenReaderOn)
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Picks up a voice change made in the phone's text-to-speech settings.
+        netraViewModel.controller.onResumed()
     }
 
     /**
@@ -213,8 +221,9 @@ private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
                     onUseLlmFallbackChange = netra::applyLlmFallback,
                     headingGuidance = netra.headingGuidance,
                     onHeadingGuidanceChange = netra::applyHeadingGuidance,
-                    usePhoneVoice = netra.usePhoneVoice,
-                    onUsePhoneVoiceChange = netra::applyPhoneVoice,
+                    voiceName = netra.voiceName,
+                    onNextVoice = netra::nextVoice,
+                    onMoreVoices = netra::openVoiceSettings,
                     onBack = { netra.goHome() },
                     isListening = netra.isListening,
                     isThinking = netra.isThinking,

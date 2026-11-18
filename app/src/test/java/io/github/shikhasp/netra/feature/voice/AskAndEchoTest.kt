@@ -1,6 +1,5 @@
 package io.github.shikhasp.netra.feature.voice
 
-import io.github.shikhasp.netra.core.speech.voiceQuality
 import io.github.shikhasp.netra.feature.assistant.spokenExtract
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -79,20 +78,20 @@ class AskAndEchoTest {
         // A sum is not a speed.
         assertEquals(VoiceIntent.ASK, IntentRouter.route("what is 100 percent of 20").intent)
         // Works on the Ask screen too, where everything else is a question.
-        val asking = io.github.shikhasp.netra.feature.voice.RouterContext(awaiting = io.github.shikhasp.netra.feature.voice.Awaiting.QUESTION)
+        val asking = RouterContext(awaiting = Awaiting.QUESTION)
         assertEquals(VoiceIntent.SET_RATE, IntentRouter.route("speak at 100 percent", asking).intent)
     }
 
     @Test
-    fun `the voice can be switched by voice`() {
-        assertEquals(VoiceIntent.USE_PHONE_VOICE, IntentRouter.route("use the phone's voice").intent)
-        assertEquals(VoiceIntent.USE_PHONE_VOICE, IntentRouter.route("change your voice").intent)
-        assertEquals(VoiceIntent.USE_NETRA_VOICE, IntentRouter.route("use netra's voice").intent)
+    fun `the voice can be changed by voice`() {
+        assertEquals(VoiceIntent.CHANGE_VOICE, IntentRouter.route("change your voice").intent)
+        assertEquals(VoiceIntent.CHANGE_VOICE, IntentRouter.route("next voice").intent)
+        assertEquals(VoiceIntent.CHANGE_VOICE, IntentRouter.route("use the phone's voice").intent)
     }
 
     @Test
     fun `a complete question beats a fragment among recognizer alternatives`() {
-        val asking = io.github.shikhasp.netra.feature.voice.RouterContext(awaiting = io.github.shikhasp.netra.feature.voice.Awaiting.QUESTION)
+        val asking = RouterContext(awaiting = Awaiting.QUESTION)
         val heard = listOf("watch what is an", "what what is an", "what is an", "watch what is an apple", "what is an apple")
         assertEquals("what is an apple", IntentRouter.routeBest(heard, asking).question)
     }
@@ -113,13 +112,5 @@ class AskAndEchoTest {
         assertFalse(EchoFilter.isEcho("no take me to thamel", said))
         assertFalse(EchoFilter.isEcho("bhatbhateni", said))
         assertFalse(EchoFilter.isEcho("what is an apple", listOf("Where do you want to go?")))
-    }
-
-    // ── Voice choice ─────────────────────────────────────────────────────────
-
-    @Test
-    fun `better piper voices outrank worse ones`() {
-        assertTrue(voiceQuality("en_US-lessac-medium") > voiceQuality("en_US-amy-low"))
-        assertTrue(voiceQuality("en_US-libritts-high") > voiceQuality("en_US-lessac-medium"))
     }
 }
