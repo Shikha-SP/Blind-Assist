@@ -13,3 +13,8 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# On-device model weights (large, licensed; developer-supplied, never committed)
+/app/src/main/assets/models/
+*.litertlm
+*.onnx

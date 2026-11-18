@@ -2,7 +2,11 @@ package com.example.blindassist.routing
 
 import android.location.Location
 import android.util.Log
+import android.os.SystemClock
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -18,25 +22,57 @@ data class LatLon(val lat: Double, val lon: Double)
 data class GeocodedPlace(
     val lat: Double,
     val lon: Double,
-    val displayName: String   // clean short name for TTS, e.g. "Thamel, Kathmandu"
-)
+    /** How the place is read aloud, e.g. "Bhatbhateni, a supermarket in Baluwatar". */
+    val displayName: String,
+    /** The bare name, e.g. "Bhatbhateni", for comparing with what was said. */
+    val name: String = displayName,
+) {
+    val latLon: LatLon get() = LatLon(lat, lon)
+}
 
 data class RouteStep(
     val instruction: String,  // human-readable, e.g. "Turn left onto Thamel Marg"
     val distanceMeters: Double,
     val lat: Double,          // waypoint where this step starts
-    val lon: Double
-)
+    val lon: Double,
+    /**
+     * Compass bearing the walker should be heading once this manoeuvre is done.
+     * Drives the spoken heading guidance ("you are facing the wrong way").
+     */
+    val bearingAfter: Double = 0.0
+) {
+    val latLon: LatLon get() = LatLon(lat, lon)
+}
 
 data class RouteResult(
     val totalMeters: Double,
     val totalSeconds: Double,
-    val steps: List<RouteStep>
+    val steps: List<RouteStep>,
+    /**
+     * The full road geometry, not just the turn points.
+     *
+     * Off-route detection needs this: measuring the distance to the *next turn*
+     * cannot tell walking-towards-a-far-turn apart from having-left-the-route,
+     * which is why the old version only noticed a wrong turn after the walker
+     * had already been near the junction.
+     */
+    val geometry: List<LatLon> = emptyList(),
+    /**
+     * Where the route actually ends.
+     *
+     * OSRM's final step is an `arrive` manoeuvre, which gets filtered out of
+     * [steps] because it has no spoken instruction. Arrival used to be judged
+     * against the last *remaining* step — the final turn — so the app announced
+     * "you have arrived" as far short as the last corner before the destination.
+     */
+    val destination: LatLon? = null
 )
 
 // ── RoutingManager ──────────────────────────────────────────────────────────
 
 object RoutingManager {
+
+    private const val TAG = "RoutingManager"
 
     private val client = OkHttpClient.Builder()
         // Keep the (Long, TimeUnit) overloads. The IDE offers a Duration
@@ -53,70 +89,133 @@ object RoutingManager {
     // ── Geocoding ────────────────────────────────────────────────────────────
 
     /**
-     * Converts a place name string (e.g. "Thamel") into GPS coordinates + a clean
-     * display name suitable for TTS pronunciation, using Nominatim (OpenStreetMap).
+     * Converts a place name into coordinates, using Nominatim (OpenStreetMap).
      *
-     * When [near] is supplied the search is biased to a box around the user, then
-     * retried worldwide if that finds nothing. Without the bias, a generic query
-     * like "the hospital" or a common street name resolves to whichever match
-     * Nominatim ranks highest globally, which is how users ended up being routed
-     * to a same-named place in another country.
+     * When [near] is supplied the search is limited to a box around the user,
+     * then retried worldwide if that finds nothing. Without the bias, a generic
+     * query like "the hospital" resolves to whichever match Nominatim ranks
+     * highest globally, which is how users ended up routed to a same-named
+     * place in another country.
      *
      * Returns null if no result is found or the network fails.
      */
-    suspend fun geocodePlace(name: String, near: LatLon? = null): GeocodedPlace? =
-        withContext(Dispatchers.IO) {
-            if (near != null) {
-                lookup(name, near)?.let { return@withContext it }
-                Log.d("RoutingManager", "No nearby match for '$name', widening the search")
-            }
-            lookup(name, null)
+    suspend fun geocodePlace(name: String, near: LatLon? = null): GeocodedPlace? {
+        if (near != null) {
+            searchPlaces(name, near)?.firstOrNull()?.let { return it }
+            Log.d(TAG, "No nearby match for '$name', widening the search")
         }
+        return searchPlaces(name, null)?.firstOrNull()
+    }
 
-    private fun lookup(name: String, near: LatLon?): GeocodedPlace? {
-        val encoded = URLEncoder.encode(name, "UTF-8")
-        val bias = if (near != null) {
-            // Roughly a 100 km box. bounded=1 makes it a hard filter, which is safe
-            // because geocodePlace falls back to an unbiased search when it misses.
-            val d = 0.5
-            "&viewbox=${near.lon - d},${near.lat + d},${near.lon + d},${near.lat - d}&bounded=1"
-        } else ""
+    /**
+     * Every match for [query], nearest to [near] first when it is given.
+     *
+     * Nominatim ranks by global importance, not distance, so with several
+     * branches of one shop the top hit was often the far one.
+     *
+     * Returns null when the lookup itself failed (no network, server error),
+     * and an empty list when it worked but found nothing — the caller says
+     * different things for the two.
+     */
+    suspend fun searchPlaces(query: String, near: LatLon?, limit: Int = 8): List<GeocodedPlace>? =
+        withContext(Dispatchers.IO) {
+            val key = "$query|${near?.let { "%.2f,%.2f".format(it.lat, it.lon) }}"
+            synchronized(searchCache) { searchCache[key] }?.let { return@withContext it }
 
-        val url = "https://nominatim.openstreetmap.org/search" +
-                "?q=$encoded&format=json&limit=1&accept-language=en$bias"
+            val encoded = URLEncoder.encode(query, "UTF-8")
+            val bias = if (near != null) {
+                // Roughly a 100 km box. bounded=1 makes it a hard filter.
+                val d = 0.5
+                "&viewbox=${near.lon - d},${near.lat + d},${near.lon + d},${near.lat - d}&bounded=1"
+            } else ""
+            val url = "https://nominatim.openstreetmap.org/search" +
+                    "?q=$encoded&format=json&limit=$limit&addressdetails=1&accept-language=en$bias"
 
-        return try {
-            val request = Request.Builder()
-                .url(url)
-                .header("User-Agent", USER_AGENT)
-                .build()
-
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    Log.w("RoutingManager", "Nominatim HTTP ${response.code} for '$name'")
-                    return null
-                }
-                val body = response.body?.string() ?: return null
+            try {
+                throttle()
+                val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+                val body = client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        Log.w(TAG, "Nominatim HTTP ${response.code} for '$query'")
+                        return@withContext null
+                    }
+                    response.body?.string()
+                } ?: return@withContext null
 
                 val arr = JSONArray(body)
-                if (arr.length() == 0) {
-                    Log.w("RoutingManager", "Nominatim: no results for '$name' (near=$near)")
-                    return null
+                val places = (0 until arr.length()).map { i ->
+                    val obj = arr.getJSONObject(i)
+                    val name = obj.optString("name").ifBlank {
+                        obj.getString("display_name").substringBefore(",").trim()
+                    }
+                    GeocodedPlace(
+                        lat = obj.getString("lat").toDouble(),
+                        lon = obj.getString("lon").toDouble(),
+                        displayName = spokenName(name, obj),
+                        name = name
+                    )
                 }
-
-                val obj = arr.getJSONObject(0)
-                val lat = obj.getString("lat").toDouble()
-                val lon = obj.getString("lon").toDouble()
-                val displayName = cleanDisplayName(obj.getString("display_name"))
-
-                Log.d("RoutingManager", "Geocoded '$name' -> ($lat,$lon) as '$displayName'")
-                GeocodedPlace(lat, lon, displayName)
+                val sorted = if (near == null) places else places.sortedBy {
+                    distanceBetween(near.lat, near.lon, it.lat, it.lon)
+                }
+                Log.d(TAG, "Nominatim '$query' (near=${near != null}): ${sorted.map { it.displayName }}")
+                synchronized(searchCache) { searchCache[key] = sorted }
+                sorted
+            } catch (e: Exception) {
+                Log.e(TAG, "Geocoding failed for '$query'", e)
+                null
             }
-        } catch (e: Exception) {
-            Log.e("RoutingManager", "Geocoding failed for '$name'", e)
-            null
+        }
+
+    /**
+     * Nominatim's usage policy allows one request a second. Place resolution
+     * can make several in a row (the name as heard, a correction, the area),
+     * so they are spaced out rather than risking the app being blocked.
+     */
+    private suspend fun throttle() {
+        throttleLock.withLock {
+            val wait = lastRequestAt + MIN_REQUEST_GAP_MS - SystemClock.elapsedRealtime()
+            if (wait > 0) delay(wait)
+            lastRequestAt = SystemClock.elapsedRealtime()
         }
     }
+
+    private val throttleLock = Mutex()
+    private var lastRequestAt = 0L
+    private const val MIN_REQUEST_GAP_MS = 1_000L
+
+    /** Session cache, so confirming or retrying a place costs no extra request. */
+    private val searchCache = object : LinkedHashMap<String, List<GeocodedPlace>>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<GeocodedPlace>>?) =
+            size > 64
+    }
+
+    /**
+     * "Bhatbhateni, a supermarket in Baluwatar" rather than the raw
+     * "Bhatbhateni, Kathmandu-02, Kathmandu Metropolitan City, ...": ward
+     * numbers read aloud as "Kathmandu minus zero two", and two branches of the
+     * same shop are only told apart by their neighbourhood.
+     */
+    private fun spokenName(name: String, obj: JSONObject): String {
+        val address = obj.optJSONObject("address")
+        val kind = obj.optString("type").takeIf {
+            obj.optString("class") in DESCRIBED_CLASSES && it.isNotBlank() && it != "yes"
+        }?.replace('_', ' ')
+        val locality = LOCALITY_KEYS.asSequence()
+            .mapNotNull { address?.optString(it)?.takeIf { v -> v.isNotBlank() } }
+            .firstOrNull { it != name && !WARD.containsMatchIn(it) && !it.contains("Metropolitan") }
+        return buildString {
+            append(name)
+            if (kind != null && !name.contains(kind, ignoreCase = true)) {
+                append(", ").append(if (kind.first() in "aeiou") "an " else "a ").append(kind)
+            }
+            if (locality != null) append(if (kind != null) " in " else ", ").append(locality)
+        }
+    }
+
+    private val DESCRIBED_CLASSES = setOf("shop", "amenity", "tourism", "leisure", "healthcare", "historic")
+    private val LOCALITY_KEYS = listOf("neighbourhood", "suburb", "quarter", "road", "city", "town", "village")
+    private val WARD = Regex("-\\s*\\d+$")
 
     // ── Routing ──────────────────────────────────────────────────────────────
 
@@ -125,9 +224,12 @@ object RoutingManager {
      * Returns turn-by-turn [RouteResult] or null on failure.
      */
     suspend fun fetchRoute(from: LatLon, to: LatLon): RouteResult? = withContext(Dispatchers.IO) {
+        // overview=full returns the road polyline. The old call asked for
+        // geojson geometry but then set overview=false, so no geometry ever
+        // arrived and off-route detection had nothing to measure against.
         val url = "https://router.project-osrm.org/route/v1/walking/" +
                 "${from.lon},${from.lat};${to.lon},${to.lat}" +
-                "?steps=true&geometries=geojson&overview=false"
+                "?steps=true&geometries=geojson&overview=full"
 
         return@withContext try {
             val request = Request.Builder()
@@ -156,6 +258,7 @@ object RoutingManager {
             val stepsArr  = leg.getJSONArray("steps")
 
             val steps = mutableListOf<RouteStep>()
+            var arrival: LatLon? = null
             for (i in 0 until stepsArr.length()) {
                 val step        = stepsArr.getJSONObject(i)
                 val maneuver    = step.getJSONObject("maneuver")
@@ -163,18 +266,48 @@ object RoutingManager {
                 val stepLon     = locArr.getDouble(0)
                 val stepLat     = locArr.getDouble(1)
                 val dist        = step.getDouble("distance")
+                val bearing     = maneuver.optDouble("bearing_after", 0.0)
                 val instruction = buildInstruction(step)
 
+                // The arrive manoeuvre has no spoken instruction but it is the
+                // only thing that says where the route actually ends.
+                if (maneuver.optString("type") == "arrive") {
+                    arrival = LatLon(stepLat, stepLon)
+                }
                 if (instruction.isBlank()) continue  // skip empty / arrive steps
-                steps.add(RouteStep(instruction, dist, stepLat, stepLon))
+                steps.add(RouteStep(instruction, dist, stepLat, stepLon, bearing))
             }
 
-            Log.d("RoutingManager", "Route: ${totalM}m, ${totalSec}s, ${steps.size} steps")
-            RouteResult(totalM, totalSec, steps)
+            val geometry = parseGeometry(route.optJSONObject("geometry"))
+
+            Log.d(
+                "RoutingManager",
+                "Route: ${totalM}m, ${totalSec}s, ${steps.size} steps, " +
+                        "${geometry.size} geometry points, arrival=$arrival"
+            )
+            RouteResult(
+                totalM,
+                totalSec,
+                steps,
+                geometry,
+                arrival ?: geometry.lastOrNull() ?: to
+            )
         } catch (e: Exception) {
             Log.e("RoutingManager", "Routing failed", e)
             null
         }
+    }
+
+    /** GeoJSON LineString coordinates are [lon, lat] pairs, in that order. */
+    private fun parseGeometry(geometry: JSONObject?): List<LatLon> {
+        val coords = geometry?.optJSONArray("coordinates") ?: return emptyList()
+        val points = ArrayList<LatLon>(coords.length())
+        for (i in 0 until coords.length()) {
+            val pair = coords.optJSONArray(i) ?: continue
+            if (pair.length() < 2) continue
+            points.add(LatLon(pair.getDouble(1), pair.getDouble(0)))
+        }
+        return points
     }
 
     // ── Proximity helpers ─────────────────────────────────────────────────────
@@ -233,7 +366,10 @@ object RoutingManager {
 
             "roundabout", "rotary" -> {
                 val exit    = maneuver.optInt("exit", 1)
-                val exitStr = when (exit) { 1 -> "first"; 2 -> "second"; 3 -> "third"; else -> "${exit}th" }
+                val exitStr = when (exit) {
+                    1 -> "first"; 2 -> "second"; 3 -> "third"; 4 -> "fourth"
+                    5 -> "fifth"; 6 -> "sixth"; else -> "${exit}th"
+                }
                 "At the roundabout, take the $exitStr exit${onto(roadName)}"
             }
 
@@ -250,21 +386,6 @@ object RoutingManager {
             }
 
             else -> if (roadName.isNotBlank()) "Continue on $roadName" else ""
-        }
-    }
-
-    // ── Display name cleaner ──────────────────────────────────────────────────
-
-    /**
-     * Nominatim returns long strings like "Thamel, Kathmandu Metropolitan City,
-     * Bagmati Province, Nepal". This trims it to the first 1–2 meaningful parts.
-     */
-    private fun cleanDisplayName(raw: String): String {
-        val parts = raw.split(",").map { it.trim() }.filter { it.isNotBlank() }
-        return when {
-            parts.size >= 2 -> "${parts[0]}, ${parts[1]}"
-            parts.isNotEmpty() -> parts[0]
-            else -> raw
         }
     }
 }

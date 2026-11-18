@@ -1,0 +1,9 @@
+# Store text files with LF line endings in the repository. Git for Windows
+# still checks them out with CRLF if core.autocrlf is on, so nothing changes
+# locally -- this just stops whole-file diffs caused by line endings.
+* text=auto
+
+# Scripts that must keep a specific line ending to run.
+*.bat text eol=crlf
+gradlew text eol=lf
+*.sh text eol=lf

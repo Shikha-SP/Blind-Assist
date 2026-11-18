@@ -2,15 +2,18 @@ package com.example.blindassist.audio
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.telephony.TelephonyManager
 import android.util.Log
 import java.util.Locale
 
+/** Which screen the app is showing. */
 enum class MenuOption {
     NAVIGATE,
     WHATS_AROUND_ME,
@@ -21,15 +24,35 @@ enum class MenuOption {
     UNKNOWN
 }
 
+/**
+ * Wraps the platform [SpeechRecognizer].
+ *
+ * Two things changed from the original:
+ *
+ *  - [onResult] hands back the recognizer's **whole** n-best list rather than
+ *    just the top hit. Android ranks alternatives acoustically, and for accented
+ *    English the intended phrase very often is not first; letting
+ *    [com.example.blindassist.voice.IntentRouter] score all of them recovers a
+ *    lot of utterances that used to come back as "I didn't understand".
+ *  - A network failure retries once with `EXTRA_PREFER_OFFLINE`, so the app
+ *    still responds on a weak connection if a language pack is installed.
+ */
 class VoiceRecognizer(
     private val context: Context,
-    private val onResult: (MenuOption, String, Boolean) -> Unit,
-    private val onError: (String, Boolean) -> Unit
+    /** Called with every candidate transcription, best first. */
+    private val onResult: (List<String>) -> Unit,
+    private val onError: (String, Boolean) -> Unit,
+    /** Live text while the user is still speaking, for the on-screen display. */
+    private val onPartial: (String) -> Unit = {}
 ) : RecognitionListener {
 
     private var speechRecognizer: SpeechRecognizer? = null
     private var isListening = false
     private var hasSpoken = false
+
+    /** True while the current attempt is the offline retry of a failed one. */
+    private var retryingOffline = false
+
     private val mainHandler = Handler(Looper.getMainLooper())
 
     /** False on devices with no speech recognition service at all. */
@@ -41,7 +64,7 @@ class VoiceRecognizer(
 
     private fun createRecognizer() {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-            Log.e("VoiceRecognizer", "Speech recognition not available on this device")
+            Log.e(TAG, "Speech recognition not available on this device")
             return
         }
         speechRecognizer?.destroy()
@@ -50,7 +73,21 @@ class VoiceRecognizer(
         }
     }
 
-    fun startListening() {
+    /** Phrases the current session should favour; see [startListening]. */
+    private var bias: List<String> = emptyList()
+
+    /**
+     * @param hints words the recognizer should lean towards, such as Kathmandu
+     *   place names while the app is waiting for a destination. Honoured on
+     *   Android 13 and later by recognizers that support biasing; ignored
+     *   elsewhere.
+     */
+    fun startListening(hints: List<String> = emptyList()) {
+        bias = hints
+        startListening(preferOffline = false)
+    }
+
+    private fun startListening(preferOffline: Boolean) {
         mainHandler.post {
             if (isListening) return@post
             hasSpoken = false
@@ -61,12 +98,13 @@ class VoiceRecognizer(
                 return@post
             }
 
-
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, recognitionLanguage())
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 10)
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, MAX_RESULTS)
+                // Partial results drive the on-screen text while talking, which
+                // is what a sighted helper watches over the user's shoulder.
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 // Some recognizer implementations refuse to return results unless
                 // they can attribute the request to a package.
                 putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
@@ -74,15 +112,21 @@ class VoiceRecognizer(
                 // so give them noticeably longer than the platform default.
                 putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
                 putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
+                if (preferOffline && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                }
+                if (bias.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(bias))
+                }
             }
             try {
                 speechRecognizer?.startListening(intent)
                 isListening = true
-                Log.d("VoiceRecognizer", "Started listening")
+                Log.d(TAG, "Started listening (offline=$preferOffline)")
             } catch (e: Exception) {
-                Log.e("VoiceRecognizer", "Failed to start listening", e)
+                Log.e(TAG, "Failed to start listening", e)
                 isListening = false
-                onError("Failed to start voice input.", false)
+                onError("client_error", false)
             }
         }
     }
@@ -99,15 +143,28 @@ class VoiceRecognizer(
     /**
      * Which language to recognize in.
      *
-     * The app is English-only (the menu, the prompts and the router prompt all
+     * The app is English-only (the menu, the prompts and the router table all
      * assume English), so following a non-English device locale just guarantees
      * failure. When the phone is not set to English we ask for Indian English,
      * whose acoustic model handles South Asian accents far better than en-US.
      */
     private fun recognitionLanguage(): String {
         val locale = Locale.getDefault()
+        // Many phones in Nepal are simply left on English (United States). The
+        // network country says where the user actually is, and Indian English
+        // copes far better with Nepali names and accents than US English does.
+        val inSouthAsia = locale.country in SOUTH_ASIA || networkCountry() in SOUTH_ASIA
+        if (inSouthAsia) return "en-IN"
         if (locale.language == "en") return locale.toLanguageTag()
-        return if (locale.country in SOUTH_ASIA) "en-IN" else "en-US"
+        return "en-US"
+    }
+
+    private fun networkCountry(): String? = try {
+        val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
+        (tm?.networkCountryIso?.takeIf { it.isNotBlank() } ?: tm?.simCountryIso)
+            ?.uppercase(Locale.ROOT)
+    } catch (e: Exception) {
+        null
     }
 
     /** Aborts the current session without delivering a result. */
@@ -133,7 +190,7 @@ class VoiceRecognizer(
         mainHandler.post {
             speechRecognizer?.cancel()
             isListening = false
-            mainHandler.postDelayed({ startListening() }, RESTART_DELAY_MS)
+            mainHandler.postDelayed({ startListening(preferOffline = false) }, RESTART_DELAY_MS)
         }
     }
 
@@ -147,11 +204,10 @@ class VoiceRecognizer(
     }
 
     override fun onReadyForSpeech(params: Bundle?) {
-        Log.d("VoiceRecognizer", "Ready for speech")
+        Log.d(TAG, "Ready for speech")
     }
 
     override fun onBeginningOfSpeech() {
-        Log.d("VoiceRecognizer", "User began speaking")
         hasSpoken = true
     }
 
@@ -159,7 +215,6 @@ class VoiceRecognizer(
     override fun onBufferReceived(buffer: ByteArray?) {}
 
     override fun onEndOfSpeech() {
-        Log.d("VoiceRecognizer", "End of speech")
         isListening = false
     }
 
@@ -176,7 +231,8 @@ class VoiceRecognizer(
             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "no_permission"
             else -> "error_$error"
         }
-        Log.w("VoiceRecognizer", "onError: $message ($error) (hasSpoken=$hasSpoken)")
+        Log.w(TAG, "onError: $message ($error) (hasSpoken=$hasSpoken)")
+
         mainHandler.post {
             // These leave the underlying service in a state where the next
             // startListening() would fail too, so rebuild it now.
@@ -185,132 +241,50 @@ class VoiceRecognizer(
             ) {
                 createRecognizer()
             }
+
+            // One silent retry on a dead connection, using whatever offline
+            // language pack the phone has. Far better than telling someone
+            // standing in the street to go and check their internet.
+            if (message == "network_error" && !retryingOffline) {
+                retryingOffline = true
+                Log.i(TAG, "Network recognition failed; retrying offline")
+                mainHandler.postDelayed({ startListening(preferOffline = true) }, RESTART_DELAY_MS)
+                return@post
+            }
+            retryingOffline = false
             onError(message, hasSpoken)
         }
     }
 
     override fun onResults(results: Bundle?) {
         isListening = false
+        retryingOffline = false
         val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-        Log.d("VoiceRecognizer", "onResults: $matches (hasSpoken=$hasSpoken)")
-        if (!matches.isNullOrEmpty()) {
-            // Try all candidates in order of confidence — return first clear match
-            var bestOption = MenuOption.UNKNOWN
-            var bestText = matches[0]
-            for (text in matches) {
-                val opt = parseCommand(text)
-                Log.d("VoiceRecognizer", "Trying candidate: '$text' -> $opt")
-                if (opt != MenuOption.UNKNOWN) {
-                    bestOption = opt
-                    bestText = text
-                    break
-                }
-            }
-            mainHandler.post { onResult(bestOption, bestText, hasSpoken) }
-        } else {
-            mainHandler.post { onResult(MenuOption.UNKNOWN, "", hasSpoken) }
-        }
+        Log.d(TAG, "onResults: $matches (hasSpoken=$hasSpoken)")
+        val candidates = matches?.filter { it.isNotBlank() }.orEmpty()
+        mainHandler.post { onResult(candidates) }
     }
 
-    override fun onPartialResults(partialResults: Bundle?) {}
+    override fun onPartialResults(partialResults: Bundle?) {
+        val text = partialResults
+            ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+            ?.firstOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?: return
+        mainHandler.post { onPartial(text) }
+    }
+
     override fun onEvent(eventType: Int, params: Bundle?) {}
 
-    companion object {
+    private companion object {
+        const val TAG = "VoiceRecognizer"
+
         /** Gap between cancel() and the next startListening(); see [restart]. */
-        private const val RESTART_DELAY_MS = 250L
+        const val RESTART_DELAY_MS = 250L
 
-        private val SOUTH_ASIA = setOf("NP", "IN", "BD", "LK", "PK", "BT")
+        /** Alternatives to ask for; all of them get scored by the intent router. */
+        const val MAX_RESULTS = 10
 
-        fun parseCommand(raw: String): MenuOption {
-            val text = raw.lowercase(Locale.ROOT).trim()
-            Log.d("VoiceRecognizer", "Parsing: '$text'")
-
-            // ── HOME / MAIN MENU ──────────────────────────────────────────────
-            if (
-                text.containsAny(
-                    "homepage", "home page", "home screen", "main menu", "go home", "go back to home",
-                    "go back home", "back to homepage", "back to home page", "take me home", "go to homepage",
-                    "go to home page", "take me to homepage", "take me to home page", "return home", "return to home"
-                ) ||
-                text == "home" || text == "back" || text == "go back"
-            ) {
-                return MenuOption.HOME
-            }
-
-            // ── REPEAT ──────────────────────────────────────────────────────
-            if (text.containsAny("repeat", "again", "say options", "read options", "options again")) {
-                return MenuOption.REPEAT
-            }
-
-            // ── OPTION 1: NAVIGATE ───────────────────────────────────────────
-            if (
-                text.containsAny(
-                    "navigate", "navigation", "go somewhere", "get somewhere",
-                    "help me get", "take me", "directions", "guide me"
-                ) ||
-                text.matchesNumber(listOf("1", "one", "first"), listOf("won", "wun"))
-            ) {
-                return MenuOption.NAVIGATE
-            }
-
-            // ── OPTION 2: WHAT'S AROUND ME ───────────────────────────────────
-            if (
-                text.containsAny(
-                    "around me", "what's around", "whats around", "what is around",
-                    "surroundings", "environment", "nearby", "surround", "what can"
-                ) ||
-                text.matchesNumber(listOf("2", "two", "second"), listOf("to", "too", "tu"))
-            ) {
-                return MenuOption.WHATS_AROUND_ME
-            }
-
-            // ── OPTION 3: ASK BLIND ASSIST ───────────────────────────────────
-            if (
-                text.containsAny(
-                    "ask blind", "blind assist", "ask me a question", "ask a question",
-                    "question", "query", "i have a question"
-                ) ||
-                text.matchesNumber(listOf("3", "three", "third"), listOf("tree", "free", "thr", "sri"))
-            ) {
-                return MenuOption.ASK_BLIND_ASSIST
-            }
-
-            // ── OPTION 4: SETTINGS ───────────────────────────────────────────
-            if (
-                text.containsAny("setting", "preference", "configure", "config") ||
-                text.matchesNumber(listOf("4", "four", "fourth"), listOf("for", "fore", "far"))
-            ) {
-                return MenuOption.SETTINGS
-            }
-
-            return MenuOption.UNKNOWN
-        }
-
-        /**
-         * Returns true if the text contains any of the given substrings.
-         */
-        private fun String.containsAny(vararg terms: String): Boolean =
-            terms.any { this.contains(it) }
-
-        private fun String.matchesNumber(strictVariants: List<String>, homophones: List<String> = emptyList()): Boolean {
-            val tokens = this.split(Regex("\\s+|[^a-z0-9]")).filter { it.isNotBlank() }
-            
-            // 1. If any strict variant matches, return true
-            if (tokens.any { strictVariants.contains(it) }) return true
-            
-            // 2. Safely check homophones
-            if (homophones.isNotEmpty()) {
-                // If it's a single word (e.g. they just said "to" meaning 2)
-                if (tokens.size == 1 && homophones.contains(tokens[0])) return true
-                
-                // If it's explicitly preceded by option/number/choose (e.g. "option to")
-                val hasOptionOrNumber = tokens.zipWithNext().any { (a, b) ->
-                    (a == "option" || a == "number" || a == "choose") && homophones.contains(b)
-                }
-                if (hasOptionOrNumber) return true
-            }
-
-            return false
-        }
+        val SOUTH_ASIA = setOf("NP", "IN", "BD", "LK", "PK", "BT")
     }
 }

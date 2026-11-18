@@ -1,9 +1,9 @@
 package com.example.blindassist.routing
 
 /**
- * Holds the full state of an active navigation session.
- * Passed down to [NavigationScreen] for rendering and used by
- * the step-tracking loop in MainActivity.
+ * Immutable snapshot of an active navigation session, rendered by
+ * [com.example.blindassist.ui.screens.NavigationScreen] and produced by
+ * [NavigationEngine].
  */
 data class NavigationState(
     /** True while navigation is running. */
@@ -16,7 +16,7 @@ data class NavigationState(
     val routeResult: RouteResult? = null,
 
     /**
-     * LatLon of the final destination (the last step's location).
+     * LatLon of the final destination.
      * Stored separately so rerouting always has the original target.
      */
     val destinationLatLon: LatLon? = null,
@@ -27,11 +27,30 @@ data class NavigationState(
     /** Live distance (metres) from the user to the next turn waypoint. */
     val distanceToNextTurn: Float = 0f,
 
+    /** Metres still to walk, measured along the route rather than as the crow flies. */
+    val remainingMeters: Double = 0.0,
+
     /** True while a re-route HTTP request is in-flight. */
     val isRerouting: Boolean = false,
 
     /** True once the user has reached the destination. */
-    val isArrived: Boolean = false
+    val isArrived: Boolean = false,
+
+    /** True when the walker has strayed far enough from the road to matter. */
+    val isOffRoute: Boolean = false,
+
+    /**
+     * True when the GPS fix is too vague to navigate on. Surfaced rather than
+     * silently ignored: standing still hearing nothing is indistinguishable
+     * from the app having crashed.
+     */
+    val isGpsWeak: Boolean = false,
+
+    /** Which way the user is facing, degrees from true north, if known. */
+    val userHeading: Double? = null,
+
+    /** Bearing from the user to the next turn, degrees from true north. */
+    val bearingToNextTurn: Double? = null
 ) {
     /** The step the user is currently heading toward. */
     val currentStep: RouteStep?
@@ -42,9 +61,13 @@ data class NavigationState(
         get() = routeResult?.steps?.getOrNull(currentStepIndex + 1)
 
     /**
-     * Sum of distances for all steps from [currentStepIndex] onward.
-     * Gives a rough "remaining distance" without real-time route recalculation.
+     * Where the next turn lies relative to the way the user is facing, e.g.
+     * "on your right" — null when the heading is unknown.
      */
-    val remainingMeters: Double
-        get() = routeResult?.steps?.drop(currentStepIndex)?.sumOf { it.distanceMeters } ?: 0.0
+    val relativeTurnDirection: String?
+        get() {
+            val heading = userHeading ?: return null
+            val bearing = bearingToNextTurn ?: return null
+            return Geo.relativeDirection(Geo.bearingDelta(heading, bearing))
+        }
 }

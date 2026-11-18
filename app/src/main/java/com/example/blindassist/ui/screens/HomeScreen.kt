@@ -1,52 +1,37 @@
 package com.example.blindassist.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.blindassist.audio.MenuOption
-import com.example.blindassist.ui.theme.DarkCardSurface
-import com.example.blindassist.ui.theme.HighContrastBlack
-import com.example.blindassist.ui.theme.HighContrastCyan
-import com.example.blindassist.ui.theme.HighContrastWhite
-import com.example.blindassist.ui.theme.HighContrastYellow
 
 @Composable
 fun HomeScreen(
     isListening: Boolean,
+    isThinking: Boolean,
+    partialText: String,
+    screenReaderOn: Boolean,
+    statusMessage: String?,
     onOptionSelected: (MenuOption) -> Unit,
-    /** Called when the user presses down anywhere – open mic */
-    onPressStart: () -> Unit = {},
-    /** Called when the user lifts finger – stop recording & process */
-    onPressEnd: () -> Unit = {},
+    onToggleListening: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(HighContrastBlack)
+            .background(ScreenBackground)
     ) {
         Column(
             modifier = Modifier
@@ -55,119 +40,59 @@ fun HomeScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // App Title
-            Text(
-                text = "Netra",
-                fontSize = 34.sp,
-                fontWeight = FontWeight.Bold,
-                color = HighContrastYellow,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)
-            )
+            ScreenHeading("Netra", modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
 
-            // Subtitle / Greeting Text
-            Text(
-                text = "Welcome to Netra.\nWhat would you like to do today?",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Medium,
-                color = HighContrastWhite,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
+            // Netra speaks this itself on launch, so it is on screen for a
+            // sighted helper but kept out of the accessibility tree.
+            Column(modifier = Modifier.clearAndSetSemantics { }) {
+                BodyText(
+                    statusMessage ?: "What would you like to do?",
+                    fontSize = 18
+                )
+            }
 
-            // Push-to-talk hint — dynamic based on listening state
-            Text(
-                text = if (isListening)
-                    "🎤 Listening… release to send"
-                else
-                    "Press and hold anywhere to speak",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Normal,
-                color = if (isListening) HighContrastCyan else HighContrastWhite.copy(alpha = 0.65f),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(bottom = 20.dp)
-            )
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // Option 1: Navigate
-            MenuOptionButton(
-                optionNumber = 1,
-                title = "Navigate",
-                subtitle = "Get directions to a destination.",
-                onClick = { onOptionSelected(MenuOption.NAVIGATE) }
-            )
+            if (screenReaderOn) {
+                MicButton(isListening = isListening, onToggle = onToggleListening)
+                Spacer(modifier = Modifier.height(16.dp))
+            } else {
+                TalkHint(isListening = isListening, screenReaderOn = false)
+                Spacer(modifier = Modifier.height(16.dp))
+            }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            MENU_ITEMS.forEachIndexed { index, item ->
+                MenuOptionButton(
+                    optionNumber = index + 1,
+                    title = item.title,
+                    subtitle = item.subtitle,
+                    onClick = { onOptionSelected(item.option) }
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+            }
 
-            // Option 2: What's Around Me?
-            MenuOptionButton(
-                optionNumber = 2,
-                title = "What's Around Me?",
-                subtitle = "Discover nearby places and objects.",
-                onClick = { onOptionSelected(MenuOption.WHATS_AROUND_ME) }
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Option 3: Ask Netra
-            MenuOptionButton(
-                optionNumber = 3,
-                title = "Ask Netra",
-                subtitle = "Ask any question or get help.",
-                onClick = { onOptionSelected(MenuOption.ASK_BLIND_ASSIST) }
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Option 4: Settings
-            MenuOptionButton(
-                optionNumber = 4,
-                title = "Settings",
-                subtitle = "Adjust app preferences.",
-                onClick = { onOptionSelected(MenuOption.SETTINGS) }
-            )
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Top
+            ) {
+                StatusPill(
+                    isListening = isListening,
+                    isThinking = isThinking,
+                    partialText = partialText
+                )
+            }
 
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
 
-@Composable
-private fun MenuOptionButton(
-    optionNumber: Int,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit
-) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(96.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = DarkCardSurface
-        ),
-        border = BorderStroke(2.dp, HighContrastWhite),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = "$optionNumber. $title",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = HighContrastYellow
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Normal,
-                color = HighContrastWhite
-            )
-        }
-    }
-}
+private data class MenuItem(val option: MenuOption, val title: String, val subtitle: String)
+
+private val MENU_ITEMS = listOf(
+    MenuItem(MenuOption.NAVIGATE, "Navigate", "Walking directions to a place."),
+    MenuItem(MenuOption.WHATS_AROUND_ME, "What's Around Me", "Describe nearby places and objects."),
+    MenuItem(MenuOption.ASK_BLIND_ASSIST, "Ask Netra", "Ask a question or get help."),
+    MenuItem(MenuOption.SETTINGS, "Settings", "Speech speed and guidance options.")
+)
