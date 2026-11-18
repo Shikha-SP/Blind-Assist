@@ -1,0 +1,122 @@
+# Architecture
+
+Netra is a single-module Android app (Kotlin, Jetpack Compose) with a Python
+workspace in `ml/` for the computer-vision work.
+
+## Repository layout
+
+```
+.
+├── app/                 Android app
+├── ml/                  Python prototype, dataset config, training, tests
+├── scripts/             Developer scripts (push model weights to a phone)
+├── docs/                Architecture, setup and decision log
+└── .github/workflows/   CI: formatting, unit tests, debug build, ML tests
+```
+
+## Package layout
+
+Everything lives under `io.github.shikhasp.netra` in `app/src/main/java/`.
+Tests mirror the same packages under `app/src/test/` and `app/src/androidTest/`.
+
+```
+MainActivity.kt        Compose host, permission requests, debug speech hook
+NetraViewModel.kt      Keeps NetraController alive across rotation / theme changes
+NetraController.kt     App state and orchestration: screens, listening, speech, navigation
+
+core/                  Shared building blocks. No feature code.
+  geo/                 LatLon, Geo (distance, bearing, polyline maths)
+  location/            LocationHelper (fused location), HeadingProvider (compass)
+  settings/            Prefs
+  speech/              TtsManager (Piper or system voice), VoiceRecognizer, SpokenUnits
+  feedback/            Earcons, Haptics
+
+feature/               One package per thing the user can do.
+  home/                HomeScreen, MenuOption
+  voice/               IntentRouter (rule-based command understanding), QuestionParser, EchoFilter
+  assistant/           CommandProcessor, FunctionGemmaManager (on-device LLM), Wikipedia, AnswerScreen
+  navigation/          NavigationEngine, NavigationState, RoutingManager, RouteModels,
+                       PlaceResolver, Gazetteer, NavigationScreen
+  camera/              CameraPreview (with a FrameAnalyzer hook), CameraScreen
+  settings/            SettingsScreen
+
+ui/                    Shared UI with no feature knowledge.
+  components/          ScreenHeading, MicButton, BigButton, StatusPill, ...
+  theme/               Colours, typography, NetraTheme
+  Accessibility.kt     TalkBack detection
+```
+
+### Dependency rules
+
+* `core/` never imports from `feature/` or `ui/`.
+* `ui/` never imports from `feature/`.
+* `feature/` packages may use `core/` and `ui/`. Cross-feature use is kept to
+  small pure helpers (today: `navigation` uses `IntentRouter.tokenize`).
+* Logic that can be pure Kotlin stays free of `android.*` so it runs as a
+  plain JVM unit test: `Geo`, `SpokenUnits`, `IntentRouter`, `QuestionParser`,
+  `EchoFilter`, `NavigationEngine`, `Gazetteer`, `PlaceResolver`.
+
+## How a voice command flows
+
+1. The user presses and holds anywhere (or taps the mic button when TalkBack
+   is on). `NetraController.startListening` opens `VoiceRecognizer`, which
+   wraps Android's `SpeechRecognizer` and returns the n-best transcripts.
+2. Transcripts that are just Netra hearing its own voice are dropped
+   (`EchoFilter`).
+3. `CommandProcessor.process` asks `IntentRouter` first. It scores every
+   transcript against an intent table in under 25 ms on the phone. Only if
+   its confidence is below `IntentRouter.ACT_THRESHOLD`, and the fallback is
+   switched on in Settings, is the on-device FunctionGemma model consulted
+   (4–8 s per turn on a Galaxy A24).
+4. `NetraController.handleIntent` acts on the `RoutedIntent`: switch screen,
+   start or stop navigation, answer a question (Wikipedia), change a setting.
+5. Replies are spoken by `TtsManager` (the Piper voice if its files were
+   pushed, otherwise the phone's TTS), with earcons and haptics for state
+   changes.
+
+## How walking navigation flows
+
+1. `PlaceResolver` turns the spoken destination into a place. It reads every
+   recognizer alternative against the local `Gazetteer` of Kathmandu names
+   (which also repairs mishearings such as "naxal bhatai"), searches
+   Nominatim (`RoutingManager.searchPlaces`), and asks the user to confirm
+   whenever it had to guess.
+2. `RoutingManager.fetchRoute` gets a route from OSRM as a `RouteResult`
+   (steps and full road geometry).
+3. Each GPS fix (`LocationHelper`) plus compass heading (`HeadingProvider`)
+   becomes a `Fix`, and `NavigationEngine.update` returns a `NavUpdate`: the
+   new `NavigationState` and a list of `NavEvent`s.
+4. `NetraController` turns events into speech (`Say`), vibration (`TurnBuzz`,
+   `OffRouteBuzz`), a new route (`Reroute`) or arrival (`Arrived`).
+
+## External services
+
+| Service | Used for | Key needed |
+| --- | --- | --- |
+| Nominatim (OpenStreetMap) | Place search | No (a descriptive User-Agent is required) |
+| OSRM public server | Routes | No |
+| Wikipedia REST API | Short spoken answers | No |
+| OpenStreetMap tiles (osmdroid) | Map on the navigation screen | No |
+
+## On-device models
+
+The Piper voice (~63 MB, sherpa-onnx) and FunctionGemma 270M (~297 MB,
+LiteRT-LM) are not in the APK. They are pushed into the app's private storage
+with `scripts/push-models.sh`; see [setup.md](setup.md).
+
+## Known issues and next steps
+
+* **Routes may not be walking routes.** OSRM fixes the travel mode when a
+  server's data is built, and the public `router.project-osrm.org` server is
+  built for cars, so `/route/v1/walking/` most likely returns car routes (one-way
+  streets respected, footpaths ignored). Move to a server with a foot profile
+  (for example the FOSSGIS `routing.openstreetmap.de` foot instance, or
+  OpenRouteService / GraphHopper as listed in the proposal) and check against
+  a known walk.
+* `NetraController` is about 1,100 lines and owns too much. Split it into
+  smaller coordinators (listening, navigation session, assistant) that it
+  delegates to.
+* `RoutingManager` and `Wikipedia` are singletons with the HTTP client built
+  in. Put them behind interfaces so they can be faked in tests.
+* The camera feature has the `FrameAnalyzer` hook but no detector yet. The
+  model trained in `ml/` (exported to TFLite/LiteRT) plugs in there.

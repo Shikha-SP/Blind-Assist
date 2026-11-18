@@ -1,0 +1,49 @@
+# Decision log
+
+Short records of decisions that shape the project, newest first. Add an entry
+whenever a choice would otherwise have to be re-explained later (and in the
+final report).
+
+---
+
+## 2026-11 · Project structure and tooling
+
+* **Package `io.github.shikhasp.netra`** replaces the `com.example.blindassist`
+  template package. `com.example` cannot be published and the GitHub-based
+  name is the usual convention for a personal open-source project.
+* **Feature packages in one Gradle module** (`core/`, `feature/`, `ui/`)
+  rather than layers or multiple modules. A feature's screen and logic sit
+  together, and a solo project doesn't need the build overhead of modules.
+  Revisit if build times grow or the detector needs its own module.
+* **`voice.Intent` renamed to `VoiceIntent`** so it can't be confused with
+  `android.content.Intent`.
+* **Formatting:** ktlint through Spotless, `android_studio` style, 100
+  columns. The max-line-length *check* is off because the FunctionGemma
+  prompt strings are clearer unbroken; the formatter still wraps code.
+* **One repository** for the app and the Python ML work (`ml/`), so the
+  dataset/model experiments are versioned next to the code that uses them.
+  Data and weights stay out of Git.
+* **CI** on GitHub Actions: formatting, unit tests, debug build, ML tests.
+
+## 2026-09 · Offline-first speech and command understanding
+
+* **Rules first, model second.** Sending every utterance to FunctionGemma
+  270M took 4.2–7.6 s per command on a Galaxy A24. `IntentRouter` resolves
+  typical commands in under 25 ms; the model is only asked when the rules
+  aren't confident, and can be switched off in Settings.
+* **On-device instead of the Gemini API.** No API key, no network needed
+  for understanding commands, and no user speech leaves the phone.
+* **Piper voice via sherpa-onnx**, with the phone's TTS as a fallback and a
+  setting to prefer it.
+* **Model weights pushed separately**, not bundled: they would make the APK
+  over 300 MB and need reinstalling with every build.
+
+## 2026-09 · Maps and routing
+
+* **OpenStreetMap services** (Nominatim for search, OSRM for routes, osmdroid
+  tiles): free and keyless, which suits a student project and a Nepal
+  context. Usage policies require a descriptive User-Agent and light use.
+* **Local gazetteer of Kathmandu places** because Nominatim's literal search
+  misses misheard or combined names ("naxal bhatai" for Bhatbhateni, Naxal).
+* **Open question:** the public OSRM server is built for cars; a foot-profile
+  router is needed for real walking routes (see architecture.md).
