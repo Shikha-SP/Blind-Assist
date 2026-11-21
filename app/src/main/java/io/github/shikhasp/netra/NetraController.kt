@@ -127,6 +127,7 @@ class NetraController(
         private set
     var headingGuidance by mutableStateOf(prefs.headingGuidance)
         private set
+
     /** The voice in use, as shown on the settings screen. */
     var voiceName by mutableStateOf(tts.voiceName)
         private set

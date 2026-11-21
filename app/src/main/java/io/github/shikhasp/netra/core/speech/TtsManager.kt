@@ -143,11 +143,14 @@ class TtsManager(context: Context) {
         SystemSpeechEngine(appContext, mainHandler, prefs, speechRate, enginePackage) { ready ->
             when {
                 gen != generation -> ready?.shutdown()
+
                 ready != null -> adopt(ready)
+
                 enginePackage == null && isInstalled(GOOGLE_TTS) -> {
                     Log.w(TAG, "The phone's speech engine failed to start; trying Google's")
                     loadEngine(GOOGLE_TTS)
                 }
+
                 else -> Log.e(TAG, "No speech engine became ready; the app will be silent")
             }
         }
