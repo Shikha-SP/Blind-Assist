@@ -8,20 +8,22 @@ While smart canes and other assistive technologies exist, they can be expensive 
 
 ## Key Features
 
-- **Voice-first control** — press and hold anywhere to talk, or use the on-screen microphone button when TalkBack is running.
-- **Walking navigation** — OpenStreetMap routing with compass-aware guidance ("the turn is on your right"), pedestrian-scale callouts, and off-route detection against the real road geometry.
-- **A familiar voice** — Netra speaks with the phone's own text-to-speech, the voice users already know from TalkBack. Any installed English voice can be picked in Settings or by saying "change your voice".
-- **On-device understanding** — FunctionGemma 270M (via LiteRT-LM) for unusual phrasing. No cloud API keys.
-- **Screen-reader correct** — works with TalkBack on *or* off, with the interaction model changing to suit.
+- **Made for every level of sight** — most visually impaired people have some vision, so nothing is assumed. Visual and audio can each be turned on or off, with three colour themes (light, dark, yellow on black), text from 85 % to 200 %, bold text, bigger buttons and an optional camera picture. A short first-run setup asks once, read aloud step by step.
+- **Voice-first control** — hold anywhere on the screen to talk, or use the Talk to Netra bar, which also works with TalkBack. Everything that can be said can also be tapped, and the reverse.
+- **Walking navigation** — OpenStreetMap routing with compass-aware guidance ("the turn is on your right"), pedestrian-scale callouts and off-route detection against the real road geometry. Destinations can be spoken or typed.
+- **Answers questions** — Google Gemini when online, with Wikipedia and the on-device rules as the offline fallback. Only text is sent, never audio, and it can be switched off.
+- **A familiar voice** — the phone's own text-to-speech, the voice users already know from TalkBack. With Audio off, every message has a speaker button instead.
+- **Screen-reader correct** — works with TalkBack on *or* off, with the interaction model changing to suit. Typeface: Atkinson Hyperlegible Next.
 
 ## How command understanding works
 
-Two layers, fastest first:
+Fastest and most private first:
 
-1. **`IntentRouter`** — deterministic, token-based, fuzzy matching over a context-aware intent table. Scores every alternative the speech recognizer returns, not just the top one. Resolves a typical command in **under 25 ms**.
-2. **FunctionGemma 270M** — consulted only when the rules are not confident. Costs **4–8 seconds** per turn on a Galaxy A24, so it is a fallback, not the main path, and can be switched off in Settings.
+1. **`IntentRouter` and `SmallTalk`** — deterministic, token-based matching over a context-aware intent table, plus instant replies to greetings and thanks. Scores every alternative the speech recognizer returns. Under **25 ms**, entirely on the phone.
+2. **Gemini Flash-Lite** (online) — only when the rules aren't confident, or for a question. One call either picks a command or answers. Needs a free API key in `local.properties` ([setup](docs/setup.md#online-answers-gemini)).
+3. **FunctionGemma 270M** (offline, optional) — the on-device fallback for unusual phrasing without internet. Takes several seconds, so it can be switched off.
 
-`IntentRouter` is pure Kotlin with no Android dependencies, so the whole table is covered by JVM unit tests (`IntentRouterTest`). The same is true of the navigation maths (`Geo`, `NavigationEngine`).
+`IntentRouter` and `SmallTalk` are pure Kotlin with no Android dependencies, so they are covered by JVM unit tests. The same is true of the navigation maths (`Geo`, `NavigationEngine`).
 
 ## Tech Stack
 
@@ -47,8 +49,8 @@ Inside the app, code is grouped by feature:
 ```
 io.github.shikhasp.netra
 ├── core/      geo, location, settings, speech, feedback
-├── feature/   home, voice, assistant, navigation, camera, settings
-└── ui/        theme, shared components
+├── feature/   home, onboarding, explore, voice, assistant, navigation, camera, settings
+└── ui/        theme, icons, shared components, previews
 ```
 
 ## Getting started
@@ -58,11 +60,14 @@ io.github.shikhasp.netra
    git clone https://github.com/Shikha-SP/Blind-Assist.git
    ```
 2. Connect a phone with USB debugging on and press **Run**.
-3. Optionally push the FunctionGemma model (it is not in the APK or in Git):
+3. Optionally add a Gemini API key to `local.properties` for online answers
+   (`GEMINI_API_KEY=...`, see [setup](docs/setup.md#online-answers-gemini)).
+4. Optionally push the FunctionGemma model (it is not in the APK or in Git):
    ```bash
    scripts/push-models.sh
    ```
-   Without it Netra understands plain commands only.
+   Without either, Netra understands plain commands and answers
+   "what is" questions from Wikipedia.
 
 Full instructions, including phone setup, model files and instrumented
 tests, are in [docs/setup.md](docs/setup.md).
@@ -75,7 +80,7 @@ tests, are in [docs/setup.md](docs/setup.md).
 ./gradlew :app:assembleDebug         # build
 ```
 
-Unit tests cover intent routing, geodesic maths, turn-by-turn progress
+Unit tests cover intent routing, small talk, geodesic maths, turn-by-turn progress
 (arrival, off-route and GPS-quality handling), place resolution, spoken
 distance/duration wording and speech chunking. CI runs formatting, tests and
 the build on every push, plus the `ml/` tests.
