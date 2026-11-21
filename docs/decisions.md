@@ -12,8 +12,11 @@ final report).
   sight, so the app no longer assumes total blindness. Every visual and
   audio choice is a separate setting that can be changed at any time:
   visual and/or audio, three colour themes (light, dark, yellow on black),
-  text size up to 200 %, bold text, bigger buttons, camera picture on or off,
+  text size from 85 % to 200 %, bold text, bigger buttons, camera picture on or off,
   sound cues and vibration.
+* **Text can also go smaller than the default.** People with tunnel vision
+  often read better with smaller text, because more of it fits in the part
+  of the screen they can see. Small (85 %) keeps body text above 16 sp.
 * **Audio only** reduces Home to one large talk area and three big buttons
   along the bottom edge, which are easy to find by touch.
 * **Atkinson Hyperlegible Next** (Braille Institute, SIL OFL) as the only
