@@ -179,12 +179,14 @@ class TtsManager(
         flush: Boolean = true,
         tag: String? = null,
         onComplete: (() -> Unit)? = null,
+        /** Speak even with Audio off, because the user asked to hear this. */
+        force: Boolean = false,
     ) {
         if (text.isBlank()) {
             onComplete?.let { mainHandler.post(it) }
             return
         }
-        if (isMuted()) {
+        if (isMuted() && !force) {
             // Audio is off, so the text is only shown on screen. It is still
             // remembered for Repeat, and the follow-up still runs so the
             // conversation carries on as if it had been spoken.

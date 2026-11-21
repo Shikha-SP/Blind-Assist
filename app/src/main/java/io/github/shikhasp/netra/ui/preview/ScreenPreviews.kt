@@ -72,7 +72,7 @@ private fun AskPreview() = Themed {
         partialText = "",
         screenReaderOn = false,
         onToggleListening = {},
-        onRepeat = {},
+        onListen = {},
         onBack = {},
     )
 }

@@ -17,6 +17,9 @@ final report).
 * **Text can also go smaller than the default.** People with tunnel vision
   often read better with smaller text, because more of it fits in the part
   of the screen they can see. Small (85 %) keeps body text above 16 sp.
+* **Audio off** means Netra stays silent and writes what it would have said.
+  Each message and every answer has a speaker button, so it can still be
+  heard on request; Repeat does the same.
 * **Audio only** reduces Home to one large talk area and three big buttons
   along the bottom edge, which are easy to find by touch.
 * **Atkinson Hyperlegible Next** (Braille Institute, SIL OFL) as the only

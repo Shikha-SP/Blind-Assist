@@ -44,6 +44,8 @@ fun HomeScreen(
     onToggleListening: () -> Unit,
     onRepeat: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Set when Audio is off: adds a speaker button to messages. */
+    onReadAloud: ((String) -> Unit)? = null,
 ) {
     val d = NetraTheme.dimens
     Column(modifier = modifier.fillMaxSize()) {
@@ -56,7 +58,7 @@ fun HomeScreen(
         ) {
             BrandRow(onRepeat = onRepeat)
             ScreenHeading(text = greeting(), subtitle = "What would you like to do?")
-            if (statusMessage != null) InfoBanner(statusMessage)
+            if (statusMessage != null) InfoBanner(statusMessage, onReadAloud = onReadAloud)
             ActionCard(
                 title = "What's Around Me",
                 subtitle = "Hear what the camera sees",

@@ -58,6 +58,7 @@ fun CameraScreen(
     onAllowCamera: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onReadAloud: ((String) -> Unit)? = null,
 ) {
     val c = NetraTheme.colors
     val d = NetraTheme.dimens
@@ -116,7 +117,8 @@ fun CameraScreen(
                 )
                 InfoBanner(
                     statusMessage
-                        ?: "Describing obstacles is still being built. For now I can tell you where you are."
+                        ?: "Describing obstacles is still being built. For now I can tell you where you are.",
+                    onReadAloud = onReadAloud
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(d.gapSmall)) {
                     NetraButton("Where am I?", onWhereAmI, Modifier.weight(1f), icon = NetraIcons.Pin, kind = ButtonKind.Tonal)

@@ -79,6 +79,7 @@ fun NavigationScreen(
     onEnd: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onReadAloud: ((String) -> Unit)? = null,
 ) {
     val d = NetraTheme.dimens
     val active = navState.isActive || navState.isArrived
@@ -92,7 +93,7 @@ fun NavigationScreen(
         ) {
             if (active) {
                 ActiveRoute(navState = navState, onRepeat = onRepeat, onWhereAmI = onWhereAmI, onEnd = onEnd)
-                if (caption != null) InfoBanner(caption)
+                if (caption != null) InfoBanner(caption, onReadAloud = onReadAloud)
             } else {
                 ChooseDestination(
                     isConfirming = isConfirming,
@@ -100,7 +101,8 @@ fun NavigationScreen(
                     statusMessage = statusMessage,
                     onTypedDestination = onTypedDestination,
                     onConfirm = onConfirm,
-                    onBack = onBack
+                    onBack = onBack,
+                    onReadAloud = onReadAloud
                 )
             }
             Spacer(Modifier.size(4.dp))
@@ -127,6 +129,7 @@ private fun ChooseDestination(
     onTypedDestination: (String) -> Unit,
     onConfirm: (Boolean) -> Unit,
     onBack: () -> Unit,
+    onReadAloud: ((String) -> Unit)?,
 ) {
     val c = NetraTheme.colors
     val d = NetraTheme.dimens
@@ -160,7 +163,7 @@ private fun ChooseDestination(
             }
         }
     } else if (statusMessage != null) {
-        InfoBanner(statusMessage)
+        InfoBanner(statusMessage, onReadAloud = onReadAloud)
     }
 
     Text(

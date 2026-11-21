@@ -23,9 +23,17 @@ import androidx.compose.ui.unit.dp
 import io.github.shikhasp.netra.ui.icons.NetraIcons
 import io.github.shikhasp.netra.ui.theme.NetraTheme
 
-/** Neutral information. Netra also says it out loud, so this is not a live region. */
+/**
+ * Neutral information. Netra also says it out loud, so this is not a live region.
+ * With [onReadAloud] it gets a speaker button, used when Audio is off.
+ */
 @Composable
-fun InfoBanner(text: String, modifier: Modifier = Modifier, icon: ImageVector = NetraIcons.Info) {
+fun InfoBanner(
+    text: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector = NetraIcons.Info,
+    onReadAloud: ((String) -> Unit)? = null,
+) {
     val c = NetraTheme.colors
     Row(
         modifier = modifier
@@ -38,7 +46,11 @@ fun InfoBanner(text: String, modifier: Modifier = Modifier, icon: ImageVector = 
     ) {
         Icon(icon, contentDescription = null, tint = c.primaryText, modifier = Modifier.size(NetraTheme.dimens.icon))
         Spacer(Modifier.width(12.dp))
-        Text(text, style = MaterialTheme.typography.bodyLarge, color = c.onPrimaryContainer)
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = c.onPrimaryContainer, modifier = Modifier.weight(1f))
+        if (onReadAloud != null) {
+            Spacer(Modifier.width(8.dp))
+            NetraIconButton(icon = NetraIcons.Speaker, contentDescription = "Read aloud", onClick = { onReadAloud(text) })
+        }
     }
 }
 

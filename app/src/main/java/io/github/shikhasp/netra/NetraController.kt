@@ -1000,7 +1000,20 @@ class NetraController(
     // who would rather tap, or are somewhere they can't talk.
 
     /** Says the last thing Netra said, again. */
-    fun repeatLast() = handleIntent(RoutedIntent(VoiceIntent.REPEAT_LAST, confidence = 1f))
+    fun repeatLast() {
+        // With Audio off the text is already on screen, so tapping Repeat
+        // means "read it to me".
+        if (!settings.useAudio) {
+            tts.lastSpoken?.let { speakAloud(it) }
+            return
+        }
+        handleIntent(RoutedIntent(VoiceIntent.REPEAT_LAST, confidence = 1f))
+    }
+
+    /** The speaker buttons: reads [text] out loud, even with Audio off. */
+    fun speakAloud(text: String) {
+        tts.speak(text, flush = true, force = true)
+    }
 
     fun whereAmI() = answerWhereAmI()
 

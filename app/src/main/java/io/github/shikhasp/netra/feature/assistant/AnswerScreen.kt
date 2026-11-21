@@ -43,7 +43,8 @@ fun AnswerScreen(
     partialText: String,
     screenReaderOn: Boolean,
     onToggleListening: () -> Unit,
-    onRepeat: () -> Unit,
+    /** Reads the answer out loud, even with Audio off. */
+    onListen: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -99,16 +100,16 @@ fun AnswerScreen(
                     Text(body, style = MaterialTheme.typography.bodyLarge, color = c.text)
                 }
             }
-
             if (answer != null && !isThinking) {
                 NetraButton(
-                    text = "Repeat answer",
-                    onClick = onRepeat,
+                    text = "Listen to the answer",
+                    onClick = { onListen(answer) },
                     icon = NetraIcons.Speaker,
-                    kind = ButtonKind.Secondary,
+                    kind = ButtonKind.Tonal,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+
             Spacer(Modifier.size(4.dp))
         }
         TalkBar(

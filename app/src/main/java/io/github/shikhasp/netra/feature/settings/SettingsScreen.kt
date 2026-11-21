@@ -91,7 +91,7 @@ fun SettingsScreen(
             GroupDivider()
             ToggleRow(
                 title = "Audio",
-                subtitle = if (settings.useAudio) "Netra speaks everything out loud" else "Off. Netra shows what it would say on screen",
+                subtitle = if (settings.useAudio) "Netra speaks everything out loud" else "Off. Netra writes what it would say, with a speaker button to hear it",
                 icon = NetraIcons.Speaker,
                 checked = settings.useAudio,
                 onCheckedChange = settings::updateUseAudio

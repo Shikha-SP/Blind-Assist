@@ -193,6 +193,8 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
             val padding = Modifier.padding(innerPadding)
+            // With Audio off, messages get a speaker button to hear them on request.
+            val readAloud: ((String) -> Unit)? = if (settings.useAudio) null else netra::speakAloud
             // Re-read whenever a permission may have changed.
             val permissionsVersion = netra.permissionsVersion
 
@@ -218,7 +220,8 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
                         onOptionSelected = netra::selectOption,
                         onToggleListening = netra::toggleListening,
                         onRepeat = netra::repeatLast,
-                        modifier = padding
+                        modifier = padding,
+                        onReadAloud = readAloud
                     )
                 }
 
@@ -241,7 +244,8 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
                         netra.goHome(if (netra.navState.isArrived) "Main menu." else "Navigation stopped. Main menu.")
                     },
                     onBack = { netra.goHome() },
-                    modifier = padding
+                    modifier = padding,
+                    onReadAloud = readAloud
                 )
 
                 MenuOption.WHATS_AROUND_ME -> CameraScreen(
@@ -257,7 +261,8 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
                     onRepeat = netra::repeatLast,
                     onAllowCamera = { netra.requestPermission(Manifest.permission.CAMERA) },
                     onBack = { netra.goHome() },
-                    modifier = padding
+                    modifier = padding,
+                    onReadAloud = readAloud
                 )
 
                 MenuOption.ASK_NETRA -> AnswerScreen(
@@ -269,7 +274,7 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
                     partialText = netra.partialText,
                     screenReaderOn = screenReaderOn,
                     onToggleListening = netra::toggleListening,
-                    onRepeat = netra::repeatLast,
+                    onListen = netra::speakAloud,
                     onBack = { netra.goHome() },
                     modifier = padding
                 )
@@ -278,7 +283,8 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
                     message = netra.statusMessage,
                     onWhereAmI = netra::whereAmI,
                     onComingSoon = netra::comingSoon,
-                    modifier = padding
+                    modifier = padding,
+                    onReadAloud = readAloud
                 )
 
                 MenuOption.SETTINGS -> SettingsScreen(

@@ -31,6 +31,7 @@ fun ExploreScreen(
     onWhereAmI: () -> Unit,
     onComingSoon: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onReadAloud: ((String) -> Unit)? = null,
 ) {
     val d = NetraTheme.dimens
     Column(
@@ -42,7 +43,7 @@ fun ExploreScreen(
     ) {
         Spacer(Modifier.size(12.dp))
         ScreenHeading("Explore", subtitle = "More things Netra can help with.")
-        if (message != null) InfoBanner(message)
+        if (message != null) InfoBanner(message, onReadAloud = onReadAloud)
         Spacer(Modifier.size(4.dp))
 
         SectionHeading("Where you are")
