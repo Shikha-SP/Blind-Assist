@@ -5,8 +5,8 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.location.Location
+import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
@@ -129,6 +129,7 @@ class NetraController(
         private set
 
     var permissionsRequested by mutableStateOf(false)
+        private set
 
     /** Bumped whenever a permission may have changed, so screens re-check it. */
     var permissionsVersion by mutableStateOf(0)
@@ -140,7 +141,6 @@ class NetraController(
 
     /** True while Netra is waiting for a yes or no about [pendingDestination]. */
     val isConfirming: Boolean get() = awaiting == Awaiting.CONFIRM_DESTINATION
-        private set
 
     // Settings are mirrored into Compose state so the settings screen updates
     // when they are changed by voice, not just by tapping a switch.
