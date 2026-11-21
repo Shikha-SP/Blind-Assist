@@ -223,4 +223,13 @@ class IntentRouterTest {
         // The place part is passed on as heard; Gazetteer reads "Balaji" as Balaju.
         assertTrue(routed.destination.orEmpty(), routed.destination.orEmpty().lowercase().endsWith("bhatteni"))
     }
+
+    @Test
+    fun `asking for help works from anywhere, but help me still reads the menu`() {
+        listOf("I need help", "emergency", "call for help", "SOS").forEach {
+            assertEquals(it, VoiceIntent.EMERGENCY, intentOf(it))
+            assertEquals(it, VoiceIntent.EMERGENCY, intentOf(it, awaitingDest))
+        }
+        assertEquals(VoiceIntent.REPEAT_MENU, intentOf("help me"))
+    }
 }

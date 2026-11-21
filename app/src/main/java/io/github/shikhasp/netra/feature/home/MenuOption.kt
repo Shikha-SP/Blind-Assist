@@ -9,6 +9,9 @@ enum class MenuOption {
 
     /** More tools: reading text, finding things, money, saved places. */
     EXPLORE,
+
+    /** "I need help": the countdown and text to the emergency contact. */
+    EMERGENCY,
     REPEAT,
     HOME,
     UNKNOWN,

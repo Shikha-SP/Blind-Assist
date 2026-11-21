@@ -14,6 +14,7 @@ While smart canes and other assistive technologies exist, they can be expensive 
 - **Voice-first control** — hold anywhere on the screen to talk, or use the Talk to Netra bar, which also works with TalkBack. Everything that can be said can also be tapped, and the reverse.
 - **Walking navigation** — OpenStreetMap routing with compass-aware guidance ("the turn is on your right"), pedestrian-scale callouts and off-route detection against the real road geometry. Destinations can be spoken or typed.
 - **Answers questions** — Google Gemini when online, with Wikipedia and the on-device rules as the offline fallback. Only text is sent, never audio, and it can be switched off.
+- **Emergency help** — say "I need help" and, after a five-second chance to cancel, Netra texts a chosen contact a map link to where you are, then offers to call them.
 - **A familiar voice** — the phone's own text-to-speech, the voice users already know from TalkBack. With Audio off, every message has a speaker button instead.
 - **Screen-reader correct** — works with TalkBack on *or* off, with the interaction model changing to suit. Typeface: Atkinson Hyperlegible Next.
 
@@ -51,7 +52,7 @@ Inside the app, code is grouped by feature:
 ```
 io.github.shikhasp.netra
 ├── core/      geo, location, settings, speech, feedback
-├── feature/   home, onboarding, explore, voice, assistant, navigation, camera, settings
+├── feature/   home, onboarding, explore, emergency, voice, assistant, navigation, camera, settings
 └── ui/        theme, icons, shared components, previews
 ```
 

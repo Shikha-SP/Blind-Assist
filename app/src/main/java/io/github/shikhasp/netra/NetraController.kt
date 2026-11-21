@@ -7,8 +7,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
 import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
+import android.provider.ContactsContract
 import android.provider.Settings
+import android.telephony.SmsManager
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +31,9 @@ import io.github.shikhasp.netra.core.speech.VoiceRecognizer
 import io.github.shikhasp.netra.feature.assistant.CommandProcessor
 import io.github.shikhasp.netra.feature.assistant.FunctionGemmaManager
 import io.github.shikhasp.netra.feature.assistant.GeminiAssistant
+import io.github.shikhasp.netra.feature.emergency.EmergencyContact
+import io.github.shikhasp.netra.feature.emergency.EmergencyMessage
+import io.github.shikhasp.netra.feature.emergency.EmergencyState
 import io.github.shikhasp.netra.feature.home.MenuOption
 import io.github.shikhasp.netra.feature.onboarding.OnboardingStep
 import io.github.shikhasp.netra.feature.navigation.Fix
@@ -162,6 +168,17 @@ class NetraController(
     /** The place Netra is asking the user to confirm ("did you mean …?"). */
     var pendingDestination by mutableStateOf<String?>(null)
         private set
+
+    /** Who to text when the user asks for help, or null if not set. */
+    var emergencyContact by mutableStateOf(savedEmergencyContact())
+        private set
+
+    /** The "I need help" flow, while it is running. */
+    var emergencyState by mutableStateOf<EmergencyState?>(null)
+        private set
+
+    /** Opens the contact picker; set by the activity. */
+    var onPickContact: (() -> Unit)? = null
 
     /** The first-run setup step being shown, or null once setup is done. */
     var onboardingStep by mutableStateOf(if (settings.onboardingDone) null else OnboardingStep.WELCOME)
@@ -634,6 +651,15 @@ class NetraController(
      */
     private fun handleIntent(routed: RoutedIntent, deliberate: Boolean = true) {
         Log.d(TAG, "intent=${routed.intent} dest=${routed.destination} conf=${routed.confidence}")
+        // During the help countdown only cancel or send-now count.
+        if (emergencyState is EmergencyState.Countdown) {
+            val words = IntentRouter.tokenize(routed.transcript).toSet()
+            when {
+                routed.intent in CANCEL_INTENTS || words.any { it in CANCEL_WORDS } -> cancelEmergency()
+                routed.intent == VoiceIntent.CONFIRM_YES || "send" in words -> sendEmergencyNow()
+            }
+            return
+        }
         if (routed.intent != VoiceIntent.UNKNOWN) {
             failedAttempts = 0
             haptics.confirm()
@@ -750,6 +776,8 @@ class NetraController(
             VoiceIntent.CHANGE_VOICE -> nextVoice()
 
             VoiceIntent.ASK -> answerQuestion(routed.question ?: routed.transcript)
+
+            VoiceIntent.EMERGENCY -> startEmergency()
 
             VoiceIntent.CHAT -> {
                 val reply = routed.reply ?: "Hello!"
@@ -911,6 +939,8 @@ class NetraController(
 
             MenuOption.SETTINGS -> handleIntent(RoutedIntent(VoiceIntent.SETTINGS, confidence = 1f))
 
+            MenuOption.EMERGENCY -> startEmergency()
+
             MenuOption.EXPLORE -> {
                 currentScreen = MenuOption.EXPLORE
                 awaiting = Awaiting.NOTHING
@@ -926,6 +956,8 @@ class NetraController(
     }
 
     fun goHome(announce: String? = "Main menu.") {
+        emergencyJob?.cancel()
+        emergencyState = null
         routeJob?.cancel()
         stopNavigation()
         currentScreen = null
@@ -945,6 +977,10 @@ class NetraController(
      * edge, so while a route is running the first one only warns.
      */
     fun onBackPressed() {
+        if (emergencyState is EmergencyState.Countdown) {
+            cancelEmergency()
+            return
+        }
         val routeRunning = currentScreen == MenuOption.NAVIGATE && navState.isActive && !navState.isArrived
         if (!routeRunning) {
             goHome()
@@ -958,6 +994,170 @@ class NetraController(
             return
         }
         goHome("Navigation stopped. Main menu.")
+    }
+
+    // ── Emergency help ───────────────────────────────────────────────────────
+
+    private var emergencyJob: Job? = null
+
+    private fun savedEmergencyContact(): EmergencyContact? {
+        val number = prefs.emergencyNumber?.takeIf { it.isNotBlank() } ?: return null
+        return EmergencyContact(prefs.emergencyName?.takeIf { it.isNotBlank() } ?: number, number)
+    }
+
+    /** From Settings: choose a contact from the phone's contacts. */
+    fun pickEmergencyContact() {
+        val picker = onPickContact
+        if (picker == null) {
+            say("I couldn't open your contacts.")
+            return
+        }
+        picker()
+    }
+
+    /** The contact picker's result. Only the picked number is readable, not the address book. */
+    fun setEmergencyContact(uri: Uri) {
+        val projection = arrayOf(
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+            ContactsContract.CommonDataKinds.Phone.NUMBER,
+        )
+        val contact = try {
+            app.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val number = cursor.getString(1)?.takeIf { it.isNotBlank() } ?: return@use null
+                EmergencyContact(cursor.getString(0)?.takeIf { it.isNotBlank() } ?: number, number)
+            }
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Couldn't read the picked contact", e)
+            null
+        }
+        if (contact == null) {
+            say("I couldn't read that contact's number. Please try another one.")
+            return
+        }
+        prefs.emergencyName = contact.name
+        prefs.emergencyNumber = contact.number
+        emergencyContact = contact
+        say("${contact.name} is your emergency contact. Say I need help at any time, and I'll text them where you are.")
+        // Asked now, while it's obvious why, rather than in an emergency.
+        requestPermissions(arrayOf(Manifest.permission.SEND_SMS, Manifest.permission.CALL_PHONE))
+    }
+
+    fun removeEmergencyContact() {
+        prefs.emergencyName = null
+        prefs.emergencyNumber = null
+        emergencyContact = null
+        say("Emergency contact removed.", show = false)
+    }
+
+    /** "I need help": count down, then text the contact the user's location. */
+    fun startEmergency() {
+        val contact = emergencyContact
+        if (contact == null) {
+            say("You haven't chosen an emergency contact yet. You can add one in Settings, under Emergency.")
+            return
+        }
+        if (emergencyState is EmergencyState.Countdown || emergencyState == EmergencyState.Sending) return
+        stopNavigationQuietly()
+        currentScreen = MenuOption.EMERGENCY
+        awaiting = Awaiting.NOTHING
+        haptics.error()
+        emergencyJob?.cancel()
+        emergencyJob = scope.launch {
+            emergencyState = EmergencyState.Countdown(EMERGENCY_COUNTDOWN_S)
+            say("Sending your location to ${contact.name} in $EMERGENCY_COUNTDOWN_S seconds. Say cancel, or tap Cancel, to stop.") {
+                if (hasMic() && emergencyState is EmergencyState.Countdown) startListening(fromPress = false)
+            }
+            for (left in EMERGENCY_COUNTDOWN_S downTo 1) {
+                emergencyState = EmergencyState.Countdown(left)
+                haptics.micOpen()
+                delay(1_000)
+            }
+            sendEmergency(contact)
+        }
+    }
+
+    fun sendEmergencyNow() {
+        val contact = emergencyContact ?: return
+        emergencyJob?.cancel()
+        emergencyJob = scope.launch { sendEmergency(contact) }
+    }
+
+    fun cancelEmergency() {
+        emergencyJob?.cancel()
+        emergencyState = null
+        if (isListening && !listeningFromPress) cancelListening()
+        goHome("Cancelled. Nothing was sent.")
+    }
+
+    /** Phones the contact: straight away with permission, otherwise via the dialler. */
+    fun callEmergencyContact() {
+        val contact = emergencyContact ?: return
+        val canCall = hasPermission(Manifest.permission.CALL_PHONE)
+        val intent = Intent(if (canCall) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.fromParts("tel", contact.number, null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            app.startActivity(intent)
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't start the call", e)
+            say("I couldn't start the call.")
+        }
+    }
+
+    private suspend fun sendEmergency(contact: EmergencyContact) {
+        emergencyState = EmergencyState.Sending
+        if (isListening && !listeningFromPress) cancelListening()
+        val here = currentLocation ?: if (LocationHelper.hasLocationPermission(app)) {
+            locationHelper.awaitFix(timeoutMs = EMERGENCY_FIX_TIMEOUT_MS)
+        } else {
+            null
+        }
+        val text = EmergencyMessage.build(
+            lat = here?.latitude,
+            lon = here?.longitude,
+            accuracyMeters = here?.takeIf { it.hasAccuracy() }?.accuracy,
+            nearby = nearbyPlaceName,
+        )
+        val sent = hasPermission(Manifest.permission.SEND_SMS) && sendSms(contact.number, text)
+        if (sent) {
+            emergencyState = EmergencyState.Sent(viaMessagesApp = false, withLocation = here != null)
+            haptics.arrived()
+            val what = if (here != null) " your location" else ""
+            say("I've texted ${contact.name}$what. Tap Call to phone them.")
+            return
+        }
+        // No SMS permission, or no SIM: hand the text to the messages app.
+        val compose = Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", contact.number, null))
+            .putExtra("sms_body", text)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            app.startActivity(compose)
+            emergencyState = EmergencyState.Sent(viaMessagesApp = true, withLocation = here != null)
+            say("Your messages app is open with the text ready for ${contact.name}. Press send.")
+        } catch (e: ActivityNotFoundException) {
+            emergencyState = EmergencyState.Failed("This phone can't send text messages. Try calling ${contact.name} instead.")
+            say("I couldn't send a text. Tap Call to phone ${contact.name}.")
+        }
+    }
+
+    private fun sendSms(number: String, text: String): Boolean = try {
+        val sms: SmsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            app.getSystemService(SmsManager::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            SmsManager.getDefault()
+        }
+        sms.sendMultipartTextMessage(number, null, sms.divideMessage(text), null, null)
+        true
+    } catch (e: Exception) {
+        Log.w(TAG, "SMS failed", e)
+        false
+    }
+
+    /** Ends a route without announcing it, when something more urgent takes over. */
+    private fun stopNavigationQuietly() {
+        routeJob?.cancel()
+        if (navState.isActive) stopNavigation()
     }
 
     // ── First-run setup ──────────────────────────────────────────────────────
@@ -1394,6 +1594,13 @@ class NetraController(
         }
     }
 
+    /** Several permissions together, with the same short spoken result. */
+    fun requestPermissions(permissions: Array<String>) {
+        val launcher = onRequestPermissions ?: return
+        singlePermissionRequest = true
+        launcher(permissions)
+    }
+
     /** One permission, asked for from Settings. */
     fun requestPermission(permission: String) {
         val launcher = onRequestPermissions ?: return
@@ -1469,6 +1676,15 @@ class NetraController(
 
         /** Pause between an announcement ending and the microphone opening. */
         private const val MIC_SETTLE_MS = 300L
+
+        /** Seconds to cancel a help message before it is sent. */
+        private const val EMERGENCY_COUNTDOWN_S = 5
+
+        /** How long to wait for a GPS fix before sending without one. */
+        private const val EMERGENCY_FIX_TIMEOUT_MS = 8_000L
+
+        private val CANCEL_INTENTS = setOf(VoiceIntent.HOME, VoiceIntent.STOP_NAVIGATION, VoiceIntent.CONFIRM_NO)
+        private val CANCEL_WORDS = setOf("cancel", "stop", "no", "dont", "wait", "abort")
 
         /** How long a second back gesture has to end a running route. */
         private const val BACK_CONFIRM_MS = 4_000L

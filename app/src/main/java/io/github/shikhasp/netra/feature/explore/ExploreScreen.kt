@@ -26,6 +26,9 @@ private const val COMING_SOON = "Coming soon"
  */
 @Composable
 fun ExploreScreen(
+    /** Null when no emergency contact has been chosen yet. */
+    emergencyContactName: String?,
+    onEmergency: () -> Unit,
     /** The last thing Netra said, e.g. the answer to Where am I. */
     message: String?,
     onWhereAmI: () -> Unit,
@@ -45,6 +48,18 @@ fun ExploreScreen(
         ScreenHeading("Explore", subtitle = "More things Netra can help with.")
         if (message != null) InfoBanner(message, onReadAloud = onReadAloud)
         Spacer(Modifier.size(4.dp))
+
+        SectionHeading("Safety")
+        ToolRow(
+            title = "I need help",
+            subtitle = if (emergencyContactName != null) {
+                "Text your location to $emergencyContactName"
+            } else {
+                "Choose an emergency contact in Settings first"
+            },
+            icon = NetraIcons.Alert,
+            onClick = onEmergency,
+        )
 
         SectionHeading("Where you are")
         ToolRow(

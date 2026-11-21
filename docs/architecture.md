@@ -35,6 +35,7 @@ feature/               One package per thing the user can do.
   home/                HomeScreen, AudioOnlyHome, MenuOption
   explore/             ExploreScreen (more tools; unbuilt ones are marked coming soon)
   onboarding/          OnboardingScreen, OnboardingStep (first-run setup)
+  emergency/           EmergencyScreen, EmergencyMessage, PickPhoneContact ("I need help")
   voice/               IntentRouter (rule-based command understanding), QuestionParser, EchoFilter
   assistant/           CommandProcessor, FunctionGemmaManager (on-device LLM), Wikipedia, AnswerScreen
   navigation/          NavigationEngine, NavigationState, RoutingManager, RouteModels,

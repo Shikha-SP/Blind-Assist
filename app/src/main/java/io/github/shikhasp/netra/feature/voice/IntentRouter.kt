@@ -53,6 +53,9 @@ enum class VoiceIntent {
     /** Greetings, thanks, "who are you": [RoutedIntent.reply] is the answer. */
     CHAT,
 
+    /** "I need help": text the emergency contact. */
+    EMERGENCY,
+
     /** Nothing matched confidently. */
     UNKNOWN,
 }
@@ -116,6 +119,12 @@ object IntentRouter {
         // "Main menu" and "stop" must work from anywhere, including mid-prompt,
         // or the user can get stuck inside a loop they cannot talk their way out of.
         escapeHatch(tokens, ctx)?.let { return it.copy(transcript = raw) }
+
+        // Asking for help works from anywhere. "Help me" alone still reads the
+        // menu; these are unmistakable, and Netra counts down before sending.
+        if (matches(tokens, EMERGENCY_PHRASES)) {
+            return RoutedIntent(VoiceIntent.EMERGENCY, confidence = 1f, transcript = raw)
+        }
 
         // Voice settings work from anywhere too, including the Ask screen:
         // "can you speak in 100 percent" was answered with an encyclopedia
@@ -627,6 +636,11 @@ object IntentRouter {
         "yes", "yeah", "yep", "yup", "ya", "ok", "okay", "sure", "correct", "right",
         "confirm", "confirmed", "start", "go", "proceed", "please", "affirmative",
         "definitely", "absolutely", "alright", "fine"
+    )
+
+    private val EMERGENCY_PHRASES = phrases(
+        "emergency", "sos", "i need help", "send help", "call for help", "get help", "help help",
+        "i am in danger", "call my emergency contact",
     )
 
     private val CORRECTION_LEAD_INS = phrases(

@@ -58,7 +58,7 @@ private fun HomeLargestTextPreview() = Themed(textScale = 2f) { Home() }
 
 @Preview(name = "Explore", widthDp = 400, heightDp = 860)
 @Composable
-private fun ExplorePreview() = Themed { ExploreScreen(message = null, onWhereAmI = {}, onComingSoon = {}) }
+private fun ExplorePreview() = Themed { ExploreScreen(emergencyContactName = "Aama", onEmergency = {}, message = null, onWhereAmI = {}, onComingSoon = {}) }
 
 @Preview(name = "Ask", widthDp = 400, heightDp = 860)
 @Composable

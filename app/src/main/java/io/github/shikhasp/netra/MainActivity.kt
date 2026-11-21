@@ -29,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import io.github.shikhasp.netra.feature.assistant.AnswerScreen
 import io.github.shikhasp.netra.feature.camera.CameraScreen
+import io.github.shikhasp.netra.feature.emergency.EmergencyScreen
+import io.github.shikhasp.netra.feature.emergency.PickPhoneContact
 import io.github.shikhasp.netra.feature.explore.ExploreScreen
 import io.github.shikhasp.netra.feature.home.AudioOnlyHome
 import io.github.shikhasp.netra.feature.home.HomeScreen
@@ -74,13 +76,19 @@ class MainActivity : ComponentActivity() {
                     ActivityResultContracts.RequestMultiplePermissions()
                 ) { result -> netra.onPermissionsResult(result) }
 
+                val contactPicker = rememberLauncherForActivityResult(PickPhoneContact()) { uri ->
+                    uri?.let(netra::setEmergencyContact)
+                }
+
                 DisposableEffect(netra) {
                     netra.onRequestPermissions = { permissionLauncher.launch(it) }
+                    netra.onPickContact = { contactPicker.launch(Unit) }
                     netra.start()
                     val debugHook = if (BuildConfig.DEBUG) registerDebugSpeech(netra) else null
                     onDispose {
                         debugHook?.let { unregisterReceiver(it) }
                         netra.onRequestPermissions = null
+                        netra.onPickContact = null
                         netra.stop()
                     }
                 }
@@ -279,7 +287,27 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
                     modifier = padding
                 )
 
+                MenuOption.EMERGENCY -> {
+                    val state = netra.emergencyState
+                    if (state == null) {
+                        LaunchedEffect(Unit) { netra.goHome(announce = null) }
+                    } else {
+                        EmergencyScreen(
+                            state = state,
+                            contact = netra.emergencyContact,
+                            onCancel = netra::cancelEmergency,
+                            onSendNow = netra::sendEmergencyNow,
+                            onCall = netra::callEmergencyContact,
+                            onRetry = netra::sendEmergencyNow,
+                            onDone = { netra.goHome() },
+                            modifier = padding
+                        )
+                    }
+                }
+
                 MenuOption.EXPLORE -> ExploreScreen(
+                    emergencyContactName = netra.emergencyContact?.name,
+                    onEmergency = { netra.selectOption(MenuOption.EMERGENCY) },
                     message = netra.statusMessage,
                     onWhereAmI = netra::whereAmI,
                     onComingSoon = netra::comingSoon,
@@ -303,6 +331,9 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
                     onlineAiAvailable = netra.onlineAiAvailable,
                     onUseOnlineAiChange = netra::applyOnlineAi,
                     onForgetLearnedPlaces = netra::forgetLearnedPlaces,
+                    emergencyContact = netra.emergencyContact,
+                    onPickEmergencyContact = netra::pickEmergencyContact,
+                    onRemoveEmergencyContact = netra::removeEmergencyContact,
                     permissions = remember(permissionsVersion) { permissionItems(netra) },
                     onOpenAppSettings = netra::openAppSettings,
                     onRunSetup = netra::restartOnboarding,
@@ -325,7 +356,8 @@ private fun permissionItems(netra: NetraController): List<PermissionItem> {
     return listOf(
         item("Microphone", "Netra can't hear you without it.", Manifest.permission.RECORD_AUDIO),
         item("Location", "Needed for directions and Where am I.", Manifest.permission.ACCESS_FINE_LOCATION),
-        item("Camera", "Needed for What's Around Me.", Manifest.permission.CAMERA)
+        item("Camera", "Needed for What's Around Me.", Manifest.permission.CAMERA),
+        item("Text messages", "Needed to text your location in an emergency.", Manifest.permission.SEND_SMS)
     )
 }
 

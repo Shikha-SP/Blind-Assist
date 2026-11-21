@@ -104,6 +104,15 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_LEARNED_PLACES, null)
         set(value) = sp.edit().putString(KEY_LEARNED_PLACES, value).apply()
 
+    /** Who to text when the user asks for help. */
+    var emergencyName: String?
+        get() = sp.getString(KEY_EMERGENCY_NAME, null)
+        set(value) = sp.edit().putString(KEY_EMERGENCY_NAME, value).apply()
+
+    var emergencyNumber: String?
+        get() = sp.getString(KEY_EMERGENCY_NUMBER, null)
+        set(value) = sp.edit().putString(KEY_EMERGENCY_NUMBER, value).apply()
+
     /** True once first-run setup has been completed or skipped. */
     var onboardingDone: Boolean
         get() = sp.getBoolean(KEY_ONBOARDING_DONE, false)
@@ -123,6 +132,8 @@ class Prefs(context: Context) {
         const val KEY_ONBOARDING_DONE = "onboarding_done"
         const val KEY_ONLINE_AI = "online_ai"
         const val KEY_LEARNED_PLACES = "learned_places"
+        const val KEY_EMERGENCY_NAME = "emergency_name"
+        const val KEY_EMERGENCY_NUMBER = "emergency_number"
         const val KEY_HEARD_MENU = "heard_menu"
         const val KEY_SPEECH_RATE = "speech_rate"
         const val KEY_USE_LLM = "use_llm"

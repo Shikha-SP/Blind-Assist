@@ -28,6 +28,7 @@ import io.github.shikhasp.netra.core.settings.NetraSettings
 import io.github.shikhasp.netra.core.settings.TextSize
 import io.github.shikhasp.netra.core.settings.ThemeChoice
 import io.github.shikhasp.netra.core.speech.TtsManager
+import io.github.shikhasp.netra.feature.emergency.EmergencyContact
 import io.github.shikhasp.netra.ui.components.ActionRow
 import io.github.shikhasp.netra.ui.components.ButtonKind
 import io.github.shikhasp.netra.ui.components.ChoiceList
@@ -68,6 +69,9 @@ fun SettingsScreen(
     onlineAiAvailable: Boolean,
     onUseOnlineAiChange: (Boolean) -> Unit,
     onForgetLearnedPlaces: () -> Unit,
+    emergencyContact: EmergencyContact?,
+    onPickEmergencyContact: () -> Unit,
+    onRemoveEmergencyContact: () -> Unit,
     permissions: List<PermissionItem>,
     onOpenAppSettings: () -> Unit,
     onRunSetup: () -> Unit,
@@ -203,6 +207,24 @@ fun SettingsScreen(
                 checked = headingGuidance,
                 onCheckedChange = onHeadingGuidanceChange
             )
+        }
+
+        SettingsGroup("Emergency") {
+            ActionRow(
+                title = "Emergency contact",
+                subtitle = emergencyContact?.let { "${it.name}, ${it.number}" }
+                    ?: "Not set. Say \"I need help\" and Netra texts them where you are.",
+                icon = NetraIcons.Alert,
+                trailing = if (emergencyContact == null) "Choose" else "Change",
+                onClick = onPickEmergencyContact
+            )
+            if (emergencyContact != null) {
+                GroupDivider()
+                ActionRow(
+                    title = "Remove emergency contact",
+                    onClick = onRemoveEmergencyContact
+                )
+            }
         }
 
         SettingsGroup("Permissions") {

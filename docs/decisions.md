@@ -6,6 +6,22 @@ final report).
 
 ---
 
+## 2026-11 · Emergency help
+
+* **"I need help"** (or "emergency", "SOS", or the button on Explore) texts
+  the user's emergency contact a Google Maps link to where they are, the
+  nearest place name and the GPS accuracy, then offers a big Call button.
+* **A five-second countdown first**, with Cancel and "say cancel", because a
+  misheard word or a stray tap must not alarm someone's family. "Help me"
+  on its own still reads the menu.
+* **Sent directly by SMS** when allowed, since a person in trouble may not
+  be able to find and press Send. Without the permission, or without a SIM,
+  the messages app opens with the text ready instead.
+* **Contacts stay private:** the system contact picker hands Netra only the
+  one number chosen, with no access to the rest of the address book.
+* **Not a replacement for emergency services.** The text says it was sent
+  automatically; it doesn't call 100 or 102.
+
 ## 2026-11 · Understanding spoken place names
 
 * **The problem:** Android's English recognizer mangles Nepali place names
