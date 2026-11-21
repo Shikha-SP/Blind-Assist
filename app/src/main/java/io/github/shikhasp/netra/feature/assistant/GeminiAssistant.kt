@@ -1,0 +1,285 @@
+package io.github.shikhasp.netra.feature.assistant
+
+import android.os.SystemClock
+import android.util.Log
+import io.github.shikhasp.netra.BuildConfig
+import io.github.shikhasp.netra.feature.voice.RoutedIntent
+import io.github.shikhasp.netra.feature.voice.VoiceIntent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+private const val TAG = "GeminiAssistant"
+
+/**
+ * Google Gemini, used when the phone is online: to answer questions, and to
+ * make sense of anything the on-device rules couldn't.
+ *
+ * Only text is sent, the words the speech recognizer heard, never audio.
+ * Every failure (no key, no internet, free quota used up, a bad reply)
+ * returns null, and the caller carries on with what works offline. The key
+ * comes from local.properties at build time, see docs/setup.md.
+ */
+class GeminiAssistant(
+    private val apiKey: String = BuildConfig.GEMINI_API_KEY,
+    private val model: String = BuildConfig.GEMINI_MODEL,
+) {
+    val isConfigured: Boolean get() = apiKey.isNotBlank()
+
+    /** Recent exchanges, so follow-ups like "how tall is it?" make sense. */
+    private val history = ArrayDeque<Pair<String, String>>()
+
+    /** After a 429 (too many requests) calls are skipped for a while. */
+    @Volatile
+    private var pausedUntil = 0L
+
+    /** Forgets the conversation, e.g. when the user goes back to the main menu. */
+    fun reset() = synchronized(history) { history.clear() }
+
+    /** A short spoken answer to [question], or null to fall back. */
+    suspend fun answer(question: String, situation: String? = null): String? {
+        val text = if (situation != null) "$question\n\n(Situation: $situation)" else question
+        val body = request(
+            system = ANSWER_PROMPT,
+            user = text,
+            config = JSONObject().put("temperature", 0.5),
+        )
+        val reply = generate(body)?.let(SpeechText::clean)?.takeIf { it.isNotBlank() } ?: return null
+        remember(question, reply)
+        return reply
+    }
+
+    /**
+     * Works out what [utterance] means as a Netra command, or answers it when
+     * it's a question or a chat ([VoiceIntent.CHAT] with a reply).
+     */
+    suspend fun interpret(utterance: String, ctx: ConversationContext): RoutedIntent? {
+        val situation = buildString {
+            append("The user said: \"").append(utterance).append("\"\n")
+            append("Screen: ").append(ctx.screen).append(". Netra is waiting for: ").append(ctx.awaiting).append('.')
+            ctx.pendingDestination?.let { append(" Netra asked whether to go to ").append(it).append('.') }
+            ctx.navigatingTo?.let { append(" The user is walking to ").append(it).append('.') }
+            ctx.nearbyPlace?.let { append(" The user is near ").append(it).append('.') }
+        }
+        val body = request(
+            system = INTERPRET_PROMPT,
+            user = situation,
+            config = JSONObject()
+                .put("temperature", 0.2)
+                .put("responseMimeType", "application/json")
+                .put("responseSchema", JSONObject(INTERPRET_SCHEMA)),
+        )
+        val raw = generate(body) ?: return null
+        val json = try {
+            JSONObject(raw)
+        } catch (e: JSONException) {
+            Log.w(TAG, "Reply wasn't JSON: ${raw.take(200)}")
+            return null
+        }
+        val intent = GeminiActions.toIntent(json.optString("action")) ?: return null
+        val reply = json.optString("reply").let(SpeechText::clean).takeIf { it.isNotBlank() }
+        val destination = json.optString("destination").trim().takeIf { it.isNotBlank() }
+        if (intent == VoiceIntent.CHAT) {
+            if (reply == null) return null
+            remember(utterance, reply)
+        }
+        return RoutedIntent(
+            intent = intent,
+            destination = destination,
+            question = utterance,
+            confidence = 0.8f,
+            transcript = utterance,
+            reply = reply,
+        )
+    }
+
+    private fun remember(user: String, reply: String) = synchronized(history) {
+        history.addLast(user to reply)
+        while (history.size > HISTORY_TURNS) history.removeFirst()
+    }
+
+    private fun request(system: String, user: String, config: JSONObject): JSONObject {
+        val contents = JSONArray()
+        synchronized(history) {
+            history.forEach { (asked, answered) ->
+                contents.put(turn("user", asked))
+                contents.put(turn("model", answered))
+            }
+        }
+        contents.put(turn("user", user))
+        return JSONObject()
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system + now()))))
+            .put("contents", contents)
+            .put("generationConfig", config.put("maxOutputTokens", MAX_OUTPUT_TOKENS))
+    }
+
+    private fun turn(role: String, text: String) = JSONObject()
+        .put("role", role)
+        .put("parts", JSONArray().put(JSONObject().put("text", text)))
+
+    /** The model doesn't know the date, and "what day is it tomorrow" needs it. */
+    private fun now(): String {
+        val format = SimpleDateFormat("EEEE d MMMM yyyy, h:mm a", Locale.US)
+        format.timeZone = TimeZone.getTimeZone("Asia/Kathmandu")
+        return "\n\nIt is now ${format.format(Date())} in Kathmandu."
+    }
+
+    private suspend fun generate(body: JSONObject): String? = withContext(Dispatchers.IO) {
+        if (!isConfigured) return@withContext null
+        if (SystemClock.elapsedRealtime() < pausedUntil) {
+            Log.d(TAG, "Paused after a rate limit; skipping")
+            return@withContext null
+        }
+        // If the pinned model is ever retired, the alias always points at the
+        // current Flash-Lite.
+        for (name in listOf(model, FALLBACK_MODEL).distinct()) {
+            val connection = (URL("$BASE_URL/$name:generateContent").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("x-goog-api-key", apiKey)
+            }
+            try {
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                when (val code = connection.responseCode) {
+                    HttpURLConnection.HTTP_OK -> {
+                        val text = connection.inputStream.bufferedReader().use { it.readText() }
+                        return@withContext textOf(JSONObject(text))
+                    }
+
+                    HttpURLConnection.HTTP_NOT_FOUND -> Log.w(TAG, "Model $name not found")
+
+                    HTTP_TOO_MANY_REQUESTS -> {
+                        Log.w(TAG, "Rate limited (free quota); pausing")
+                        pausedUntil = SystemClock.elapsedRealtime() + RATE_LIMIT_PAUSE_MS
+                        return@withContext null
+                    }
+
+                    else -> {
+                        val error = connection.errorStream?.bufferedReader()?.use { it.readText() }
+                        Log.w(TAG, "HTTP $code: ${error?.take(300)}")
+                        return@withContext null
+                    }
+                }
+            } catch (e: IOException) {
+                // Offline, or the request timed out.
+                Log.w(TAG, "Request failed: ${e.message}")
+                return@withContext null
+            } catch (e: JSONException) {
+                Log.w(TAG, "Unreadable response", e)
+                return@withContext null
+            } finally {
+                connection.disconnect()
+            }
+        }
+        null
+    }
+
+    /** The reply text, leaving out any "thought" parts. */
+    private fun textOf(response: JSONObject): String? {
+        val parts = response.optJSONArray("candidates")
+            ?.optJSONObject(0)
+            ?.optJSONObject("content")
+            ?.optJSONArray("parts") ?: return null
+        val text = buildString {
+            for (i in 0 until parts.length()) {
+                val part = parts.optJSONObject(i) ?: continue
+                if (part.optBoolean("thought")) continue
+                append(part.optString("text"))
+            }
+        }
+        return text.trim().takeIf { it.isNotEmpty() }
+    }
+
+    private companion object {
+        const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
+        const val FALLBACK_MODEL = "gemini-flash-lite-latest"
+        const val HTTP_TOO_MANY_REQUESTS = 429
+        const val CONNECT_TIMEOUT_MS = 5_000
+        const val READ_TIMEOUT_MS = 12_000
+        const val RATE_LIMIT_PAUSE_MS = 60_000L
+        const val MAX_OUTPUT_TOKENS = 1024
+        const val HISTORY_TURNS = 6
+
+        const val VOICE_RULES = "Your replies are read aloud by text-to-speech to someone who may not see " +
+            "the screen: use one to three short sentences of plain spoken English, with no lists, markdown, " +
+            "emoji or links. Be warm and direct. You cannot see anything: you have no access to a camera, " +
+            "so never describe the user's surroundings."
+
+        const val ANSWER_PROMPT = "You are Netra, a voice assistant for blind and low-vision people in " +
+            "Kathmandu, Nepal. Answer the user's question. " + VOICE_RULES + " If you don't know, say so briefly."
+
+        const val INTERPRET_PROMPT = "You are the command interpreter for Netra, a voice assistant for blind " +
+            "and low-vision people in Kathmandu, Nepal. Speech recognition often mishears words, especially " +
+            "Nepali place names, so read what was said generously. Choose the one action that matches what " +
+            "the user wants: navigate (walking directions; put the place in destination with its usual " +
+            "spelling, like Bhatbhateni, Naxal), confirm_yes or confirm_no (only when Netra asked to confirm " +
+            "a destination), stop_navigation, home (the main menu), whats_around_me (the camera), settings, " +
+            "where_am_i, how_far, next_turn, repeat (say the last thing again), speak_faster, speak_slower, " +
+            "change_voice, time, date, reply (anything else, such as a question, a greeting or a chat: put the " +
+            "answer in reply), or unknown (background noise, a fragment, or speech not meant for Netra). " +
+            VOICE_RULES
+
+        val INTERPRET_SCHEMA = """
+            {
+              "type": "OBJECT",
+              "properties": {
+                "action": {"type": "STRING", "enum": [${GeminiActions.NAMES.joinToString { "\"$it\"" }}]},
+                "destination": {"type": "STRING"},
+                "reply": {"type": "STRING"}
+              },
+              "required": ["action"]
+            }
+        """.trimIndent()
+    }
+}
+
+/** Gemini's action names, mapped to Netra's intents. Pure Kotlin so it can be unit-tested. */
+object GeminiActions {
+    private val MAP = linkedMapOf(
+        "navigate" to VoiceIntent.NAVIGATE,
+        "confirm_yes" to VoiceIntent.CONFIRM_YES,
+        "confirm_no" to VoiceIntent.CONFIRM_NO,
+        "stop_navigation" to VoiceIntent.STOP_NAVIGATION,
+        "home" to VoiceIntent.HOME,
+        "whats_around_me" to VoiceIntent.WHATS_AROUND_ME,
+        "settings" to VoiceIntent.SETTINGS,
+        "where_am_i" to VoiceIntent.WHERE_AM_I,
+        "how_far" to VoiceIntent.HOW_FAR,
+        "next_turn" to VoiceIntent.NEXT_TURN,
+        "repeat" to VoiceIntent.REPEAT_LAST,
+        "speak_faster" to VoiceIntent.SPEAK_FASTER,
+        "speak_slower" to VoiceIntent.SPEAK_SLOWER,
+        "change_voice" to VoiceIntent.CHANGE_VOICE,
+        "time" to VoiceIntent.TIME,
+        "date" to VoiceIntent.DATE,
+        "reply" to VoiceIntent.CHAT,
+        "unknown" to VoiceIntent.UNKNOWN,
+    )
+
+    val NAMES: List<String> get() = MAP.keys.toList()
+
+    fun toIntent(name: String): VoiceIntent? = MAP[name.trim().lowercase(Locale.ROOT)]
+}
+
+/** Turns model output into something that sounds right read aloud. */
+object SpeechText {
+    fun clean(text: String): String = text
+        .replace(Regex("""\[([^\]]+)]\([^)]*\)"""), "$1") // [link](url) -> link
+        .replace(Regex("""https?://\S+"""), "")
+        .replace(Regex("""^\s*([-*•]|\d+\.)\s+""", RegexOption.MULTILINE), "")
+        .replace(Regex("""[*_#`>]+"""), "")
+        .replace(Regex("""\s+"""), " ")
+        .trim()
+}

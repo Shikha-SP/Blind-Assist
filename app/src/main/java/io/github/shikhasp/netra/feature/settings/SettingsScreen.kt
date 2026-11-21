@@ -64,6 +64,9 @@ fun SettingsScreen(
     onHeadingGuidanceChange: (Boolean) -> Unit,
     useLlmFallback: Boolean,
     onUseLlmFallbackChange: (Boolean) -> Unit,
+    useOnlineAi: Boolean,
+    onlineAiAvailable: Boolean,
+    onUseOnlineAiChange: (Boolean) -> Unit,
     permissions: List<PermissionItem>,
     onOpenAppSettings: () -> Unit,
     onRunSetup: () -> Unit,
@@ -214,14 +217,27 @@ fun SettingsScreen(
             )
         }
 
-        SettingsGroup("More") {
+        SettingsGroup("Understanding you") {
             ToggleRow(
-                title = "Use the language model",
-                subtitle = "Understands unusual phrasing, but replies take a few seconds longer",
+                title = "Online answers",
+                subtitle = if (onlineAiAvailable) {
+                    "Uses Google Gemini when you're connected. Only your words are sent, never your voice."
+                } else {
+                    "Needs a Gemini API key in the app. See docs/setup.md."
+                },
+                checked = useOnlineAi && onlineAiAvailable,
+                onCheckedChange = onUseOnlineAiChange
+            )
+            GroupDivider()
+            ToggleRow(
+                title = "Offline language model",
+                subtitle = "For unusual phrasing without internet. Needs the model file, and replies take a few seconds",
                 checked = useLlmFallback,
                 onCheckedChange = onUseLlmFallbackChange
             )
-            GroupDivider()
+        }
+
+        SettingsGroup("More") {
             ActionRow(
                 title = "Run setup again",
                 subtitle = "Go through the first-time questions again",

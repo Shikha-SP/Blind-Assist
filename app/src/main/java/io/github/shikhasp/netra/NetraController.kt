@@ -27,6 +27,7 @@ import io.github.shikhasp.netra.core.speech.TtsManager
 import io.github.shikhasp.netra.core.speech.VoiceRecognizer
 import io.github.shikhasp.netra.feature.assistant.CommandProcessor
 import io.github.shikhasp.netra.feature.assistant.FunctionGemmaManager
+import io.github.shikhasp.netra.feature.assistant.GeminiAssistant
 import io.github.shikhasp.netra.feature.home.MenuOption
 import io.github.shikhasp.netra.feature.onboarding.OnboardingStep
 import io.github.shikhasp.netra.feature.navigation.Fix
@@ -85,7 +86,13 @@ class NetraController(
     private val earcons = Earcons { settings.soundCues }
     val haptics = Haptics(app) { settings.vibration }
     private val llm = FunctionGemmaManager(app)
-    private val commands = CommandProcessor(llm, prefs)
+    private val gemini = GeminiAssistant()
+    private val commands = CommandProcessor(llm, prefs, gemini)
+
+    /** True when a Gemini API key was built in. */
+    val onlineAiAvailable: Boolean get() = gemini.isConfigured
+    var useOnlineAi by mutableStateOf(prefs.useOnlineAi)
+        private set
     private val locationHelper = LocationHelper(app)
     private val heading = HeadingProvider(app)
     private val navEngine = NavigationEngine { prefs.headingGuidance }
@@ -224,6 +231,19 @@ class NetraController(
     fun previewSpeechRate() {
         // TalkBack reads the slider's new value itself.
         if (!screenReaderOn) say("This is how fast I'll speak.")
+    }
+
+    fun applyOnlineAi(value: Boolean) {
+        prefs.useOnlineAi = value
+        useOnlineAi = value
+        say(
+            if (value) {
+                "Online answers on. When you're connected, I'll use Google Gemini for questions."
+            } else {
+                "Online answers off. Everything stays on your phone."
+            },
+            show = false,
+        )
     }
 
     fun applyLlmFallback(value: Boolean) {
@@ -875,6 +895,7 @@ class NetraController(
         clearPendingPlace()
         statusMessage = null
         llm.resetConversation()
+        gemini.reset()
         // Spoken only: a "Main menu." banner on the main menu tells nobody anything.
         announce?.let { say(it, show = false) }
     }

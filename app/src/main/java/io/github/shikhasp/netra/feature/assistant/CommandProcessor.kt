@@ -28,7 +28,10 @@ private const val TAG = "CommandProcessor"
 class CommandProcessor(
     private val llm: FunctionGemmaManager,
     private val prefs: Prefs,
+    private val gemini: GeminiAssistant,
 ) {
+
+    private val geminiOn: Boolean get() = prefs.useOnlineAi && gemini.isConfigured
 
     /** True when the last [process] call had to wait on the language model. */
     @Volatile
@@ -50,12 +53,27 @@ class CommandProcessor(
             return routed
         }
 
+        val spoken = candidates.first()
+
+        // Online, Gemini understands far more than the on-device model, and
+        // answers a question in the same call.
+        if (geminiOn) {
+            Log.d(TAG, "rules unsure about '$spoken'; asking Gemini")
+            lastUsedModel = true
+            gemini.interpret(spoken, ctx.toConversationContext())?.let { fromGemini ->
+                if (fromGemini.intent != VoiceIntent.UNKNOWN) {
+                    return fromGemini.copy(
+                        destination = fromGemini.destination?.let { IntentRouter.correctPlace(it) },
+                    )
+                }
+            }
+        }
+
         if (!prefs.useLlmFallback) {
             Log.d(TAG, "rules unsure and the model is switched off; giving up")
             return routed
         }
 
-        val spoken = candidates.first()
         Log.d(TAG, "rules unsure about '$spoken'; asking the model")
         lastUsedModel = true
 
@@ -90,6 +108,10 @@ class CommandProcessor(
      */
     suspend fun answer(question: String, prompt: String = question): String {
         localAnswer(question)?.let { return it }
+
+        if (geminiOn) {
+            gemini.answer(question, situation = prompt.takeIf { it != question })?.let { return it }
+        }
 
         QuestionParser.definitionTopic(question)?.let { topic ->
             Wikipedia.summary(topic)?.let {

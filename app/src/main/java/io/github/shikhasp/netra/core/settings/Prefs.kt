@@ -94,6 +94,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_VIBRATION, true)
         set(value) = sp.edit().putBoolean(KEY_VIBRATION, value).apply()
 
+    /** Use Gemini for questions and unclear commands when online. */
+    var useOnlineAi: Boolean
+        get() = sp.getBoolean(KEY_ONLINE_AI, true)
+        set(value) = sp.edit().putBoolean(KEY_ONLINE_AI, value).apply()
+
     /** True once first-run setup has been completed or skipped. */
     var onboardingDone: Boolean
         get() = sp.getBoolean(KEY_ONBOARDING_DONE, false)
@@ -111,6 +116,7 @@ class Prefs(context: Context) {
         const val KEY_SOUND_CUES = "sound_cues"
         const val KEY_VIBRATION = "vibration"
         const val KEY_ONBOARDING_DONE = "onboarding_done"
+        const val KEY_ONLINE_AI = "online_ai"
         const val KEY_HEARD_MENU = "heard_menu"
         const val KEY_SPEECH_RATE = "speech_rate"
         const val KEY_USE_LLM = "use_llm"

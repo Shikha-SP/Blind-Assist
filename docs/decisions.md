@@ -6,6 +6,29 @@ final report).
 
 ---
 
+## 2026-11 · Online answers with Gemini Flash-Lite
+
+* **The 270M on-device model wasn't enough.** It can sort commands but has
+  almost no world knowledge and can't hold a conversation, and on the new
+  phone it wasn't even installed, so "hello" ended in "I'm not sure what you
+  meant".
+* **Rules first, still.** Commands are matched on the phone in milliseconds,
+  and greetings and thanks now have instant answers too (`SmallTalk`).
+* **Gemini when online**, for questions and for whatever the rules can't
+  settle. One call either picks a command (with structured JSON output) or
+  answers directly. Flash-Lite because it is fast and its free tier (about
+  500 requests a day in late 2026) is ample for one user; only those two
+  cases use it.
+* **Graceful fallback.** No key, no internet, a rate limit or a bad reply
+  all return null, and Netra carries on with Wikipedia and the offline model.
+* **Privacy trade-off, stated plainly.** Only the recognised text is sent,
+  never audio, and it can be switched off in Settings. On the free tier
+  Google may use that text to improve its products. This partly reverses the
+  2026-09 "on-device instead of the Gemini API" decision, which stays true
+  offline.
+* **The key stays out of Git**: it is read from `local.properties` at build
+  time.
+
 ## 2026-11 · Interface redesign: one app, set up per person
 
 * **Low vision is a spectrum.** Most visually impaired people have some

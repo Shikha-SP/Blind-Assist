@@ -1,7 +1,18 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+// Secrets live in local.properties, which Git ignores, so they never reach
+// GitHub. CI builds without a key and Netra simply stays offline.
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+fun secret(name: String, default: String = ""): String = localProperties.getProperty(name) ?: System.getenv(name) ?: default
 
 android {
     namespace = "io.github.shikhasp.netra"
@@ -17,6 +28,10 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Online answers, see docs/setup.md.
+        buildConfigField("String", "GEMINI_API_KEY", "\"${secret("GEMINI_API_KEY")}\"")
+        buildConfigField("String", "GEMINI_MODEL", "\"${secret("GEMINI_MODEL", "gemini-3.5-flash-lite")}\"")
     }
 
     buildTypes {

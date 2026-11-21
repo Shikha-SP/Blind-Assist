@@ -54,6 +54,36 @@ In Netra, **Settings → Next voice** (or saying "change your voice") steps
 through the installed English voices; **More voices** opens Android's voice
 settings to download others.
 
+## Online answers (Gemini)
+
+Netra uses Google Gemini, when the phone is online, to answer questions and
+to understand anything the on-device rules can't. Without a key it still
+works, just offline only.
+
+1. Go to [Google AI Studio](https://aistudio.google.com/apikey), sign in and
+   create an API key. The free tier needs no card.
+2. Open `local.properties` in the project root (Android Studio creates it;
+   it is in `.gitignore`, so it never goes to GitHub) and add:
+
+   ```properties
+   GEMINI_API_KEY=paste-your-key-here
+   ```
+
+   Optionally `GEMINI_MODEL=...` to use a different model. The default is
+   `gemini-3.5-flash-lite`; if that is ever retired Netra falls back to
+   `gemini-flash-lite-latest`.
+3. Sync Gradle and run the app. Settings, Understanding you, Online answers
+   should no longer say a key is needed.
+
+The free tier allowed about 500 Flash-Lite requests a day in late 2026
+(per project, reset at midnight Pacific time). Only questions and unclear
+commands use it. If the limit is hit, or there is no internet, Netra falls
+back to the rules, Wikipedia and the offline model. Check the live limits in
+AI Studio. On the free tier Google may use the text sent to improve its
+products; audio is never sent.
+
+To see what's happening: `adb logcat -s GeminiAssistant CommandProcessor`.
+
 ## FunctionGemma model
 
 The FunctionGemma bundle (~300 MB) is too large for the APK and is not in Git.
