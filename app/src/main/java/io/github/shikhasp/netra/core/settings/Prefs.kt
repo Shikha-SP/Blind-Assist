@@ -53,8 +53,64 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_VOICE_NAME, null)
         set(value) = sp.edit().putString(KEY_VOICE_NAME, value).apply()
 
+    /** One of [ThemeChoice.key]. */
+    var theme: String
+        get() = sp.getString(KEY_THEME, ThemeChoice.LIGHT.key) ?: ThemeChoice.LIGHT.key
+        set(value) = sp.edit().putString(KEY_THEME, value).apply()
+
+    /** Netra's own text scale, multiplied with the phone's font size. */
+    var textScale: Float
+        get() = sp.getFloat(KEY_TEXT_SCALE, 1.0f)
+        set(value) = sp.edit().putFloat(KEY_TEXT_SCALE, value).apply()
+
+    var boldText: Boolean
+        get() = sp.getBoolean(KEY_BOLD_TEXT, false)
+        set(value) = sp.edit().putBoolean(KEY_BOLD_TEXT, value).apply()
+
+    /** Larger touch targets and more spacing. */
+    var biggerTargets: Boolean
+        get() = sp.getBoolean(KEY_BIGGER_TARGETS, false)
+        set(value) = sp.edit().putBoolean(KEY_BIGGER_TARGETS, value).apply()
+
+    /** How the user wants to use Netra: on screen, by sound, or both. */
+    var useVisual: Boolean
+        get() = sp.getBoolean(KEY_USE_VISUAL, true)
+        set(value) = sp.edit().putBoolean(KEY_USE_VISUAL, value).apply()
+
+    var useAudio: Boolean
+        get() = sp.getBoolean(KEY_USE_AUDIO, true)
+        set(value) = sp.edit().putBoolean(KEY_USE_AUDIO, value).apply()
+
+    /** Show the live camera picture on What's Around Me. */
+    var showCameraPicture: Boolean
+        get() = sp.getBoolean(KEY_CAMERA_PICTURE, true)
+        set(value) = sp.edit().putBoolean(KEY_CAMERA_PICTURE, value).apply()
+
+    var soundCues: Boolean
+        get() = sp.getBoolean(KEY_SOUND_CUES, true)
+        set(value) = sp.edit().putBoolean(KEY_SOUND_CUES, value).apply()
+
+    var vibration: Boolean
+        get() = sp.getBoolean(KEY_VIBRATION, true)
+        set(value) = sp.edit().putBoolean(KEY_VIBRATION, value).apply()
+
+    /** True once first-run setup has been completed or skipped. */
+    var onboardingDone: Boolean
+        get() = sp.getBoolean(KEY_ONBOARDING_DONE, false)
+        set(value) = sp.edit().putBoolean(KEY_ONBOARDING_DONE, value).apply()
+
     private companion object {
         const val KEY_VOICE_NAME = "voice_name"
+        const val KEY_THEME = "theme"
+        const val KEY_TEXT_SCALE = "text_scale"
+        const val KEY_BOLD_TEXT = "bold_text"
+        const val KEY_BIGGER_TARGETS = "bigger_targets"
+        const val KEY_USE_VISUAL = "use_visual"
+        const val KEY_USE_AUDIO = "use_audio"
+        const val KEY_CAMERA_PICTURE = "camera_picture"
+        const val KEY_SOUND_CUES = "sound_cues"
+        const val KEY_VIBRATION = "vibration"
+        const val KEY_ONBOARDING_DONE = "onboarding_done"
         const val KEY_HEARD_MENU = "heard_menu"
         const val KEY_SPEECH_RATE = "speech_rate"
         const val KEY_USE_LLM = "use_llm"

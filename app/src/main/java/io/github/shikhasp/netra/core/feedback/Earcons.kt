@@ -11,7 +11,7 @@ import android.util.Log
  * no way to know the microphone has opened, so people talk into a closed mic or
  * wait silently until the recognizer times out.
  */
-class Earcons {
+class Earcons(private val isEnabled: () -> Boolean = { true }) {
 
     private var generator: ToneGenerator? = null
 
@@ -38,6 +38,7 @@ class Earcons {
     fun failure() = play(ToneGenerator.TONE_PROP_NACK, 200)
 
     private fun play(tone: Int, durationMs: Int) {
+        if (!isEnabled()) return
         try {
             obtain()?.startTone(tone, durationMs)
         } catch (e: Exception) {

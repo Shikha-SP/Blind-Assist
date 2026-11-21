@@ -16,7 +16,7 @@ import android.util.Log
  * pattern here is deliberately different in *rhythm* rather than just length —
  * duration alone is very hard to judge through a pocket.
  */
-class Haptics(context: Context) {
+class Haptics(context: Context, private val isEnabled: () -> Boolean = { true }) {
 
     private val vibrator: Vibrator? = try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -56,6 +56,7 @@ class Haptics(context: Context) {
     fun arrived() = pattern(longArrayOf(0, 100, 80, 100, 80, 300))
 
     private fun pattern(timings: LongArray) {
+        if (!isEnabled()) return
         val v = vibrator ?: return
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
