@@ -27,12 +27,13 @@ NetraController.kt     App state and orchestration: screens, listening, speech, 
 core/                  Shared building blocks. No feature code.
   geo/                 LatLon, Geo (distance, bearing, polyline maths)
   location/            LocationHelper (fused location), HeadingProvider (compass)
-  settings/            Prefs
+  settings/            Prefs, NetraSettings (theme, text size, feedback choices as Compose state)
   speech/              TtsManager (phone's text-to-speech), VoiceRecognizer, SpokenUnits
   feedback/            Earcons, Haptics
 
 feature/               One package per thing the user can do.
-  home/                HomeScreen, MenuOption
+  home/                HomeScreen, AudioOnlyHome, MenuOption
+  explore/             ExploreScreen (more tools; unbuilt ones are marked coming soon)
   voice/               IntentRouter (rule-based command understanding), QuestionParser, EchoFilter
   assistant/           CommandProcessor, FunctionGemmaManager (on-device LLM), Wikipedia, AnswerScreen
   navigation/          NavigationEngine, NavigationState, RoutingManager, RouteModels,
@@ -41,8 +42,9 @@ feature/               One package per thing the user can do.
   settings/            SettingsScreen
 
 ui/                    Shared UI with no feature knowledge.
-  components/          ScreenHeading, MicButton, BigButton, StatusPill, ...
-  theme/               Colours, typography, NetraTheme
+  components/          TalkBar, ActionCard, NetraButton, ToggleRow, ChoiceList, banners, bottom bar
+  icons/               NetraIcons (outline icons drawn from the design file)
+  theme/               NetraColors (3 palettes), Atkinson typography, NetraDimens, NetraTheme
   Accessibility.kt     TalkBack detection
 ```
 

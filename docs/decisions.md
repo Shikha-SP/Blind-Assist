@@ -6,6 +6,30 @@ final report).
 
 ---
 
+## 2026-11 · Interface redesign: one app, set up per person
+
+* **Low vision is a spectrum.** Most visually impaired people have some
+  sight, so the app no longer assumes total blindness. Every visual and
+  audio choice is a separate setting that can be changed at any time:
+  visual and/or audio, three colour themes (light, dark, yellow on black),
+  text size up to 200 %, bold text, bigger buttons, camera picture on or off,
+  sound cues and vibration.
+* **Audio only** reduces Home to one large talk area and three big buttons
+  along the bottom edge, which are easy to find by touch.
+* **Atkinson Hyperlegible Next** (Braille Institute, SIL OFL) as the only
+  typeface, because it keeps easily confused letters distinct. Bundled as a
+  Latin subset, about 130 KB for four weights.
+* **Contrast checked for every pair**: text at least 4.5:1, borders and
+  icons at least 3:1, in all three themes. Nothing smaller than 15 sp, and
+  Netra's text size multiplies the phone's own font size (capped at 3x).
+* **Talk to Netra bar on every screen.** It works under TalkBack, where the
+  press-and-hold gesture can't, and tells everyone else the gesture exists.
+* **Everything on screen can also be said**, and the reverse: Repeat, Where
+  am I, Yes/No when confirming a place, and a text box for typing a
+  destination when speaking isn't possible.
+* **Honest about unfinished features.** Explore lists reading text, finding
+  objects and money as coming soon, and says so when tapped.
+
 ## 2026-11 · Voice: the phone's text-to-speech instead of Piper
 
 * **Removed the Piper voice** (sherpa-onnx). In testing on the Galaxy A57 the
