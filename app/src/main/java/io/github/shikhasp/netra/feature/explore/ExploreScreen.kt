@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.shikhasp.netra.ui.components.InfoBanner
 import io.github.shikhasp.netra.ui.components.ScreenHeading
 import io.github.shikhasp.netra.ui.components.SectionHeading
 import io.github.shikhasp.netra.ui.components.ToolRow
@@ -25,6 +26,8 @@ private const val COMING_SOON = "Coming soon"
  */
 @Composable
 fun ExploreScreen(
+    /** The last thing Netra said, e.g. the answer to Where am I. */
+    message: String?,
     onWhereAmI: () -> Unit,
     onComingSoon: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -39,6 +42,7 @@ fun ExploreScreen(
     ) {
         Spacer(Modifier.size(12.dp))
         ScreenHeading("Explore", subtitle = "More things Netra can help with.")
+        if (message != null) InfoBanner(message)
         Spacer(Modifier.size(4.dp))
 
         SectionHeading("Where you are")

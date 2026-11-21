@@ -62,6 +62,8 @@ private const val WALKING_SPEED = 1.2
 @Composable
 fun NavigationScreen(
     navState: NavigationState,
+    /** Shown during a route when Audio is off, e.g. the answer to Where am I. */
+    caption: String?,
     isConfirming: Boolean,
     pendingDestination: String?,
     statusMessage: String?,
@@ -90,6 +92,7 @@ fun NavigationScreen(
         ) {
             if (active) {
                 ActiveRoute(navState = navState, onRepeat = onRepeat, onWhereAmI = onWhereAmI, onEnd = onEnd)
+                if (caption != null) InfoBanner(caption)
             } else {
                 ChooseDestination(
                     isConfirming = isConfirming,

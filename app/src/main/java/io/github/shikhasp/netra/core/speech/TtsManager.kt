@@ -26,7 +26,11 @@ import java.util.Locale
  * stale navigation callout, and find out when an utterance has finished: the
  * microphone opens on that signal.
  */
-class TtsManager(context: Context) {
+class TtsManager(
+    context: Context,
+    /** True when the user has turned Audio off in Settings. */
+    private val isMuted: () -> Boolean = { false },
+) {
 
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -177,6 +181,15 @@ class TtsManager(context: Context) {
         onComplete: (() -> Unit)? = null,
     ) {
         if (text.isBlank()) {
+            onComplete?.let { mainHandler.post(it) }
+            return
+        }
+        if (isMuted()) {
+            // Audio is off, so the text is only shown on screen. It is still
+            // remembered for Repeat, and the follow-up still runs so the
+            // conversation carries on as if it had been spoken.
+            if (flush) stop()
+            lastSpoken = text
             onComplete?.let { mainHandler.post(it) }
             return
         }

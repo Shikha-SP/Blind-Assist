@@ -227,6 +227,7 @@ private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
 
                 MenuOption.NAVIGATE -> NavigationScreen(
                     navState = netra.navState,
+                    caption = netra.statusMessage.takeIf { !settings.useAudio },
                     isConfirming = netra.isConfirming,
                     pendingDestination = netra.pendingDestination,
                     statusMessage = netra.statusMessage,
@@ -277,6 +278,7 @@ private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
                 )
 
                 MenuOption.EXPLORE -> ExploreScreen(
+                    message = netra.statusMessage,
                     onWhereAmI = netra::whereAmI,
                     onComingSoon = netra::comingSoon,
                     modifier = padding

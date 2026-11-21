@@ -80,7 +80,7 @@ class NetraController(
 
     /** Theme, text size, feedback and the other choices made in Settings. */
     val settings = NetraSettings(prefs)
-    val tts = TtsManager(app)
+    val tts = TtsManager(app) { !settings.useAudio }
     private val earcons = Earcons { settings.soundCues }
     val haptics = Haptics(app) { settings.vibration }
     private val llm = FunctionGemmaManager(app)
@@ -94,7 +94,13 @@ class NetraController(
     init {
         // TalkBack already reads out a switch or slider as it changes, so a
         // second spoken confirmation would just talk over it.
-        settings.onChanged = { message -> if (!screenReaderOn && settings.useAudio) say(message) }
+        settings.onChanged = { message ->
+            when {
+                // Cut off anything still being said the moment Audio goes off.
+                !settings.useAudio -> tts.stop()
+                !screenReaderOn -> say(message, show = false)
+            }
+        }
     }
 
     // ── Observable state ─────────────────────────────────────────────────────
@@ -361,8 +367,17 @@ class NetraController(
      * it. Route guidance takes priority over a microphone that opened by
      * itself; anything else waits until the user has finished.
      */
-    fun say(text: String, flush: Boolean = true, tag: String? = null, andThen: (() -> Unit)? = null) {
-        statusMessage = text
+    fun say(
+        text: String,
+        flush: Boolean = true,
+        tag: String? = null,
+        /** False for lines that only make sense spoken, like "Bold text on". */
+        show: Boolean = true,
+        andThen: (() -> Unit)? = null,
+    ) {
+        // Shown as well as spoken, so someone with Audio off, or in a noisy
+        // street, can read what Netra said.
+        if (show) statusMessage = text
         if (isListening) {
             if (!listeningFromPress && tag == TtsManager.TAG_NAV) {
                 cancelListening()
@@ -816,7 +831,7 @@ class NetraController(
             MenuOption.EXPLORE -> {
                 currentScreen = MenuOption.EXPLORE
                 awaiting = Awaiting.NOTHING
-                say("Explore. More things Netra can do.")
+                say("Explore. More things Netra can do.", show = false)
             }
 
             MenuOption.REPEAT -> handleIntent(RoutedIntent(VoiceIntent.REPEAT_MENU, confidence = 1f))
