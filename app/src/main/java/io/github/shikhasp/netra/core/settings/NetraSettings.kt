@@ -36,6 +36,10 @@ class NetraSettings(private val prefs: Prefs) {
     var vibration by mutableStateOf(prefs.vibration)
         private set
 
+    /** False until first-run setup has been finished or skipped. */
+    var onboardingDone by mutableStateOf(prefs.onboardingDone)
+        private set
+
     /** Audio only: the screen is reduced to one large talk area plus a few big buttons. */
     val audioOnly: Boolean get() = useAudio && !useVisual
 
@@ -97,6 +101,11 @@ class NetraSettings(private val prefs: Prefs) {
         prefs.vibration = on
         vibration = on
         onChanged?.invoke(if (on) "Vibration on." else "Vibration off.")
+    }
+
+    fun updateOnboardingDone(done: Boolean) {
+        prefs.onboardingDone = done
+        onboardingDone = done
     }
 
     private fun setAudio(on: Boolean) {

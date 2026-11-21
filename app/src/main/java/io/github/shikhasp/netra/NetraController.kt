@@ -28,6 +28,7 @@ import io.github.shikhasp.netra.core.speech.VoiceRecognizer
 import io.github.shikhasp.netra.feature.assistant.CommandProcessor
 import io.github.shikhasp.netra.feature.assistant.FunctionGemmaManager
 import io.github.shikhasp.netra.feature.home.MenuOption
+import io.github.shikhasp.netra.feature.onboarding.OnboardingStep
 import io.github.shikhasp.netra.feature.navigation.Fix
 import io.github.shikhasp.netra.feature.navigation.Gazetteer
 import io.github.shikhasp.netra.feature.navigation.GeocodedPlace
@@ -151,6 +152,10 @@ class NetraController(
 
     /** The place Netra is asking the user to confirm ("did you mean …?"). */
     var pendingDestination by mutableStateOf<String?>(null)
+        private set
+
+    /** The first-run setup step being shown, or null once setup is done. */
+    var onboardingStep by mutableStateOf(if (settings.onboardingDone) null else OnboardingStep.WELCOME)
         private set
 
     /** True while Netra is waiting for a yes or no about [pendingDestination]. */
@@ -333,6 +338,10 @@ class NetraController(
      * (see [onPermissionsResult]) instead of opening underneath the dialog.
      */
     private fun greet() {
+        if (onboardingStep != null) {
+            speakOnboardingStep()
+            return
+        }
         tts.speakGreeting(talkHint()) {
             val dialogShown = requestMissingPermissions()
             if (!dialogShown && hasMic()) startListening(fromPress = false)
@@ -425,6 +434,9 @@ class NetraController(
     ) == PackageManager.PERMISSION_GRANTED
 
     fun onPressStart() {
+        // Holding the screen on the welcome page skips setup and goes
+        // straight to talking, for people who can't see the buttons.
+        if (onboardingStep != null) finishOnboarding(announce = false)
         if (!hasMic()) {
             say("Netra needs microphone access to hear you. Please allow it.") {
                 onRequestPermissions?.invoke(arrayOf(Manifest.permission.RECORD_AUDIO))
@@ -770,7 +782,9 @@ class NetraController(
             }
 
             !LocationHelper.hasLocationPermission(app) ->
-                say("I need location access to tell you where you are.")
+                say("I need location access to tell you where you are.") {
+                    requestPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+                }
 
             else -> say("I don't have your position yet. Give me a moment outdoors.")
         }
@@ -883,6 +897,101 @@ class NetraController(
             return
         }
         goHome("Navigation stopped. Main menu.")
+    }
+
+    // ── First-run setup ──────────────────────────────────────────────────────
+
+    /** The setup steps that apply, given what the user has chosen so far. */
+    val onboardingSteps: List<OnboardingStep>
+        get() = buildList {
+            add(OnboardingStep.INTERACTION)
+            if (settings.useVisual) add(OnboardingStep.VISUAL)
+            if (settings.useAudio) add(OnboardingStep.AUDIO)
+            add(OnboardingStep.PERMISSIONS)
+        }
+
+    private val onboardingOrder: List<OnboardingStep>
+        get() = listOf(OnboardingStep.WELCOME) + onboardingSteps + OnboardingStep.READY
+
+    fun nextOnboardingStep() {
+        val order = onboardingOrder
+        val next = order.getOrNull(order.indexOf(onboardingStep) + 1)
+        if (next == null) finishOnboarding() else showOnboardingStep(next)
+    }
+
+    fun previousOnboardingStep() {
+        val order = onboardingOrder
+        order.getOrNull(order.indexOf(onboardingStep) - 1)?.let { showOnboardingStep(it) }
+    }
+
+    fun showOnboardingStep(step: OnboardingStep) {
+        onboardingStep = step
+        speakOnboardingStep()
+    }
+
+    /** Ends setup. [announce] is false when the user skipped by holding the screen. */
+    fun finishOnboarding(announce: Boolean = true) {
+        if (onboardingStep == null) return
+        onboardingStep = null
+        settings.updateOnboardingDone(true)
+        prefs.hasHeardMenu = true
+        currentScreen = null
+        if (!announce) return
+        say(
+            "You're all set. You can say navigate, what's around me, or ask me anything. ${talkHint()}",
+            show = false,
+        ) {
+            val dialogShown = requestMissingPermissions()
+            if (!dialogShown && hasMic()) startListening(fromPress = false)
+        }
+    }
+
+    /** From Settings: go through setup again. */
+    fun restartOnboarding() {
+        goHome(announce = null)
+        settings.updateOnboardingDone(false)
+        showOnboardingStep(OnboardingStep.WELCOME)
+    }
+
+    /** Says a sentence in the current voice and speed. */
+    fun playVoiceSample() {
+        say("This is how I sound. I'll read your directions like this: turn left in 40 metres.", show = false)
+    }
+
+    /**
+     * Reads out what each setup step is for. Not under TalkBack, which reads
+     * the screen itself, and the two would talk over each other.
+     */
+    private fun speakOnboardingStep() {
+        if (screenReaderOn) return
+        val text = when (onboardingStep ?: return) {
+            OnboardingStep.WELCOME ->
+                "Welcome to Netra. I describe what's around you, answer your questions and guide you on foot. " +
+                    "To set me up, tap Get started at the bottom of the screen. " +
+                    "Or, to skip setup, hold anywhere on the screen and start talking."
+
+            OnboardingStep.INTERACTION ->
+                "How would you like to use Netra? Visual means large text and clear screens. " +
+                    "Audio means I speak everything out loud. You can choose one or both."
+
+            OnboardingStep.VISUAL ->
+                "Make the screen easy to see. Choose a text size and colours until the preview is comfortable."
+
+            OnboardingStep.AUDIO ->
+                "How should I sound? You can try another voice, and change how fast I speak."
+
+            OnboardingStep.PERMISSIONS ->
+                if (hasMic()) {
+                    "The microphone is already allowed. Camera and location are asked for when you first need them."
+                } else {
+                    "I need the microphone so you can talk to me. I only listen when you hold the screen " +
+                        "or press Talk. Tap Allow microphone at the bottom of the screen."
+                }
+
+            OnboardingStep.READY ->
+                "You're ready. ${talkHint()} Say repeat to hear the last thing again. Tap Go to Home to start."
+        }
+        say(text, show = false)
     }
 
     // ── Buttons ──────────────────────────────────────────────────────────────
@@ -1046,10 +1155,10 @@ class NetraController(
      */
     private suspend fun obtainFix(): Location? {
         if (!LocationHelper.hasLocationPermission(app)) {
-            ask(
-                "Netra needs location access to navigate. Please allow it, then tell me where to go.",
-                Awaiting.DESTINATION
-            )
+            // Asked now, the first time it's needed, rather than at launch.
+            say("Netra needs location access to give directions. Please allow it, then tell me where to go.") {
+                requestPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+            }
             return null
         }
         if (!LocationHelper.isLocationEnabled(app)) {
@@ -1175,10 +1284,14 @@ class NetraController(
 
     // ── Permissions ──────────────────────────────────────────────────────────
 
-    /** Asks for anything missing. Returns true when a permission dialog was shown. */
+    /**
+     * At launch, asks for the microphone if it's missing. Returns true when a
+     * permission dialog was shown. Camera and location are asked for the first
+     * time a feature needs them, when the reason is obvious.
+     */
     fun requestMissingPermissions(): Boolean {
         if (permissionsRequested) return false
-        val needed = REQUIRED_PERMISSIONS.filter {
+        val needed = STARTUP_PERMISSIONS.filter {
             ContextCompat.checkSelfPermission(app, it) != PackageManager.PERMISSION_GRANTED
         }
         if (needed.isEmpty()) {
@@ -1234,6 +1347,10 @@ class NetraController(
             singlePermissionRequest = false
             val allowed = granted.values.any { it }
             if (allowed && LocationHelper.hasLocationPermission(app)) beginIdleTracking()
+            if (onboardingStep == OnboardingStep.PERMISSIONS) {
+                showOnboardingStep(OnboardingStep.READY)
+                return
+            }
             say(if (allowed) "Allowed." else "Not allowed. If no dialog appeared, use Open Android settings.")
             return
         }
@@ -1267,12 +1384,7 @@ class NetraController(
     }
 
     companion object {
-        val REQUIRED_PERMISSIONS = arrayOf(
-            Manifest.permission.RECORD_AUDIO,
-            Manifest.permission.CAMERA,
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.ACCESS_COARSE_LOCATION
-        )
+        val STARTUP_PERMISSIONS = arrayOf(Manifest.permission.RECORD_AUDIO)
 
         /** Pause between an announcement ending and the microphone opening. */
         private const val MIC_SETTLE_MS = 300L

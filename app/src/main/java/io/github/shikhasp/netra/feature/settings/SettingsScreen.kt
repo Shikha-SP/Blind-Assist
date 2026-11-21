@@ -66,6 +66,7 @@ fun SettingsScreen(
     onUseLlmFallbackChange: (Boolean) -> Unit,
     permissions: List<PermissionItem>,
     onOpenAppSettings: () -> Unit,
+    onRunSetup: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val d = NetraTheme.dimens
@@ -219,6 +220,12 @@ fun SettingsScreen(
                 subtitle = "Understands unusual phrasing, but replies take a few seconds longer",
                 checked = useLlmFallback,
                 onCheckedChange = onUseLlmFallbackChange
+            )
+            GroupDivider()
+            ActionRow(
+                title = "Run setup again",
+                subtitle = "Go through the first-time questions again",
+                onClick = onRunSetup
             )
         }
         Spacer(Modifier.size(16.dp))

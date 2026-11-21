@@ -13,11 +13,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -26,8 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.core.content.ContextCompat
 import io.github.shikhasp.netra.feature.assistant.AnswerScreen
 import io.github.shikhasp.netra.feature.camera.CameraScreen
@@ -36,14 +34,15 @@ import io.github.shikhasp.netra.feature.home.AudioOnlyHome
 import io.github.shikhasp.netra.feature.home.HomeScreen
 import io.github.shikhasp.netra.feature.home.MenuOption
 import io.github.shikhasp.netra.feature.navigation.NavigationScreen
+import io.github.shikhasp.netra.feature.onboarding.OnboardingScreen
+import io.github.shikhasp.netra.feature.onboarding.OnboardingStep
 import io.github.shikhasp.netra.feature.settings.PermissionItem
 import io.github.shikhasp.netra.feature.settings.SettingsScreen
 import io.github.shikhasp.netra.ui.components.NetraBottomBar
 import io.github.shikhasp.netra.ui.components.TopLevel
+import io.github.shikhasp.netra.ui.holdToTalk
 import io.github.shikhasp.netra.ui.rememberScreenReaderEnabled
 import io.github.shikhasp.netra.ui.theme.NetraTheme
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /**
  * Thin shell. All behaviour lives in [NetraController]; this wires it to the
@@ -128,15 +127,38 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * Screen switch, bottom bar, and the press-and-hold gesture layer.
+ * First-run setup or the app itself, under the press-and-hold gesture layer.
  *
  * The gesture is installed only when TalkBack is off. With touch exploration on
  * the system consumes touches before they reach the app, so the gesture would
  * never fire; those users get the Talk to Netra button on every screen instead.
+ * During setup it only works on the welcome page, where holding skips setup.
  */
 @Composable
 private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
     val scope = rememberCoroutineScope()
+    val onboarding = netra.onboardingStep
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .holdToTalk(
+                enabled = !screenReaderOn && (onboarding == null || onboarding == OnboardingStep.WELCOME),
+                scope = scope,
+                onHoldStart = netra::onPressStart,
+                onHoldEnd = netra::onPressEnd,
+            ),
+    ) {
+        if (onboarding != null) {
+            Onboarding(netra = netra, step = onboarding, screenReaderOn = screenReaderOn)
+        } else {
+            MainScreens(netra = netra, screenReaderOn = screenReaderOn)
+        }
+    }
+}
+
+/** Screen switch and bottom bar. */
+@Composable
+private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
     val settings = netra.settings
     val screen = netra.currentScreen
     val audioOnly = settings.audioOnly && screen == null
@@ -169,44 +191,7 @@ private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
             }
         }
     ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    if (screenReaderOn) {
-                        Modifier
-                    } else {
-                        Modifier.pointerInput(Unit) {
-                            awaitEachGesture {
-                                // The Initial pass sees touches before the buttons
-                                // underneath, so a hold can be kept from also
-                                // counting as a tap on whatever the finger is on.
-                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                var holding = false
-                                val longPress = scope.launch {
-                                    delay(LONG_PRESS_MS)
-                                    holding = true
-                                    netra.onPressStart()
-                                }
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    if (holding) {
-                                        event.changes.forEach { it.consume() }
-                                    } else if (event.changes.any { (it.position - down.position).getDistance() > viewConfiguration.touchSlop }) {
-                                        // A scroll or a slider drag, not a hold.
-                                        longPress.cancel()
-                                    }
-                                    if (event.changes.all { !it.pressed }) {
-                                        longPress.cancel()
-                                        if (holding) netra.onPressEnd()
-                                        break
-                                    }
-                                }
-                            }
-                        }
-                    }
-                )
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
             val padding = Modifier.padding(innerPadding)
             // Re-read whenever a permission may have changed.
             val permissionsVersion = netra.permissionsVersion
@@ -310,6 +295,7 @@ private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
                     onUseLlmFallbackChange = netra::applyLlmFallback,
                     permissions = remember(permissionsVersion) { permissionItems(netra) },
                     onOpenAppSettings = netra::openAppSettings,
+                    onRunSetup = netra::restartOnboarding,
                     modifier = padding
                 )
 
@@ -333,5 +319,34 @@ private fun permissionItems(netra: NetraController): List<PermissionItem> {
     )
 }
 
-/** How long the user has to hold before the microphone opens. */
-private const val LONG_PRESS_MS = 500L
+@Composable
+private fun Onboarding(netra: NetraController, step: OnboardingStep, screenReaderOn: Boolean) {
+    // Back goes to the previous step; on the welcome page it leaves the app as usual.
+    BackHandler(enabled = step != OnboardingStep.WELCOME) { netra.previousOnboardingStep() }
+    val micAllowed = remember(netra.permissionsVersion) { netra.hasPermission(Manifest.permission.RECORD_AUDIO) }
+
+    OnboardingScreen(
+        step = step,
+        steps = netra.onboardingSteps,
+        settings = netra.settings,
+        speechRate = netra.speechRate,
+        voiceName = netra.voiceName,
+        micAllowed = micAllowed,
+        screenReaderOn = screenReaderOn,
+        onNext = netra::nextOnboardingStep,
+        onBack = netra::previousOnboardingStep,
+        onSkipSetup = { netra.finishOnboarding() },
+        onRecommended = { netra.showOnboardingStep(OnboardingStep.PERMISSIONS) },
+        onChange = { netra.showOnboardingStep(OnboardingStep.INTERACTION) },
+        onFinish = { netra.finishOnboarding() },
+        onAllowMic = { netra.requestPermission(Manifest.permission.RECORD_AUDIO) },
+        onSpeechRateChange = netra::applySpeechRate,
+        onSpeechRateDone = netra::previewSpeechRate,
+        onNextVoice = netra::nextVoice,
+        onPlaySample = netra::playVoiceSample,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(NetraTheme.colors.background)
+            .systemBarsPadding(),
+    )
+}
