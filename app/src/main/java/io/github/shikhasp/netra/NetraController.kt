@@ -727,7 +727,21 @@ class NetraController(
 
             VoiceIntent.ASK -> answerQuestion(routed.question ?: routed.transcript)
 
-            VoiceIntent.CHAT -> say(routed.reply ?: "Hello!")
+            VoiceIntent.CHAT -> {
+                val reply = routed.reply ?: "Hello!"
+                // Gemini answered a question in the same call that worked out
+                // what it was. Show it on Ask Netra like any other answer.
+                // Small talk ("hello", "thanks") carries no question and stays
+                // on the screen the user is on.
+                val asked = routed.question
+                if (asked != null) {
+                    if (!navState.isActive) currentScreen = MenuOption.ASK_NETRA
+                    awaiting = Awaiting.NOTHING
+                    lastQuestion = asked
+                    lastAnswer = reply
+                }
+                say(reply)
+            }
 
             // On the Ask Netra screen the natural next thing is another
             // question, often a bare word: "apple".
