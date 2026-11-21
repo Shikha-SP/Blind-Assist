@@ -34,6 +34,7 @@ core/                  Shared building blocks. No feature code.
 feature/               One package per thing the user can do.
   home/                HomeScreen, AudioOnlyHome, MenuOption
   explore/             ExploreScreen (more tools; unbuilt ones are marked coming soon)
+  onboarding/          OnboardingScreen, OnboardingStep (first-run setup)
   voice/               IntentRouter (rule-based command understanding), QuestionParser, EchoFilter
   assistant/           CommandProcessor, FunctionGemmaManager (on-device LLM), Wikipedia, AnswerScreen
   navigation/          NavigationEngine, NavigationState, RoutingManager, RouteModels,
@@ -42,10 +43,12 @@ feature/               One package per thing the user can do.
   settings/            SettingsScreen
 
 ui/                    Shared UI with no feature knowledge.
-  components/          TalkBar, ActionCard, NetraButton, ToggleRow, ChoiceList, banners, bottom bar
+  components/          Buttons, Cards, TalkBar, BottomBar, SettingsControls, Banners, Headings
   icons/               NetraIcons (outline icons drawn from the design file)
   theme/               NetraColors (3 palettes), Atkinson typography, NetraDimens, NetraTheme
+  preview/             Android Studio previews of the main screens in each theme
   Accessibility.kt     TalkBack detection
+  HoldToTalk.kt        The press-and-hold-anywhere gesture
 ```
 
 ### Dependency rules
@@ -57,6 +60,18 @@ ui/                    Shared UI with no feature knowledge.
 * Logic that can be pure Kotlin stays free of `android.*` so it runs as a
   plain JVM unit test: `Geo`, `SpokenUnits`, `IntentRouter`, `QuestionParser`,
   `EchoFilter`, `NavigationEngine`, `Gazetteer`, `PlaceResolver`.
+
+## UI conventions
+
+* Screens read colours and sizes from `NetraTheme.colors` / `NetraTheme.dimens`,
+  never hard-coded values, so all three themes and "Bigger buttons" work everywhere.
+* Every icon sits next to a text label and is hidden from TalkBack.
+* Tappable things are at least 56 dp.
+* No live regions: Netra speaks its own status, and `say()` also shows it on
+  screen, so a TalkBack user never hears a message twice.
+* Anything that can be said can also be tapped, and the reverse.
+* The press-and-hold gesture is off under TalkBack, which takes the touches
+  first; the Talk to Netra bar is the way in instead.
 
 ## How a voice command flows
 

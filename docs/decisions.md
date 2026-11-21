@@ -30,6 +30,12 @@ final report).
 * **Everything on screen can also be said**, and the reverse: Repeat, Where
   am I, Yes/No when confirming a place, and a text box for typing a
   destination when speaking isn't possible.
+* **First-run setup** asks how the person uses Netra and adjusts the screen
+  and voice before they start, read aloud step by step. Holding the screen
+  on the welcome page skips it, for people who can't see the buttons.
+* **Permissions only when needed.** Only the microphone is asked for at
+  launch; location the first time navigation or Where am I needs it, and the
+  camera from What's Around Me, when the reason is obvious.
 * **Honest about unfinished features.** Explore lists reading text, finding
   objects and money as coming soon, and says so when tapped.
 
