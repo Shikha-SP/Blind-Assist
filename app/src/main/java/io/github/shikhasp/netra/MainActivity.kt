@@ -302,6 +302,7 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
                     useOnlineAi = netra.useOnlineAi,
                     onlineAiAvailable = netra.onlineAiAvailable,
                     onUseOnlineAiChange = netra::applyOnlineAi,
+                    onForgetLearnedPlaces = netra::forgetLearnedPlaces,
                     permissions = remember(permissionsVersion) { permissionItems(netra) },
                     onOpenAppSettings = netra::openAppSettings,
                     onRunSetup = netra::restartOnboarding,

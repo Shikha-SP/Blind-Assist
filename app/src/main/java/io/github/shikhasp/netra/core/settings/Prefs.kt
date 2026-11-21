@@ -99,6 +99,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_ONLINE_AI, true)
         set(value) = sp.edit().putBoolean(KEY_ONLINE_AI, value).apply()
 
+    /** Places confirmed after being misheard, as lines; see LearnedPlaces. */
+    var learnedPlaces: String?
+        get() = sp.getString(KEY_LEARNED_PLACES, null)
+        set(value) = sp.edit().putString(KEY_LEARNED_PLACES, value).apply()
+
     /** True once first-run setup has been completed or skipped. */
     var onboardingDone: Boolean
         get() = sp.getBoolean(KEY_ONBOARDING_DONE, false)
@@ -117,6 +122,7 @@ class Prefs(context: Context) {
         const val KEY_VIBRATION = "vibration"
         const val KEY_ONBOARDING_DONE = "onboarding_done"
         const val KEY_ONLINE_AI = "online_ai"
+        const val KEY_LEARNED_PLACES = "learned_places"
         const val KEY_HEARD_MENU = "heard_menu"
         const val KEY_SPEECH_RATE = "speech_rate"
         const val KEY_USE_LLM = "use_llm"

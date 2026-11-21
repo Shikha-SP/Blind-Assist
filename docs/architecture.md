@@ -38,7 +38,7 @@ feature/               One package per thing the user can do.
   voice/               IntentRouter (rule-based command understanding), QuestionParser, EchoFilter
   assistant/           CommandProcessor, FunctionGemmaManager (on-device LLM), Wikipedia, AnswerScreen
   navigation/          NavigationEngine, NavigationState, RoutingManager, RouteModels,
-                       PlaceResolver, Gazetteer, NavigationScreen
+                       PlaceResolver, Gazetteer, LearnedPlaces, NavigationScreen
   camera/              CameraPreview (with a FrameAnalyzer hook), CameraScreen
   settings/            SettingsScreen
 
@@ -59,7 +59,7 @@ ui/                    Shared UI with no feature knowledge.
   small pure helpers (today: `navigation` uses `IntentRouter.tokenize`).
 * Logic that can be pure Kotlin stays free of `android.*` so it runs as a
   plain JVM unit test: `Geo`, `SpokenUnits`, `IntentRouter`, `QuestionParser`,
-  `EchoFilter`, `NavigationEngine`, `Gazetteer`, `PlaceResolver`.
+  `EchoFilter`, `NavigationEngine`, `Gazetteer`, `PlaceResolver`, `LearnedPlaces`.
 
 ## UI conventions
 

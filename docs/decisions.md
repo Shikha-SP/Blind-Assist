@@ -6,6 +6,23 @@ final report).
 
 ---
 
+## 2026-11 · Understanding spoken place names
+
+* **The problem:** Android's English recognizer mangles Nepali place names
+  ("naxal bhatai" for Bhatbhateni, Naxal), and OpenStreetMap search is literal.
+* **Learned pronunciations** (`LearnedPlaces`). When Netra had to ask "did
+  you mean …?" and the user says yes, every way the recognizer heard the name
+  is stored against that place. Hearing it the same way again, or with only
+  the vowels different, goes straight there. It adapts to one person's voice
+  with no training, stays on the phone, and can be cleared in Settings.
+  Learned names are also passed to the recognizer as hints.
+* **A second opinion from Gemini**, only when the on-device matching had to
+  guess or found nothing: it gets every recognizer alternative and suggests
+  up to three real places, which are then searched and still confirmed.
+* **Order of trust:** learned places, then exact gazetteer matches, then the
+  name as heard, then corrections, then Gemini. Anything guessed is
+  confirmed before setting off.
+
 ## 2026-11 · Online answers with Gemini Flash-Lite
 
 * **The 270M on-device model wasn't enough.** It can sort commands but has

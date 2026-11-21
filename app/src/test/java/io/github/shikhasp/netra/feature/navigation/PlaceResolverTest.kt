@@ -76,4 +76,34 @@ class PlaceResolverTest {
         val offline = PlaceResolver { _, _ -> null }
         assertEquals(PlaceResolution.Offline, offline.resolve(listOf("Thamel"), here))
     }
+
+    // ── Learned places and suggestions ───────────────────────────────────────
+
+    @Test
+    fun `a place learned from an earlier yes goes straight through`() = runBlocking {
+        val resolver = PlaceResolver(learned = { alts -> if (alts.any { it.equals("naksal bhattarai", true) }) bbNaxal else null }) { _, _ -> emptyList() }
+        val result = resolver.resolve(listOf("Naksal Bhattarai"), here) as PlaceResolution.Found
+        assertEquals(bbNaxal, result.place)
+        assertFalse(result.needsConfirmation)
+    }
+
+    @Test
+    fun `a suggestion is tried when nothing is found, and still confirmed`() = runBlocking {
+        val resolver = PlaceResolver(
+            suggest = { listOf(PlaceHint(name = "Thamel", area = null, search = "Thamel")) },
+        ) { query, _ -> if (query.equals("thamel", ignoreCase = true)) listOf(thamel) else emptyList() }
+        val result = resolver.resolve(listOf("tamil chowk"), here) as PlaceResolution.Found
+        assertEquals(thamel, result.place)
+        assertTrue(result.needsConfirmation)
+    }
+
+    @Test
+    fun `no suggestions are asked for when the name was heard clearly`() = runBlocking {
+        var asked = false
+        val resolver = PlaceResolver(suggest = { asked = true; null }) { query, _ ->
+            if (query.equals("thamel", ignoreCase = true)) listOf(thamel) else emptyList()
+        }
+        resolver.resolve(listOf("Thamel"), here)
+        assertFalse(asked)
+    }
 }

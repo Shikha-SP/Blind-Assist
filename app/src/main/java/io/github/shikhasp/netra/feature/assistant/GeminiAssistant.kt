@@ -20,6 +20,9 @@ import java.util.TimeZone
 
 private const val TAG = "GeminiAssistant"
 
+/** A place Gemini thinks the user meant. [search] is what to look up on OpenStreetMap. */
+data class GeminiPlace(val name: String, val area: String?, val search: String)
+
 /**
  * Google Gemini, used when the phone is online: to answer questions, and to
  * make sense of anything the on-device rules couldn't.
@@ -100,6 +103,49 @@ class GeminiAssistant(
             transcript = utterance,
             reply = reply,
         )
+    }
+
+    /**
+     * Works out which Kathmandu place a misheard destination was, from every
+     * alternative the recognizer offered, best first. Not part of the
+     * conversation history: it's a lookup, not a turn.
+     */
+    suspend fun suggestPlaces(alternatives: List<String>, nearby: String?): List<GeminiPlace>? {
+        val user = buildString {
+            append("The speech recognizer heard these alternatives, most likely first:\n")
+            alternatives.take(MAX_ALTERNATIVES).forEachIndexed { i, alt -> append(i + 1).append(". ").append(alt).append('\n') }
+            if (nearby != null) append("The user is near ").append(nearby).append(".\n")
+        }
+        val body = JSONObject()
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", PLACE_PROMPT))))
+            .put("contents", JSONArray().put(turn("user", user)))
+            .put(
+                "generationConfig",
+                JSONObject()
+                    .put("temperature", 0.1)
+                    .put("responseMimeType", "application/json")
+                    .put("responseSchema", JSONObject(PLACE_SCHEMA))
+                    .put("maxOutputTokens", MAX_OUTPUT_TOKENS),
+            )
+        val raw = generate(body) ?: return null
+        val places = try {
+            JSONObject(raw).optJSONArray("places") ?: return null
+        } catch (e: JSONException) {
+            Log.w(TAG, "Place reply wasn't JSON: ${raw.take(200)}")
+            return null
+        }
+        val result = (0 until places.length()).mapNotNull { i ->
+            val obj = places.optJSONObject(i) ?: return@mapNotNull null
+            val name = obj.optString("name").trim()
+            if (name.isEmpty()) return@mapNotNull null
+            GeminiPlace(
+                name = name,
+                area = obj.optString("area").trim().takeIf { it.isNotEmpty() },
+                search = obj.optString("search").trim().ifEmpty { name },
+            )
+        }
+        Log.d(TAG, "Places for $alternatives: $result")
+        return result
     }
 
     private fun remember(user: String, reply: String) = synchronized(history) {
@@ -211,6 +257,36 @@ class GeminiAssistant(
         const val RATE_LIMIT_PAUSE_MS = 60_000L
         const val MAX_OUTPUT_TOKENS = 1024
         const val HISTORY_TURNS = 6
+        const val MAX_ALTERNATIVES = 6
+
+        const val PLACE_PROMPT = "A blind person in the Kathmandu Valley, Nepal asked for walking directions. " +
+            "The phone's English speech recognizer often mishears Nepali place names, so the alternatives " +
+            "below may be garbled versions of the real name (for example \"naxal bhatai\" for Bhatbhateni " +
+            "supermarket in Naxal). Work out which real places they most likely meant. Give up to three " +
+            "candidates, most likely first. For each, name is the place's usual name, area is the " +
+            "neighbourhood it is in (or empty), and search is a short OpenStreetMap search for it, the name " +
+            "only, without the city. If the alternatives don't sound like any real place, return no places."
+
+        val PLACE_SCHEMA = """
+            {
+              "type": "OBJECT",
+              "properties": {
+                "places": {
+                  "type": "ARRAY",
+                  "items": {
+                    "type": "OBJECT",
+                    "properties": {
+                      "name": {"type": "STRING"},
+                      "area": {"type": "STRING"},
+                      "search": {"type": "STRING"}
+                    },
+                    "required": ["name", "search"]
+                  }
+                }
+              },
+              "required": ["places"]
+            }
+        """.trimIndent()
 
         const val VOICE_RULES = "Your replies are read aloud by text-to-speech to someone who may not see " +
             "the screen: use one to three short sentences of plain spoken English, with no lists, markdown, " +

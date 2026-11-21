@@ -67,6 +67,7 @@ fun SettingsScreen(
     useOnlineAi: Boolean,
     onlineAiAvailable: Boolean,
     onUseOnlineAiChange: (Boolean) -> Unit,
+    onForgetLearnedPlaces: () -> Unit,
     permissions: List<PermissionItem>,
     onOpenAppSettings: () -> Unit,
     onRunSetup: () -> Unit,
@@ -234,6 +235,12 @@ fun SettingsScreen(
                 subtitle = "For unusual phrasing without internet. Needs the model file, and replies take a few seconds",
                 checked = useLlmFallback,
                 onCheckedChange = onUseLlmFallbackChange
+            )
+            GroupDivider()
+            ActionRow(
+                title = "Forget learned places",
+                subtitle = "Netra remembers how it hears the places you confirm, to understand your pronunciation",
+                onClick = onForgetLearnedPlaces
             )
         }
 

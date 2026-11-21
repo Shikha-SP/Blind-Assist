@@ -33,9 +33,11 @@ import io.github.shikhasp.netra.feature.onboarding.OnboardingStep
 import io.github.shikhasp.netra.feature.navigation.Fix
 import io.github.shikhasp.netra.feature.navigation.Gazetteer
 import io.github.shikhasp.netra.feature.navigation.GeocodedPlace
+import io.github.shikhasp.netra.feature.navigation.LearnedPlaces
 import io.github.shikhasp.netra.feature.navigation.NavEvent
 import io.github.shikhasp.netra.feature.navigation.NavigationEngine
 import io.github.shikhasp.netra.feature.navigation.NavigationState
+import io.github.shikhasp.netra.feature.navigation.PlaceHint
 import io.github.shikhasp.netra.feature.navigation.PlaceResolution
 import io.github.shikhasp.netra.feature.navigation.PlaceResolver
 import io.github.shikhasp.netra.feature.navigation.RoutingManager
@@ -281,7 +283,23 @@ class NetraController(
     /** Every alternative the recognizer offered for the utterance being handled. */
     private var lastCandidates: List<String> = emptyList()
 
-    private val placeResolver = PlaceResolver { query, near -> RoutingManager.searchPlaces(query, near) }
+    /** How this user's pronunciation of places was heard, once they confirmed it. */
+    private val learnedPlaces = LearnedPlaces(load = { prefs.learnedPlaces }, save = { prefs.learnedPlaces = it })
+
+    /** Every way the recognizer heard the destination currently being looked up. */
+    private var placeAlternatives: List<String> = emptyList()
+
+    private val placeResolver = PlaceResolver(
+        search = { query, near -> RoutingManager.searchPlaces(query, near) },
+        learned = learnedPlaces::find,
+        suggest = { alternatives ->
+            if (prefs.useOnlineAi && gemini.isConfigured) {
+                gemini.suggestPlaces(alternatives, nearbyPlaceName)?.map { PlaceHint(it.name, it.area, it.search) }
+            } else {
+                null
+            }
+        },
+    )
     private var routeJob: Job? = null
 
     private var started = false
@@ -546,7 +564,8 @@ class NetraController(
      */
     private fun recognizerHints(): List<String> {
         val base = if (awaiting == Awaiting.CONFIRM_DESTINATION) listOf("yes", "no") else COMMAND_HINTS
-        return (base + Gazetteer.recognizerHints).take(MAX_HINTS)
+        // The user's own places first, so they survive the recognizer's cap.
+        return (base + learnedPlaces.names + Gazetteer.recognizerHints).distinct().take(MAX_HINTS)
     }
 
     private fun onRecognitionError(code: String) {
@@ -644,7 +663,12 @@ class NetraController(
                 val destination = pendingDestination
                 clearPendingPlace()
                 when {
-                    place != null -> goTo(place)
+                    place != null -> {
+                        // Next time it's heard the same way, go straight there.
+                        learnedPlaces.remember(placeAlternatives, place)
+                        goTo(place)
+                    }
+
                     !destination.isNullOrBlank() -> findPlace(destination, listOf(destination), mustConfirm = false)
                     else -> ask("Where do you want to go?", Awaiting.DESTINATION, show = false)
                 }
@@ -990,6 +1014,12 @@ class NetraController(
         showOnboardingStep(OnboardingStep.WELCOME)
     }
 
+    /** From Settings: forget every pronunciation Netra has learned. */
+    fun forgetLearnedPlaces() {
+        learnedPlaces.forgetAll()
+        say("Done. I've forgotten the places I learned.", show = false)
+    }
+
     /** Says a sentence in the current voice and speed. */
     fun playVoiceSample() {
         say("This is how I sound. I'll read your directions like this: turn left in 40 metres.", show = false)
@@ -1136,6 +1166,7 @@ class NetraController(
      * "did you mean …?" first.
      */
     private fun findPlace(spoken: String, alternatives: List<String>, mustConfirm: Boolean) {
+        placeAlternatives = alternatives
         stopNavigation()
         clearPendingPlace()
         currentScreen = MenuOption.NAVIGATE

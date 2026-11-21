@@ -4,6 +4,12 @@ import io.github.shikhasp.netra.core.geo.Geo
 import io.github.shikhasp.netra.core.geo.LatLon
 import io.github.shikhasp.netra.feature.voice.IntentRouter
 
+/**
+ * A guess at a place from outside the app, such as Gemini: what it is, the
+ * area it is in, and what to search OpenStreetMap for.
+ */
+data class PlaceHint(val name: String, val area: String?, val search: String)
+
 /** The outcome of working out where the user wants to go. */
 sealed class PlaceResolution {
     /**
@@ -56,12 +62,55 @@ sealed class PlaceResolution {
  * [search] is injected so the logic is testable without a network.
  */
 class PlaceResolver(
+    /** Places the user confirmed before, by how they were heard. */
+    private val learned: (alternatives: List<String>) -> GeocodedPlace? = { null },
+    /** A second opinion for when the name can't be placed with confidence. */
+    private val suggest: suspend (alternatives: List<String>) -> List<PlaceHint>? = { null },
+    /** The map search. Last, so tests can pass it as a trailing lambda. */
     private val search: suspend (query: String, near: LatLon?) -> List<GeocodedPlace>?,
 ) {
 
     suspend fun resolve(alternatives: List<String>, near: LatLon?): PlaceResolution {
         val spoken = alternatives.map { it.trim() }.filter { it.isNotBlank() }.distinct()
         if (spoken.isEmpty()) return PlaceResolution.NotFound
+
+        // 0. Heard exactly this way before, and the user said yes.
+        learned(spoken)?.let { return PlaceResolution.Found(it, needsConfirmation = false) }
+
+        val basic = resolveAsHeard(spoken, near)
+        val unsure = basic is PlaceResolution.NotFound || (basic is PlaceResolution.Found && basic.needsConfirmation)
+        if (!unsure) return basic
+        return askForSuggestions(spoken, near, basic) ?: basic
+    }
+
+    /**
+     * 6. When the name had to be guessed, or wasn't found at all, ask for a
+     *    second opinion (Gemini knows Kathmandu well) given every alternative
+     *    the recognizer heard. Its answer is still confirmed with the user.
+     */
+    private suspend fun askForSuggestions(spoken: List<String>, near: LatLon?, basic: PlaceResolution): PlaceResolution? {
+        val hints = suggest(spoken)?.take(MAX_HINTS) ?: return null
+        val earlier = (basic as? PlaceResolution.Found)?.let { listOf(it.place) + it.others }.orEmpty()
+        for (hint in hints) {
+            val reading = Gazetteer.Reading(
+                name = hint.name,
+                area = hint.area,
+                asHeard = false,
+                score = HINT_SCORE,
+                searches = listOf(hint.search, hint.name).filter { it.isNotBlank() }.distinct(),
+            )
+            val hits = lookup(reading, near) ?: continue
+            val best = hits.firstOrNull() ?: continue
+            val others = (hits.drop(1).take(1) + earlier)
+                .filter { it.latLon != best.latLon }
+                .distinctBy { it.latLon }
+                .take(MAX_OTHERS)
+            return PlaceResolution.Found(best, needsConfirmation = true, others = others, area = hint.area)
+        }
+        return null
+    }
+
+    private suspend fun resolveAsHeard(spoken: List<String>, near: LatLon?): PlaceResolution {
         val primary = spoken.first()
 
         var offline = false
@@ -184,5 +233,7 @@ class PlaceResolver(
         const val RESEMBLANCE = 0.88
         const val MAX_OTHERS = 2
         const val MAX_EXTRA_ALTERNATIVES = 2
+        const val MAX_HINTS = 3
+        const val HINT_SCORE = 0.8
     }
 }
