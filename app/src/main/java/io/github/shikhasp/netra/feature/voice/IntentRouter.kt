@@ -50,6 +50,9 @@ enum class VoiceIntent {
     /** A general question for the language model. */
     ASK,
 
+    /** Greetings, thanks, "who are you": [RoutedIntent.reply] is the answer. */
+    CHAT,
+
     /** Nothing matched confidently. */
     UNKNOWN,
 }
@@ -81,6 +84,8 @@ data class RoutedIntent(
     val transcript: String = "",
     /** A number the command carries, e.g. the percentage for [VoiceIntent.SET_RATE]. */
     val number: Int? = null,
+    /** What to say back, for [VoiceIntent.CHAT]. */
+    val reply: String? = null,
 )
 
 /**
@@ -117,6 +122,14 @@ object IntentRouter {
         // entry about percentages.
         if (ctx.awaiting != Awaiting.DESTINATION) {
             voiceSetting(tokens)?.let { return it.copy(transcript = raw) }
+        }
+
+        // "Hello", "thank you", "who are you". Not while a yes or no is
+        // expected, where "thanks" may well mean yes.
+        if (ctx.awaiting != Awaiting.CONFIRM_DESTINATION) {
+            SmallTalk.reply(raw)?.let {
+                return RoutedIntent(VoiceIntent.CHAT, reply = it, confidence = 0.95f, transcript = raw)
+            }
         }
 
         when (ctx.awaiting) {

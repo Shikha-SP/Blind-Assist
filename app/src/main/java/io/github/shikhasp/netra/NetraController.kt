@@ -707,6 +707,8 @@ class NetraController(
 
             VoiceIntent.ASK -> answerQuestion(routed.question ?: routed.transcript)
 
+            VoiceIntent.CHAT -> say(routed.reply ?: "Hello!")
+
             // On the Ask Netra screen the natural next thing is another
             // question, often a bare word: "apple".
             VoiceIntent.UNKNOWN if currentScreen == MenuOption.ASK_NETRA &&
@@ -721,7 +723,7 @@ class NetraController(
                 val heard = routed.transcript.takeIf { it.isNotBlank() }
                 reprompt(
                     if (heard != null) {
-                        "I heard, $heard. But I'm not sure what you meant."
+                        "I heard, $heard. I can give you directions, tell you where you are, or answer a question."
                     } else {
                         "I didn't catch that."
                     }
