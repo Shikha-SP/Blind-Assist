@@ -78,7 +78,9 @@ class PlaceResolver(
         learned(spoken)?.let { return PlaceResolution.Found(it, needsConfirmation = false) }
 
         val basic = resolveAsHeard(spoken, near)
-        val unsure = basic is PlaceResolution.NotFound || (basic is PlaceResolution.Found && basic.needsConfirmation)
+        // Only when nothing was found, or only the area: a correction the
+        // on-device matching found is good enough to confirm, and quicker.
+        val unsure = basic is PlaceResolution.NotFound || (basic is PlaceResolution.Found && basic.note != null)
         if (!unsure) return basic
         return askForSuggestions(spoken, near, basic) ?: basic
     }
@@ -134,7 +136,8 @@ class PlaceResolver(
 
         // 1. A lower-ranked alternative that names a known place exactly beats
         //    a top alternative the recognizer made up.
-        val exactAlternative = spoken.firstOrNull { Gazetteer.isKnownExactly(it) }
+        // Among those, the most specific: "Balaju Bhatbhateni" over "Balaju".
+        val exactAlternative = spoken.filter { Gazetteer.isKnownExactly(it) }.maxByOrNull { Gazetteer.specificity(it) }
         if (exactAlternative != null) {
             val reading = Gazetteer.readings(exactAlternative).first()
             if (attempt(reading, confident = exactAlternative == primary)) {

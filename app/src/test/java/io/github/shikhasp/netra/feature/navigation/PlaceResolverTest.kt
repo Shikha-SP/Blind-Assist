@@ -106,4 +106,12 @@ class PlaceResolverTest {
         resolver.resolve(listOf("Thamel"), here)
         assertFalse(asked)
     }
+
+    @Test
+    fun `a longer alternative naming the shop beats a truncated first guess`() = runBlocking {
+        // The recognizer put "Balaji" first and the full name further down.
+        val result = fakeMap.resolve(listOf("Balaju", "Balaju Patte Ni", "Balaju Patteni"), here) as PlaceResolution.Found
+        assertEquals("Bhatbhateni", result.place.name)
+        assertTrue("not the first guess, so it is confirmed", result.needsConfirmation)
+    }
 }

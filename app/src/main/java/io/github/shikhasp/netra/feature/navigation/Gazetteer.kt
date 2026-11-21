@@ -54,7 +54,7 @@ object Gazetteer {
      * heard; corrections follow, best first.
      */
     fun readings(spoken: String, maxCorrections: Int = 2): List<Reading> {
-        val tokens = IntentRouter.tokenize(spoken).filter { it !in NOISE }
+        val tokens = unglue(IntentRouter.tokenize(spoken).filter { it !in NOISE })
         if (tokens.isEmpty()) return emptyList()
 
         val (area, rest) = splitAreaUnlessWhole(tokens)
@@ -89,10 +89,41 @@ object Gazetteer {
 
     /** True when every part of [spoken] is a name this list knows exactly. */
     fun isKnownExactly(spoken: String): Boolean {
-        val tokens = IntentRouter.tokenize(spoken).filter { it !in NOISE }
+        val tokens = unglue(IntentRouter.tokenize(spoken).filter { it !in NOISE })
         if (tokens.isEmpty()) return false
         val (_, rest) = splitAreaUnlessWhole(tokens)
         return rest.isEmpty() || exactMatch(rest.joinToString(" ")) != null
+    }
+
+    /**
+     * How specific an exactly known phrase is: 2 when it names a landmark
+     * (with or without its area), 1 for an area alone. The recognizer often
+     * puts "Balaji" first and "Balaji bhatteni" further down; the longer one
+     * is what was said.
+     */
+    fun specificity(spoken: String): Int {
+        val tokens = unglue(IntentRouter.tokenize(spoken).filter { it !in NOISE })
+        if (tokens.isEmpty()) return 0
+        val (_, rest) = splitAreaUnlessWhole(tokens)
+        val named = (if (rest.isEmpty()) null else exactMatch(rest.joinToString(" "))) ?: exactMatch(tokens.joinToString(" "))
+        return if (named?.kind == Kind.LANDMARK) 2 else 1
+    }
+
+    /**
+     * The recognizer often runs an area into the next word: "naxalbhat
+     * boteni", "naksalbad botany". When the first word starts with a known
+     * area and has more after it, it is split back into two.
+     */
+    private fun unglue(tokens: List<String>): List<String> {
+        val first = tokens.firstOrNull() ?: return tokens
+        if (first.length < MIN_GLUED || exactMatch(first) != null) return tokens
+        // Longest area first, so "naxal" wins over a shorter name inside it.
+        for (end in first.length - MIN_GLUED_REST downTo MIN_AREA_PREFIX) {
+            val head = first.substring(0, end)
+            if (exactMatch(head)?.kind != Kind.AREA) continue
+            return listOf(head, first.substring(end)) + tokens.drop(1)
+        }
+        return tokens
     }
 
     /**
@@ -225,6 +256,9 @@ object Gazetteer {
 
     /** Area names must match nearly exactly to be split off. */
     private const val AREA_THRESHOLD = 0.92
+    private const val MIN_GLUED = 7
+    private const val MIN_GLUED_REST = 3
+    private const val MIN_AREA_PREFIX = 4
 
     /** Below this a "correction" is a guess, not a mishearing. */
     private const val CORRECTION_THRESHOLD = 0.8
@@ -253,7 +287,7 @@ object Gazetteer {
         area("Baneshwor", "baneshwar", "baneswar", "banes war"),
         area("New Baneshwor"), area("Old Baneshwor"),
         area("Koteshwor", "koteshwar"),
-        area("Kalanki"), area("Balaju"), area("Chabahil"),
+        area("Kalanki"), area("Balaju", "balaji", "baladu", "bala ju"), area("Chabahil"),
         area("Lazimpat", "lajimpat"), area("Maharajgunj", "maharajganj"),
         area("Baluwatar"), area("Sinamangal"), area("Gaushala"), area("Tinkune"),
         area("Jawalakhel"), area("Pulchowk"), area("Lagankhel"), area("Kupondole"),
@@ -277,7 +311,12 @@ object Gazetteer {
         KnownPlace(
             "Bhatbhateni",
             Kind.LANDMARK,
-            aliases = listOf("bhat bhateni", "bhatbhatini", "bhatbateni"),
+            // Heard in testing on a Galaxy A57 with an Indian English recognizer.
+            aliases = listOf(
+                "bhat bhateni", "bhatbhatini", "bhatbateni", "bhat boteni", "bhatboteni", "bhat botany",
+                "boteni", "botany", "bhattini", "bhatteni", "bhatni", "patteni", "pateni", "patte ni",
+                "bhat forteini", "forteini", "bhat for any", "but botany",
+            ),
             searches = listOf("Bhatbhateni", "Bhat-Bhateni")
         ),
         landmark("Ratnapark", "ratna park", "rathna park"),

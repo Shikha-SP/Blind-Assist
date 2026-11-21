@@ -65,9 +65,19 @@ class GeminiAssistant(
      * Works out what [utterance] means as a Netra command, or answers it when
      * it's a question or a chat ([VoiceIntent.CHAT] with a reply).
      */
-    suspend fun interpret(utterance: String, ctx: ConversationContext): RoutedIntent? {
+    suspend fun interpret(
+        utterance: String,
+        ctx: ConversationContext,
+        alternatives: List<String> = emptyList(),
+    ): RoutedIntent? {
         val situation = buildString {
             append("The user said: \"").append(utterance).append("\"\n")
+            val others = alternatives.filter { it != utterance }.take(MAX_ALTERNATIVES)
+            if (others.isNotEmpty()) {
+                // A place name is often only right in one of these.
+                append("The speech recognizer's other guesses: ")
+                append(others.joinToString("; ") { "\"$it\"" }).append('\n')
+            }
             append("Screen: ").append(ctx.screen).append(". Netra is waiting for: ").append(ctx.awaiting).append('.')
             ctx.pendingDestination?.let { append(" Netra asked whether to go to ").append(it).append('.') }
             ctx.navigatingTo?.let { append(" The user is walking to ").append(it).append('.') }
@@ -299,8 +309,9 @@ class GeminiAssistant(
         const val INTERPRET_PROMPT = "You are the command interpreter for Netra, a voice assistant for blind " +
             "and low-vision people in Kathmandu, Nepal. Speech recognition often mishears words, especially " +
             "Nepali place names, so read what was said generously. Choose the one action that matches what " +
-            "the user wants: navigate (walking directions; put the place in destination with its usual " +
-            "spelling, like Bhatbhateni, Naxal), confirm_yes or confirm_no (only when Netra asked to confirm " +
+            "the user wants: navigate (walking directions; put the whole place in destination with its usual " +
+            "spelling, both the place and its area, like Bhatbhateni, Naxal, and use the recognizer's other " +
+            "guesses to work out a name the first guess got wrong), confirm_yes or confirm_no (only when Netra asked to confirm " +
             "a destination), stop_navigation, home (the main menu), whats_around_me (the camera), settings, " +
             "where_am_i, how_far, next_turn, repeat (say the last thing again), speak_faster, speak_slower, " +
             "change_voice, time, date, reply (anything else, such as a question, a greeting or a chat: put the " +

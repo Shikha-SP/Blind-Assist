@@ -133,8 +133,9 @@ object IntentRouter {
         }
 
         when (ctx.awaiting) {
-            Awaiting.CONFIRM_DESTINATION -> confirmReply(tokens)?.let {
-                return it.copy(transcript = raw)
+            Awaiting.CONFIRM_DESTINATION -> {
+                confirmReply(tokens)?.let { return it.copy(transcript = raw) }
+                correctionReply(tokens)?.let { return it.copy(transcript = raw) }
             }
 
             Awaiting.DESTINATION -> {
@@ -282,6 +283,19 @@ object IntentRouter {
         if (tokens.any { it in NO_WORDS }) return RoutedIntent(VoiceIntent.CONFIRM_NO, confidence = 1f)
         if (tokens.any { it in YES_WORDS }) return RoutedIntent(VoiceIntent.CONFIRM_YES, confidence = 1f)
         return null
+    }
+
+    /**
+     * "No, I meant Balaju Bhatbhateni": while Netra is asking to confirm a
+     * place, a no followed by the right name is a new destination.
+     */
+    private fun correctionReply(tokens: List<String>): RoutedIntent? {
+        if (tokens.firstOrNull() !in NO_WORDS) return null
+        val rest = tokens.drop(1).dropWhile { it in NO_WORDS || it in DISCOURSE_WORDS }
+        val lead = CORRECTION_LEAD_INS.filter { startsWithPhrase(rest, it) }.maxByOrNull { it.size } ?: return null
+        val place = extractDestination("take me to " + rest.drop(lead.size).joinToString(" "))
+        if (place.isBlank()) return null
+        return RoutedIntent(VoiceIntent.NAVIGATE, destination = place, confidence = 0.95f)
     }
 
     /** "take me to X", "how do I get to X", "directions to X". */
@@ -613,6 +627,10 @@ object IntentRouter {
         "yes", "yeah", "yep", "yup", "ya", "ok", "okay", "sure", "correct", "right",
         "confirm", "confirmed", "start", "go", "proceed", "please", "affirmative",
         "definitely", "absolutely", "alright", "fine"
+    )
+
+    private val CORRECTION_LEAD_INS = phrases(
+        "i meant", "i mean", "meant", "i said", "it is", "it was", "i want", "i wanted", "i want to go to",
     )
 
     private val NO_WORDS = setOf(

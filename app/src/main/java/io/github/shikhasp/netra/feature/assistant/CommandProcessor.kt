@@ -60,7 +60,7 @@ class CommandProcessor(
         if (geminiOn) {
             Log.d(TAG, "rules unsure about '$spoken'; asking Gemini")
             lastUsedModel = true
-            gemini.interpret(spoken, ctx.toConversationContext())?.let { fromGemini ->
+            gemini.interpret(spoken, ctx.toConversationContext(), alternatives = candidates)?.let { fromGemini ->
                 if (fromGemini.intent != VoiceIntent.UNKNOWN) {
                     return fromGemini.copy(
                         destination = fromGemini.destination?.let { IntentRouter.correctPlace(it) },

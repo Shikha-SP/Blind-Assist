@@ -86,4 +86,26 @@ class GazetteerTest {
         assertEquals(Gazetteer.phoneticKey("Lazimpat"), Gazetteer.phoneticKey("lajimpat"))
         assertEquals(Gazetteer.phoneticKey("Bhat-Bhateni"), Gazetteer.phoneticKey("bhatbhateni"))
     }
+
+    // ── Recorded on a Galaxy A57, 2026-11-21 ─────────────────────────────────
+
+    @Test
+    fun `an area run into the next word is split back out`() {
+        listOf("naxalbhat boteni", "naksalbad botany", "naxalbhattini", "naxalbhatni").forEach { heard ->
+            val reading = Gazetteer.readings(heard).first()
+            assertEquals(heard, "Naxal", reading.area)
+        }
+    }
+
+    @Test
+    fun `recorded mishearings of Bhatbhateni are known`() {
+        listOf("naxalbhattini", "naxalbhatni", "Balaji bhatteni", "Balaji patteni", "Balaju Patte Ni").forEach {
+            assertTrue(it, Gazetteer.isKnownExactly(it))
+        }
+    }
+
+    @Test
+    fun `a landmark with its area is more specific than the area alone`() {
+        assertTrue(Gazetteer.specificity("Balaju Patteni") > Gazetteer.specificity("Balaju"))
+    }
 }
