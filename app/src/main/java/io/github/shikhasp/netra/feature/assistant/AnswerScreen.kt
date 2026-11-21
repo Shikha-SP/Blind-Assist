@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,6 +29,7 @@ import io.github.shikhasp.netra.ui.components.NetraButton
 import io.github.shikhasp.netra.ui.components.NetraTopBar
 import io.github.shikhasp.netra.ui.components.TalkBar
 import io.github.shikhasp.netra.ui.icons.NetraIcons
+import io.github.shikhasp.netra.ui.icons.NetraLogo
 import io.github.shikhasp.netra.ui.theme.NetraTheme
 
 /** Ask Netra: the question as a bubble, the answer in a card, and a way to hear it again. */
@@ -92,7 +92,7 @@ fun AnswerScreen(
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(NetraIcons.Logo, contentDescription = null, tint = c.primaryText, modifier = Modifier.size(28.dp))
+                        NetraLogo(Modifier.size(width = 34.dp, height = 18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Netra", style = MaterialTheme.typography.labelMedium, color = c.textSecondary)
                     }

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +25,7 @@ import io.github.shikhasp.netra.ui.components.NetraIconButton
 import io.github.shikhasp.netra.ui.components.ScreenHeading
 import io.github.shikhasp.netra.ui.components.TalkBar
 import io.github.shikhasp.netra.ui.icons.NetraIcons
+import io.github.shikhasp.netra.ui.icons.NetraLogo
 import io.github.shikhasp.netra.ui.theme.NetraTheme
 import java.util.Calendar
 
@@ -107,7 +107,7 @@ internal fun BrandRow(onRepeat: () -> Unit, modifier: Modifier = Modifier) {
                 .clearAndSetSemantics { },
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(NetraIcons.Logo, contentDescription = null, tint = c.primaryText, modifier = Modifier.size(36.dp))
+            NetraLogo(Modifier.size(width = 48.dp, height = 25.dp))
             Spacer(Modifier.width(10.dp))
             Text("Netra", style = MaterialTheme.typography.titleLarge, color = c.text)
         }

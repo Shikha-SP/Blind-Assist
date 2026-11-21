@@ -47,16 +47,6 @@ private fun icon(name: String, vararg strokes: String, filled: List<String> = em
 }
 
 object NetraIcons {
-    /** Netra's logo: an open eye. */
-    val Logo by lazy {
-        icon(
-            "Logo",
-            "M6 24c4.5-8 10.6-12 18-12s13.5 4 18 12c-4.5 8-10.6 12-18 12S10.5 32 6 24z",
-            filled = listOf(circle(24f, 24f, 6.5f)),
-            grid = 48f
-        )
-    }
-
     // Home actions
     val AroundMe by lazy { icon("AroundMe", SCAN_CORNERS, "M6.5 12s2-4 5.5-4 5.5 4 5.5 4-2 4-5.5 4-5.5-4-5.5-4z", circle(12f, 12f, 1.6f)) }
     val Ask by lazy { icon("Ask", "M21 12a8.5 8.5 0 0 1-12.3 7.6L3.5 21l1.4-4.9A8.5 8.5 0 1 1 21 12z", "M9 10.5v3M12 9v6M15 10.5v3") }

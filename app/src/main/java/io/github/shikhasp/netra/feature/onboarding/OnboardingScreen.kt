@@ -50,6 +50,7 @@ import io.github.shikhasp.netra.ui.components.SettingsGroup
 import io.github.shikhasp.netra.ui.components.StepperSlider
 import io.github.shikhasp.netra.ui.components.ToggleRow
 import io.github.shikhasp.netra.ui.icons.NetraIcons
+import io.github.shikhasp.netra.ui.icons.NetraLogo
 import io.github.shikhasp.netra.ui.theme.NetraTheme
 import java.util.Locale
 
@@ -228,7 +229,7 @@ private fun WelcomeStep(screenReaderOn: Boolean, onStart: () -> Unit, onSkip: ()
                     .background(c.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(NetraIcons.Logo, contentDescription = null, tint = c.primaryText, modifier = Modifier.size(64.dp))
+                NetraLogo(Modifier.size(width = 72.dp, height = 37.dp))
             }
             Spacer(Modifier.size(4.dp))
             Text(

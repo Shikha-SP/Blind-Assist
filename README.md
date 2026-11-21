@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/netra-logo.png" width="240" alt="Netra logo: an eye in navy and teal"></p>
+
 # Netra
 
 [![CI](https://github.com/Shikha-SP/Blind-Assist/actions/workflows/ci.yml/badge.svg)](https://github.com/Shikha-SP/Blind-Assist/actions/workflows/ci.yml)
