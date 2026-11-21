@@ -339,6 +339,22 @@ object Gazetteer {
         landmark("New Bus Park", "gongabu bus park"), landmark("Sajha Yatayat"),
         landmark("Nepal Association of the Blind"), landmark("Nepal Netra Jyoti Sangh"),
         landmark("Kathmandu Guest House"), landmark("Himalayan Java"),
-        landmark("Nepal Rastra Bank"), landmark("Bishal Bazar")
+        landmark("Nepal Rastra Bank"), landmark("Bishal Bazar"),
+
+        // Colleges and campuses: a demo is likely to name one.
+        landmark("Islington College"), landmark("Herald College"), landmark("Softwarica College"),
+        landmark("Deerwalk College", "deerwalk institute"), landmark("St. Xavier's College", "saint xavier's college", "xavier college"),
+        landmark("Trinity College", "trinity international college"), landmark("Prime College"),
+        landmark("Pulchowk Campus", "pulchowk engineering campus", "ioe pulchowk"), landmark("Thapathali Campus"),
+        landmark("Amrit Campus"), landmark("Tri-Chandra Campus", "trichandra campus"), landmark("Padma Kanya Campus"),
+        landmark("Shanker Dev Campus", "shankar dev campus"), landmark("Kathmandu Model College"),
+        landmark("The British College", "british college"), landmark("Kings College"), landmark("Apex College"),
+        landmark("Ace Institute of Management", "ace college"),
+
+        // More shops, hospitals and sights.
+        landmark("Sherpa Mall"), landmark("Chhaya Center", "chhaya centre"), landmark("Bluebird Mall"),
+        landmark("Rising Mall"), landmark("Central Zoo", "jawalakhel zoo", "the zoo"),
+        landmark("Dasharath Stadium", "dashrath stadium"), landmark("Changu Narayan Temple", "changu narayan"),
+        landmark("Kathmandu Medical College"), landmark("Mediciti Hospital", "nepal mediciti"), landmark("Hams Hospital")
     )
 }
