@@ -102,7 +102,7 @@ fun AudioOnlyHome(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(d.gapSmall)) {
             NetraButton("Repeat", onRepeat, Modifier.weight(1f), kind = ButtonKind.Secondary)
-            NetraButton("Where am I", onWhereAmI, Modifier.weight(1f), kind = ButtonKind.Secondary)
+            NetraButton("Where am I?", onWhereAmI, Modifier.weight(1f), kind = ButtonKind.Secondary)
         }
         NetraButton("Settings", onSettings, Modifier.fillMaxWidth(), icon = NetraIcons.Settings, kind = ButtonKind.Secondary)
     }
