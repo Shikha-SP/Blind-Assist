@@ -52,7 +52,7 @@ fun HomeScreen(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = d.screenMargin),
-            verticalArrangement = Arrangement.spacedBy(d.gap),
+            verticalArrangement = Arrangement.spacedBy(d.gap)
         ) {
             BrandRow(onRepeat = onRepeat)
             ScreenHeading(text = greeting(), subtitle = "What would you like to do?")
@@ -61,19 +61,19 @@ fun HomeScreen(
                 title = "What's Around Me",
                 subtitle = "Hear what the camera sees",
                 icon = NetraIcons.AroundMe,
-                onClick = { onOptionSelected(MenuOption.WHATS_AROUND_ME) },
+                onClick = { onOptionSelected(MenuOption.WHATS_AROUND_ME) }
             )
             ActionCard(
                 title = "Ask Netra",
                 subtitle = "Ask a question, out loud",
                 icon = NetraIcons.Ask,
-                onClick = { onOptionSelected(MenuOption.ASK_NETRA) },
+                onClick = { onOptionSelected(MenuOption.ASK_NETRA) }
             )
             ActionCard(
                 title = "Navigate",
                 subtitle = "Walking directions to a place",
                 icon = NetraIcons.Navigate,
-                onClick = { onOptionSelected(MenuOption.NAVIGATE) },
+                onClick = { onOptionSelected(MenuOption.NAVIGATE) }
             )
             Spacer(Modifier.size(4.dp))
         }
@@ -83,7 +83,7 @@ fun HomeScreen(
             partialText = partialText,
             screenReaderOn = screenReaderOn,
             onClick = onToggleListening,
-            modifier = Modifier.padding(horizontal = d.screenMargin, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = d.screenMargin, vertical = 12.dp)
         )
     }
 }
@@ -96,14 +96,14 @@ internal fun BrandRow(onRepeat: () -> Unit, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .padding(top = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         // The name is decoration here; the screen's heading says where you are.
         Row(
             modifier = Modifier
                 .weight(1f)
                 .clearAndSetSemantics { },
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(NetraIcons.Logo, contentDescription = null, tint = c.primaryText, modifier = Modifier.size(36.dp))
             Spacer(Modifier.width(10.dp))

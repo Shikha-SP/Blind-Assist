@@ -18,7 +18,7 @@ val Atkinson = FontFamily(
     Font(R.font.atkinson_hyperlegible_next_regular, FontWeight.Normal),
     Font(R.font.atkinson_hyperlegible_next_semibold, FontWeight.SemiBold),
     Font(R.font.atkinson_hyperlegible_next_bold, FontWeight.Bold),
-    Font(R.font.atkinson_hyperlegible_next_extrabold, FontWeight.ExtraBold),
+    Font(R.font.atkinson_hyperlegible_next_extrabold, FontWeight.ExtraBold)
 )
 
 private fun style(size: TextUnit, lineHeight: TextUnit, weight: FontWeight, spacing: TextUnit = 0.sp) = TextStyle(
@@ -26,7 +26,7 @@ private fun style(size: TextUnit, lineHeight: TextUnit, weight: FontWeight, spac
     fontWeight = weight,
     fontSize = size,
     lineHeight = lineHeight,
-    letterSpacing = spacing,
+    letterSpacing = spacing
 )
 
 /**
@@ -51,6 +51,6 @@ fun netraTypography(bold: Boolean): Typography {
         bodySmall = style(15.sp, 22.sp, body),
         labelLarge = style(20.sp, 24.sp, label),
         labelMedium = style(15.sp, 20.sp, label, 0.2.sp),
-        labelSmall = style(15.sp, 20.sp, label, 0.2.sp),
+        labelSmall = style(15.sp, 20.sp, label, 0.2.sp)
     )
 }

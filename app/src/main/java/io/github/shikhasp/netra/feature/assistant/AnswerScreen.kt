@@ -55,7 +55,7 @@ fun AnswerScreen(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = d.screenMargin),
-            verticalArrangement = Arrangement.spacedBy(d.gap),
+            verticalArrangement = Arrangement.spacedBy(d.gap)
         ) {
             NetraTopBar(title = "Ask Netra", onBack = onBack)
 
@@ -67,7 +67,7 @@ fun AnswerScreen(
                         .clip(RoundedCornerShape(d.radiusLarge, d.radiusLarge, 6.dp, d.radiusLarge))
                         .background(c.primaryContainer)
                         .padding(16.dp)
-                        .semantics(mergeDescendants = true) {},
+                        .semantics(mergeDescendants = true) {}
                 ) {
                     Text("You asked", style = MaterialTheme.typography.labelMedium, color = c.onPrimaryContainer)
                     Text(question, style = MaterialTheme.typography.bodyLarge, color = c.onPrimaryContainer)
@@ -87,7 +87,7 @@ fun AnswerScreen(
                 border = BorderStroke(1.5.dp, c.outline),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics(mergeDescendants = true) {},
+                    .semantics(mergeDescendants = true) {}
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -106,7 +106,7 @@ fun AnswerScreen(
                     onClick = onRepeat,
                     icon = NetraIcons.Speaker,
                     kind = ButtonKind.Secondary,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
             Spacer(Modifier.size(4.dp))
@@ -118,7 +118,7 @@ fun AnswerScreen(
             screenReaderOn = screenReaderOn,
             onClick = onToggleListening,
             idleTitle = if (question == null) "Ask a question" else "Ask another question",
-            modifier = Modifier.padding(horizontal = d.screenMargin, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = d.screenMargin, vertical = 12.dp)
         )
     }
 }

@@ -56,7 +56,7 @@ fun AudioOnlyHome(
         modifier = modifier
             .fillMaxSize()
             .padding(d.screenMargin),
-        verticalArrangement = Arrangement.spacedBy(d.gap),
+        verticalArrangement = Arrangement.spacedBy(d.gap)
     ) {
         Surface(
             onClick = onToggleListening,
@@ -73,7 +73,7 @@ fun AudioOnlyHome(
                         onToggleListening()
                         true
                     }
-                },
+                }
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -81,7 +81,7 @@ fun AudioOnlyHome(
                         if (isListening) NetraIcons.Close else NetraIcons.Mic,
                         contentDescription = null,
                         tint = c.onEmphasis,
-                        modifier = Modifier.size(96.dp),
+                        modifier = Modifier.size(96.dp)
                     )
                     Spacer(Modifier.size(20.dp))
                     Text(title, style = MaterialTheme.typography.displayLarge, color = c.onEmphasis, textAlign = TextAlign.Center)
@@ -95,7 +95,7 @@ fun AudioOnlyHome(
                         style = MaterialTheme.typography.bodyLarge,
                         color = c.onEmphasisSecondary,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 24.dp),
+                        modifier = Modifier.padding(horizontal = 24.dp)
                     )
                 }
             }

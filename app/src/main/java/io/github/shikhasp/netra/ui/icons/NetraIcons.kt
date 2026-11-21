@@ -19,9 +19,8 @@ import androidx.compose.ui.unit.dp
 private fun circle(cx: Float, cy: Float, r: Float) = "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0z"
 
 /** A rounded rectangle as SVG path data. */
-private fun rect(x: Float, y: Float, w: Float, h: Float, r: Float) =
-    "M${x + r} ${y}h${w - 2 * r}a$r $r 0 0 1 $r ${r}v${h - 2 * r}a$r $r 0 0 1 ${-r} ${r}h${-(w - 2 * r)}" +
-        "a$r $r 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a$r $r 0 0 1 $r ${-r}z"
+private fun rect(x: Float, y: Float, w: Float, h: Float, r: Float) = "M${x + r} ${y}h${w - 2 * r}a$r $r 0 0 1 $r ${r}v${h - 2 * r}a$r $r 0 0 1 ${-r} ${r}h${-(w - 2 * r)}" +
+    "a$r $r 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a$r $r 0 0 1 $r ${-r}z"
 
 private const val SCAN_CORNERS = "M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"
 
@@ -31,7 +30,7 @@ private fun icon(name: String, vararg strokes: String, filled: List<String> = em
         defaultWidth = 24.dp,
         defaultHeight = 24.dp,
         viewportWidth = grid,
-        viewportHeight = grid,
+        viewportHeight = grid
     )
     val width = 2f * grid / 24f
     strokes.forEach { d ->
@@ -40,7 +39,7 @@ private fun icon(name: String, vararg strokes: String, filled: List<String> = em
             stroke = SolidColor(Color.Black),
             strokeLineWidth = width,
             strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
+            strokeLineJoin = StrokeJoin.Round
         )
     }
     filled.forEach { d -> builder.addPath(pathData = addPathNodes(d), fill = SolidColor(Color.Black)) }
@@ -54,7 +53,7 @@ object NetraIcons {
             "Logo",
             "M6 24c4.5-8 10.6-12 18-12s13.5 4 18 12c-4.5 8-10.6 12-18 12S10.5 32 6 24z",
             filled = listOf(circle(24f, 24f, 6.5f)),
-            grid = 48f,
+            grid = 48f
         )
     }
 
@@ -72,7 +71,7 @@ object NetraIcons {
             "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1",
             circle(15f, 6f, 2f),
             circle(9f, 12f, 2f),
-            circle(17f, 18f, 2f),
+            circle(17f, 18f, 2f)
         )
     }
 
@@ -108,7 +107,7 @@ object NetraIcons {
             "Hand",
             "M9 11V5.5a1.5 1.5 0 0 1 3 0V10",
             "M12 9.5a1.5 1.5 0 0 1 3 0V11",
-            "M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.6-2.2L4.3 15.6a1.5 1.5 0 0 1 2.3-1.9L9 16",
+            "M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.6-2.2L4.3 15.6a1.5 1.5 0 0 1 2.3-1.9L9 16"
         )
     }
 

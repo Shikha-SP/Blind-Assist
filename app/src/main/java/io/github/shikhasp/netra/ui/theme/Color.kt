@@ -64,7 +64,7 @@ val LightColors = NetraColors(
     onDanger = Color(0xFFFFFFFF),
     switchOffTrack = Color(0xFF7A8799),
     focusRing = Color(0xFF0D817F),
-    isDark = false,
+    isDark = false
 )
 
 val DarkColors = NetraColors(
@@ -91,7 +91,7 @@ val DarkColors = NetraColors(
     onDanger = Color(0xFF0E1F38),
     switchOffTrack = Color(0xFF8FA6C4),
     focusRing = Color(0xFF5FD4CF),
-    isDark = true,
+    isDark = true
 )
 
 val YellowOnBlackColors = NetraColors(
@@ -118,5 +118,5 @@ val YellowOnBlackColors = NetraColors(
     onDanger = Color(0xFF000000),
     switchOffTrack = Color(0xFF8A8A8A),
     focusRing = Color(0xFFFFFFFF),
-    isDark = true,
+    isDark = true
 )

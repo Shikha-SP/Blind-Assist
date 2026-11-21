@@ -38,7 +38,7 @@ val DefaultDimens = NetraDimens(
     talkHeight = 80.dp,
     homeCard = 140.dp,
     icon = 28.dp,
-    iconLarge = 40.dp,
+    iconLarge = 40.dp
 )
 
 val BiggerDimens = NetraDimens(
@@ -50,5 +50,5 @@ val BiggerDimens = NetraDimens(
     talkHeight = 96.dp,
     homeCard = 168.dp,
     icon = 34.dp,
-    iconLarge = 48.dp,
+    iconLarge = 48.dp
 )

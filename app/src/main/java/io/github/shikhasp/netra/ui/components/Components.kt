@@ -72,7 +72,7 @@ fun ScreenHeading(text: String, modifier: Modifier = Modifier, subtitle: String?
             text = text,
             style = MaterialTheme.typography.headlineLarge,
             color = NetraTheme.colors.text,
-            modifier = Modifier.semantics { heading() },
+            modifier = Modifier.semantics { heading() }
         )
         if (subtitle != null) {
             Spacer(Modifier.size(6.dp))
@@ -90,7 +90,7 @@ fun SectionHeading(text: String, modifier: Modifier = Modifier) {
         color = NetraTheme.colors.text,
         modifier = modifier
             .padding(top = 8.dp, bottom = 10.dp)
-            .semantics { heading() },
+            .semantics { heading() }
     )
 }
 
@@ -109,7 +109,7 @@ fun NetraTopBar(
         modifier = modifier
             .fillMaxWidth()
             .padding(top = 8.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         NetraIconButton(icon = NetraIcons.Back, contentDescription = backLabel, onClick = onBack)
         Spacer(Modifier.width(14.dp))
@@ -119,7 +119,7 @@ fun NetraTopBar(
             color = NetraTheme.colors.text,
             modifier = Modifier
                 .weight(1f)
-                .semantics { heading() },
+                .semantics { heading() }
         )
         actions()
     }
@@ -159,12 +159,12 @@ fun NetraButton(
         border = border,
         modifier = modifier
             .heightIn(min = height)
-            .then(if (spokenLabel != null) Modifier.semantics { contentDescription = spokenLabel } else Modifier),
+            .then(if (spokenLabel != null) Modifier.semantics { contentDescription = spokenLabel } else Modifier)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             if (icon != null) {
                 Icon(icon, contentDescription = null, modifier = Modifier.size(d.icon))
@@ -193,7 +193,7 @@ fun NetraIconButton(
         border = BorderStroke(2.dp, c.outlineStrong),
         modifier = modifier
             .size(d.touchSecondary)
-            .semantics { this.contentDescription = contentDescription },
+            .semantics { this.contentDescription = contentDescription }
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(d.icon))
@@ -212,13 +212,13 @@ fun IconTile(icon: ImageVector, size: Dp, modifier: Modifier = Modifier, emphasi
             .size(size)
             .clip(RoundedCornerShape(NetraTheme.dimens.radiusSmall + 4.dp))
             .background(if (emphasised) c.primary else c.primaryContainer),
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.Center
     ) {
         Icon(
             icon,
             contentDescription = null,
             tint = if (emphasised) c.onPrimary else c.primaryText,
-            modifier = Modifier.size(size * 0.5f),
+            modifier = Modifier.size(size * 0.5f)
         )
     }
 }
@@ -242,11 +242,11 @@ fun ActionCard(
         border = BorderStroke(1.5.dp, c.outline),
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = d.homeCard),
+            .heightIn(min = d.homeCard)
     ) {
         Row(
             modifier = Modifier.padding(20.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             IconTile(icon, size = d.iconLarge + 28.dp)
             Spacer(Modifier.width(18.dp))
@@ -280,7 +280,7 @@ fun ToolRow(
         border = BorderStroke(1.5.dp, c.outline),
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = d.touchPrimary + 24.dp),
+            .heightIn(min = d.touchPrimary + 24.dp)
     ) {
         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             IconTile(icon, size = d.touchSecondary)
@@ -296,7 +296,7 @@ fun ToolRow(
                         color = c.text,
                         modifier = Modifier
                             .border(1.5.dp, c.outlineStrong, CircleShape)
-                            .padding(horizontal = 10.dp, vertical = 2.dp),
+                            .padding(horizontal = 10.dp, vertical = 2.dp)
                     )
                 }
             }
@@ -351,24 +351,24 @@ fun TalkBar(
                     toggle()
                     true
                 }
-            },
+            }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .size(d.talkHeight - 20.dp)
                     .clip(CircleShape)
                     .background(c.onEmphasis),
-                contentAlignment = Alignment.Center,
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
                     if (isListening) NetraIcons.Close else NetraIcons.Mic,
                     contentDescription = null,
                     tint = c.emphasis,
-                    modifier = Modifier.size(d.icon + 4.dp),
+                    modifier = Modifier.size(d.icon + 4.dp)
                 )
             }
             Spacer(Modifier.width(16.dp))
@@ -396,7 +396,7 @@ fun NetraBottomBar(current: TopLevel, onSelect: (TopLevel) -> Unit, modifier: Mo
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 8.dp, vertical = 6.dp)
-                .selectableGroup(),
+                .selectableGroup()
         ) {
             BottomItem("Home", NetraIcons.Home, current == TopLevel.Home, { onSelect(TopLevel.Home) }, Modifier.weight(1f))
             BottomItem("Explore", NetraIcons.Explore, current == TopLevel.Explore, { onSelect(TopLevel.Explore) }, Modifier.weight(1f))
@@ -416,20 +416,20 @@ private fun BottomItem(label: String, icon: ImageVector, selected: Boolean, onCl
             .heightIn(min = d.touchPrimary)
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.Center
     ) {
         Box(
             modifier = Modifier
                 .clip(CircleShape)
                 .background(if (selected) c.primaryContainer else Color.Transparent)
-                .padding(horizontal = 18.dp, vertical = 4.dp),
+                .padding(horizontal = 18.dp, vertical = 4.dp)
         ) {
             Icon(icon, contentDescription = null, tint = if (selected) c.primaryText else c.textSecondary, modifier = Modifier.size(d.icon))
         }
         Text(
             label,
             style = MaterialTheme.typography.labelMedium,
-            color = if (selected) c.primaryText else c.textSecondary,
+            color = if (selected) c.primaryText else c.textSecondary
         )
     }
 }
@@ -446,7 +446,7 @@ fun SettingsGroup(title: String, modifier: Modifier = Modifier, content: @Compos
             shape = RoundedCornerShape(NetraTheme.dimens.radiusMedium),
             color = c.surface,
             contentColor = c.text,
-            border = BorderStroke(1.5.dp, c.outline),
+            border = BorderStroke(1.5.dp, c.outline)
         ) {
             Column(modifier = Modifier.fillMaxWidth(), content = content)
         }
@@ -476,7 +476,7 @@ fun ToggleRow(
             .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
             .heightIn(min = d.touchPrimary)
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, tint = c.primaryText, modifier = Modifier.size(d.icon))
@@ -502,7 +502,7 @@ private fun switchColors(c: NetraColors) = SwitchDefaults.colors(
     uncheckedThumbColor = c.surface,
     uncheckedTrackColor = c.switchOffTrack,
     uncheckedBorderColor = c.switchOffTrack,
-    uncheckedIconColor = c.switchOffTrack,
+    uncheckedIconColor = c.switchOffTrack
 )
 
 /** A row that does something when tapped, e.g. "Next voice". */
@@ -522,7 +522,7 @@ fun ActionRow(
             modifier = Modifier
                 .heightIn(min = d.touchPrimary)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             if (icon != null) {
                 Icon(icon, contentDescription = null, tint = c.primaryText, modifier = Modifier.size(d.icon))
@@ -584,7 +584,7 @@ fun StepperSlider(
                     activeTrackColor = c.primary,
                     inactiveTrackColor = c.switchOffTrack,
                     activeTickColor = c.onPrimary,
-                    inactiveTickColor = c.surface,
+                    inactiveTickColor = c.surface
                 ),
                 modifier = Modifier
                     .weight(1f)
@@ -592,7 +592,7 @@ fun StepperSlider(
                     .semantics {
                         contentDescription = title
                         stateDescription = valueText
-                    },
+                    }
             )
             NetraIconButton(NetraIcons.Plus, contentDescription = "Increase $title", onClick = { nudge(step) })
         }
@@ -625,7 +625,7 @@ fun <T> ChoiceList(
                     .background(if (isSelected) c.selectedContainer else Color.Transparent)
                     .heightIn(min = d.touchPrimary)
                     .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 if (leading != null) {
                     leading(option)
@@ -647,7 +647,7 @@ private fun RadioMark(selected: Boolean) {
             .clip(CircleShape)
             .background(if (selected) c.primary else Color.Transparent)
             .border(2.dp, if (selected) c.primary else c.outlineStrong, CircleShape),
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.Center
     ) {
         if (selected) Icon(NetraIcons.Check, contentDescription = null, tint = c.onPrimary, modifier = Modifier.size(20.dp))
     }
@@ -666,7 +666,7 @@ fun InfoBanner(text: String, modifier: Modifier = Modifier, icon: ImageVector = 
             .background(c.primaryContainer)
             .padding(16.dp)
             .semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, contentDescription = null, tint = c.primaryText, modifier = Modifier.size(NetraTheme.dimens.icon))
         Spacer(Modifier.width(12.dp))
@@ -687,7 +687,7 @@ fun HazardBanner(title: String, modifier: Modifier = Modifier, detail: String? =
             .border(2.dp, c.hazardBorder, shape)
             .padding(16.dp)
             .semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(NetraIcons.Alert, contentDescription = null, tint = c.hazard, modifier = Modifier.size(NetraTheme.dimens.icon))
         Spacer(Modifier.width(12.dp))

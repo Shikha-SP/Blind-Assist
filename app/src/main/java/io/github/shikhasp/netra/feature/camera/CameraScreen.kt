@@ -69,7 +69,7 @@ fun CameraScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .background(if (showPicture && hasCameraPermission) c.text else c.surfaceVariant),
+                .background(if (showPicture && hasCameraPermission) c.text else c.surfaceVariant)
         ) {
             when {
                 !hasCameraPermission -> PictureMessage("Netra needs the camera for this.") {
@@ -85,14 +85,14 @@ fun CameraScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .clearAndSetSemantics { },
-                    onCameraError = { cameraError = it },
+                    onCameraError = { cameraError = it }
                 )
             }
             NetraIconButton(
                 icon = NetraIcons.Back,
                 contentDescription = "Back to main menu",
                 onClick = onBack,
-                modifier = Modifier.padding(d.screenMargin),
+                modifier = Modifier.padding(d.screenMargin)
             )
         }
 
@@ -100,23 +100,23 @@ fun CameraScreen(
         Surface(
             shape = RoundedCornerShape(topStart = d.radiusLarge, topEnd = d.radiusLarge),
             color = c.background,
-            contentColor = c.text,
+            contentColor = c.text
         ) {
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = d.screenMargin, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(d.gapSmall + 2.dp),
+                verticalArrangement = Arrangement.spacedBy(d.gapSmall + 2.dp)
             ) {
                 Text(
                     "What's Around Me",
                     style = MaterialTheme.typography.headlineSmall,
                     color = c.text,
-                    modifier = Modifier.semantics { heading() },
+                    modifier = Modifier.semantics { heading() }
                 )
                 InfoBanner(
                     statusMessage
-                        ?: "Describing obstacles is still being built. For now I can tell you where you are.",
+                        ?: "Describing obstacles is still being built. For now I can tell you where you are."
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(d.gapSmall)) {
                     NetraButton("Where am I?", onWhereAmI, Modifier.weight(1f), icon = NetraIcons.Pin, kind = ButtonKind.Tonal)
@@ -127,7 +127,7 @@ fun CameraScreen(
                     isThinking = isThinking,
                     partialText = partialText,
                     screenReaderOn = screenReaderOn,
-                    onClick = onToggleListening,
+                    onClick = onToggleListening
                 )
             }
         }
@@ -142,7 +142,7 @@ private fun PictureMessage(text: String, action: (@Composable () -> Unit)? = nul
             .fillMaxSize()
             .padding(horizontal = 32.dp, vertical = 88.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.Center
     ) {
         Icon(NetraIcons.Eye, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(56.dp))
         Spacer(Modifier.size(12.dp))

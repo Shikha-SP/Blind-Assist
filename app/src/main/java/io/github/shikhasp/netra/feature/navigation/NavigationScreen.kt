@@ -86,7 +86,7 @@ fun NavigationScreen(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = d.screenMargin),
-            verticalArrangement = Arrangement.spacedBy(d.gap),
+            verticalArrangement = Arrangement.spacedBy(d.gap)
         ) {
             if (active) {
                 ActiveRoute(navState = navState, onRepeat = onRepeat, onWhereAmI = onWhereAmI, onEnd = onEnd)
@@ -97,7 +97,7 @@ fun NavigationScreen(
                     statusMessage = statusMessage,
                     onTypedDestination = onTypedDestination,
                     onConfirm = onConfirm,
-                    onBack = onBack,
+                    onBack = onBack
                 )
             }
             Spacer(Modifier.size(4.dp))
@@ -109,7 +109,7 @@ fun NavigationScreen(
             screenReaderOn = screenReaderOn,
             onClick = onToggleListening,
             idleTitle = if (active) "Talk to Netra" else "Say a destination",
-            modifier = Modifier.padding(horizontal = d.screenMargin, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = d.screenMargin, vertical = 12.dp)
         )
     }
 }
@@ -147,7 +147,7 @@ private fun ChooseDestination(
                 .background(c.surface)
                 .border(2.dp, c.primary, RoundedCornerShape(d.radiusLarge))
                 .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(d.gapSmall),
+            verticalArrangement = Arrangement.spacedBy(d.gapSmall)
         ) {
             Text("Did you mean", style = MaterialTheme.typography.bodyLarge, color = c.textSecondary)
             Text(pendingDestination, style = MaterialTheme.typography.headlineSmall, color = c.text)
@@ -164,7 +164,7 @@ private fun ChooseDestination(
         "Or type a place",
         style = MaterialTheme.typography.titleMedium,
         color = c.text,
-        modifier = Modifier.padding(top = 4.dp),
+        modifier = Modifier.padding(top = 4.dp)
     )
     OutlinedTextField(
         value = typed,
@@ -187,18 +187,18 @@ private fun ChooseDestination(
             focusedLeadingIconColor = c.primaryText,
             unfocusedLeadingIconColor = c.textSecondary,
             focusedPlaceholderColor = c.textSecondary,
-            unfocusedPlaceholderColor = c.textSecondary,
+            unfocusedPlaceholderColor = c.textSecondary
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .semantics { contentDescription = "Place to go to" },
+            .semantics { contentDescription = "Place to go to" }
     )
     NetraButton(
         text = "Find route",
         onClick = submit,
         icon = NetraIcons.Navigate,
         enabled = typed.isNotBlank(),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth()
     )
 }
 
@@ -220,25 +220,25 @@ private fun ActiveRoute(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .semantics(mergeDescendants = true) {},
+                .semantics(mergeDescendants = true) {}
         ) {
             Text(
                 "To ${navState.destinationName}",
                 style = MaterialTheme.typography.titleLarge,
                 color = c.text,
-                modifier = Modifier.semantics { heading() },
+                modifier = Modifier.semantics { heading() }
             )
             if (!navState.isArrived && navState.remainingMeters > 0) {
                 val minutes = (navState.remainingMeters / WALKING_SPEED / 60).roundToInt().coerceAtLeast(1)
                 Text(
                     "${SpokenUnits.formatDistance(navState.remainingMeters)} · about $minutes min",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = c.textSecondary,
+                    color = c.textSecondary
                 )
             }
         }
@@ -248,7 +248,7 @@ private fun ActiveRoute(
             onClick = onEnd,
             icon = NetraIcons.Close,
             kind = if (navState.isArrived) ButtonKind.Primary else ButtonKind.Danger,
-            spokenLabel = if (navState.isArrived) "Done" else "End navigation",
+            spokenLabel = if (navState.isArrived) "Done" else "End navigation"
         )
     }
 
@@ -275,13 +275,13 @@ private fun ActiveRoute(
             .clip(RoundedCornerShape(d.radiusLarge + 2.dp))
             .background(c.emphasis)
             .padding(24.dp)
-            .clearAndSetSemantics { contentDescription = spoken },
+            .clearAndSetSemantics { contentDescription = spoken }
     ) {
         Icon(
             turnIcon(instruction, navState.isArrived),
             contentDescription = null,
             tint = c.onEmphasis,
-            modifier = Modifier.size(d.iconLarge * 1.6f),
+            modifier = Modifier.size(d.iconLarge * 1.6f)
         )
         Spacer(Modifier.size(12.dp))
         if (showDistance) {
@@ -298,7 +298,7 @@ private fun ActiveRoute(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(c.onEmphasis)
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
             )
         }
     }
@@ -312,7 +312,7 @@ private fun ActiveRoute(
                 .background(c.surfaceVariant)
                 .padding(16.dp)
                 .semantics(mergeDescendants = true) {},
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(turnIcon(next.instruction, false), contentDescription = null, tint = c.text, modifier = Modifier.size(d.icon))
             Spacer(Modifier.width(12.dp))

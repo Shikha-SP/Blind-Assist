@@ -163,10 +163,10 @@ private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
                             TopLevel.Explore -> netra.selectOption(MenuOption.EXPLORE)
                             TopLevel.Settings -> netra.selectOption(MenuOption.SETTINGS)
                         }
-                    },
+                    }
                 )
             }
-        },
+        }
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -192,8 +192,8 @@ private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
                                 }
                             }
                         }
-                    },
-                ),
+                    }
+                )
         ) {
             val padding = Modifier.padding(innerPadding)
             // Re-read whenever a permission may have changed.
@@ -209,7 +209,7 @@ private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
                         onRepeat = netra::repeatLast,
                         onWhereAmI = netra::whereAmI,
                         onSettings = { netra.selectOption(MenuOption.SETTINGS) },
-                        modifier = padding,
+                        modifier = padding
                     )
                 } else {
                     HomeScreen(
@@ -221,7 +221,7 @@ private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
                         onOptionSelected = netra::selectOption,
                         onToggleListening = netra::toggleListening,
                         onRepeat = netra::repeatLast,
-                        modifier = padding,
+                        modifier = padding
                     )
                 }
 
@@ -243,7 +243,7 @@ private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
                         netra.goHome(if (netra.navState.isArrived) "Main menu." else "Navigation stopped. Main menu.")
                     },
                     onBack = { netra.goHome() },
-                    modifier = padding,
+                    modifier = padding
                 )
 
                 MenuOption.WHATS_AROUND_ME -> CameraScreen(
@@ -259,7 +259,7 @@ private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
                     onRepeat = netra::repeatLast,
                     onAllowCamera = { netra.requestPermission(Manifest.permission.CAMERA) },
                     onBack = { netra.goHome() },
-                    modifier = padding,
+                    modifier = padding
                 )
 
                 MenuOption.ASK_NETRA -> AnswerScreen(
@@ -273,13 +273,13 @@ private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
                     onToggleListening = netra::toggleListening,
                     onRepeat = netra::repeatLast,
                     onBack = { netra.goHome() },
-                    modifier = padding,
+                    modifier = padding
                 )
 
                 MenuOption.EXPLORE -> ExploreScreen(
                     onWhereAmI = netra::whereAmI,
                     onComingSoon = netra::comingSoon,
-                    modifier = padding,
+                    modifier = padding
                 )
 
                 MenuOption.SETTINGS -> SettingsScreen(
@@ -296,7 +296,7 @@ private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
                     onUseLlmFallbackChange = netra::applyLlmFallback,
                     permissions = remember(permissionsVersion) { permissionItems(netra) },
                     onOpenAppSettings = netra::openAppSettings,
-                    modifier = padding,
+                    modifier = padding
                 )
 
                 else -> LaunchedEffect(Unit) { netra.goHome(announce = null) }
@@ -310,12 +310,12 @@ private fun permissionItems(netra: NetraController): List<PermissionItem> {
         label = label,
         purpose = purpose,
         granted = netra.hasPermission(permission),
-        onAllow = { netra.requestPermission(permission) },
+        onAllow = { netra.requestPermission(permission) }
     )
     return listOf(
         item("Microphone", "Netra can't hear you without it.", Manifest.permission.RECORD_AUDIO),
         item("Location", "Needed for directions and Where am I.", Manifest.permission.ACCESS_FINE_LOCATION),
-        item("Camera", "Needed for What's Around Me.", Manifest.permission.CAMERA),
+        item("Camera", "Needed for What's Around Me.", Manifest.permission.CAMERA)
     )
 }
 

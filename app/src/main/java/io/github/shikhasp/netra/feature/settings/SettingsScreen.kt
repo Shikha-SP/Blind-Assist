@@ -74,7 +74,7 @@ fun SettingsScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = d.screenMargin),
-        verticalArrangement = Arrangement.spacedBy(d.gap),
+        verticalArrangement = Arrangement.spacedBy(d.gap)
     ) {
         Spacer(Modifier.size(12.dp))
         ScreenHeading("Settings", subtitle = "Set Netra up the way that works for you.")
@@ -85,7 +85,7 @@ fun SettingsScreen(
                 subtitle = "Text, buttons and the camera picture",
                 icon = NetraIcons.Eye,
                 checked = settings.useVisual,
-                onCheckedChange = settings::updateUseVisual,
+                onCheckedChange = settings::updateUseVisual
             )
             GroupDivider()
             ToggleRow(
@@ -93,7 +93,7 @@ fun SettingsScreen(
                 subtitle = "Netra speaks everything out loud",
                 icon = NetraIcons.Speaker,
                 checked = settings.useAudio,
-                onCheckedChange = settings::updateUseAudio,
+                onCheckedChange = settings::updateUseAudio
             )
         }
 
@@ -102,41 +102,41 @@ fun SettingsScreen(
                 "Colours",
                 style = MaterialTheme.typography.labelMedium,
                 color = NetraTheme.colors.textSecondary,
-                modifier = Modifier.padding(start = 16.dp, top = 14.dp),
+                modifier = Modifier.padding(start = 16.dp, top = 14.dp)
             )
             ChoiceList(
                 options = ThemeChoice.entries,
                 selected = settings.theme,
                 label = { it.label },
                 onSelect = settings::updateTheme,
-                leading = { ThemeSwatch(it) },
+                leading = { ThemeSwatch(it) }
             )
             GroupDivider()
             Text(
                 "Text size",
                 style = MaterialTheme.typography.labelMedium,
                 color = NetraTheme.colors.textSecondary,
-                modifier = Modifier.padding(start = 16.dp, top = 14.dp),
+                modifier = Modifier.padding(start = 16.dp, top = 14.dp)
             )
             ChoiceList(
                 options = TextSize.entries,
                 selected = settings.textSize,
                 label = { "${it.label}, ${it.percent}%" },
-                onSelect = settings::updateTextSize,
+                onSelect = settings::updateTextSize
             )
             GroupDivider()
             ToggleRow(
                 title = "Bold text",
                 subtitle = "Thicker letters, easier to read",
                 checked = settings.boldText,
-                onCheckedChange = settings::updateBoldText,
+                onCheckedChange = settings::updateBoldText
             )
             GroupDivider()
             ToggleRow(
                 title = "Bigger buttons",
                 subtitle = "Larger targets and more space between them",
                 checked = settings.biggerTargets,
-                onCheckedChange = settings::updateBiggerTargets,
+                onCheckedChange = settings::updateBiggerTargets
             )
         }
 
@@ -146,7 +146,7 @@ fun SettingsScreen(
                 subtitle = "Helps you aim the phone. Turn off to save battery.",
                 icon = NetraIcons.Camera,
                 checked = settings.showCameraPicture,
-                onCheckedChange = settings::updateShowCameraPicture,
+                onCheckedChange = settings::updateShowCameraPicture
             )
         }
 
@@ -156,13 +156,13 @@ fun SettingsScreen(
                 subtitle = voiceName,
                 icon = NetraIcons.Speaker,
                 trailing = "Next",
-                onClick = onNextVoice,
+                onClick = onNextVoice
             )
             GroupDivider()
             ActionRow(
                 title = "More voices",
                 subtitle = "Opens your phone's voice settings",
-                onClick = onMoreVoices,
+                onClick = onMoreVoices
             )
             GroupDivider()
             StepperSlider(
@@ -172,21 +172,21 @@ fun SettingsScreen(
                 range = TtsManager.MIN_RATE..TtsManager.MAX_RATE,
                 step = RATE_STEP,
                 onValueChange = onSpeechRateChange,
-                onValueChangeFinished = onSpeechRateDone,
+                onValueChangeFinished = onSpeechRateDone
             )
             GroupDivider()
             ToggleRow(
                 title = "Sound cues",
                 subtitle = "Short beeps when the microphone opens and closes",
                 checked = settings.soundCues,
-                onCheckedChange = settings::updateSoundCues,
+                onCheckedChange = settings::updateSoundCues
             )
             GroupDivider()
             ToggleRow(
                 title = "Vibration",
                 subtitle = "Taps for turns, confirmations and warnings",
                 checked = settings.vibration,
-                onCheckedChange = settings::updateVibration,
+                onCheckedChange = settings::updateVibration
             )
         }
 
@@ -196,7 +196,7 @@ fun SettingsScreen(
                 subtitle = "Tells you which way to face, and warns if you walk the wrong way",
                 icon = NetraIcons.Explore,
                 checked = headingGuidance,
-                onCheckedChange = onHeadingGuidanceChange,
+                onCheckedChange = onHeadingGuidanceChange
             )
         }
 
@@ -209,7 +209,7 @@ fun SettingsScreen(
             ActionRow(
                 title = "Open Android settings",
                 subtitle = "If a permission can't be allowed from here",
-                onClick = onOpenAppSettings,
+                onClick = onOpenAppSettings
             )
         }
 
@@ -218,7 +218,7 @@ fun SettingsScreen(
                 title = "Use the language model",
                 subtitle = "Understands unusual phrasing, but replies take a few seconds longer",
                 checked = useLlmFallback,
-                onCheckedChange = onUseLlmFallbackChange,
+                onCheckedChange = onUseLlmFallbackChange
             )
         }
         Spacer(Modifier.size(16.dp))
@@ -236,18 +236,18 @@ private fun PermissionRow(item: PermissionItem) {
             .fillMaxWidth()
             .heightIn(min = NetraTheme.dimens.touchPrimary)
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .semantics(mergeDescendants = true) {},
+                .semantics(mergeDescendants = true) {}
         ) {
             Text(item.label, style = MaterialTheme.typography.titleMedium, color = c.text)
             Text(
                 if (item.granted) "Allowed" else "Not allowed. ${item.purpose}",
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (item.granted) c.primaryText else c.textSecondary,
+                color = if (item.granted) c.primaryText else c.textSecondary
             )
         }
         if (!item.granted) {
@@ -271,7 +271,7 @@ private fun ThemeSwatch(theme: ThemeChoice) {
             .clip(RoundedCornerShape(12.dp))
             .background(colors.background)
             .border(2.dp, NetraTheme.colors.outlineStrong, RoundedCornerShape(12.dp)),
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.Center
     ) {
         Text("Aa", style = MaterialTheme.typography.titleMedium, color = colors.text)
     }

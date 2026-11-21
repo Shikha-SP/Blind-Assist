@@ -35,7 +35,7 @@ fun ExploreScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = d.screenMargin),
-        verticalArrangement = Arrangement.spacedBy(d.gapSmall),
+        verticalArrangement = Arrangement.spacedBy(d.gapSmall)
     ) {
         Spacer(Modifier.size(12.dp))
         ScreenHeading("Explore", subtitle = "More things Netra can help with.")
@@ -46,21 +46,21 @@ fun ExploreScreen(
             title = "Where am I?",
             subtitle = "The street or area you're in",
             icon = NetraIcons.Pin,
-            onClick = onWhereAmI,
+            onClick = onWhereAmI
         )
         ToolRow(
             title = "Saved places",
             subtitle = "Home, college and places you go often",
             icon = NetraIcons.Star,
             onClick = { onComingSoon("Saved places") },
-            tag = COMING_SOON,
+            tag = COMING_SOON
         )
         ToolRow(
             title = "Landmarks nearby",
             subtitle = "Shops, temples and bus stops around you",
             icon = NetraIcons.Building,
             onClick = { onComingSoon("Landmarks nearby") },
-            tag = COMING_SOON,
+            tag = COMING_SOON
         )
 
         SectionHeading("With the camera")
@@ -69,21 +69,21 @@ fun ExploreScreen(
             subtitle = "Signs, labels and letters",
             icon = NetraIcons.Document,
             onClick = { onComingSoon("Reading text") },
-            tag = COMING_SOON,
+            tag = COMING_SOON
         )
         ToolRow(
             title = "Find an object",
             subtitle = "A door, a chair, your bag",
             icon = NetraIcons.FindObject,
             onClick = { onComingSoon("Finding objects") },
-            tag = COMING_SOON,
+            tag = COMING_SOON
         )
         ToolRow(
             title = "Money",
             subtitle = "Tell Nepali rupee notes apart",
             icon = NetraIcons.Money,
             onClick = { onComingSoon("Recognising money") },
-            tag = COMING_SOON,
+            tag = COMING_SOON
         )
         Spacer(Modifier.size(16.dp))
     }

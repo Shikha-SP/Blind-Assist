@@ -31,7 +31,7 @@ fun NetraTheme(settings: NetraSettings, content: @Composable () -> Unit) {
         textScale = settings.textSize.scale,
         boldText = settings.boldText,
         biggerTargets = settings.biggerTargets,
-        content = content,
+        content = content
     )
 }
 
@@ -69,7 +69,7 @@ fun NetraTheme(
     CompositionLocalProvider(
         LocalNetraColors provides colors,
         LocalNetraDimens provides dimens,
-        LocalDensity provides density,
+        LocalDensity provides density
     ) {
         MaterialTheme(colorScheme = scheme, typography = typography, content = content)
     }
@@ -104,7 +104,7 @@ private fun NetraColors.toMaterial() = if (isDark) {
         outline = outlineStrong,
         outlineVariant = outline,
         error = danger,
-        onError = onDanger,
+        onError = onDanger
     )
 } else {
     lightColorScheme(
@@ -123,6 +123,6 @@ private fun NetraColors.toMaterial() = if (isDark) {
         outline = outlineStrong,
         outlineVariant = outline,
         error = danger,
-        onError = onDanger,
+        onError = onDanger
     )
 }
