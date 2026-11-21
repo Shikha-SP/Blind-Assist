@@ -42,6 +42,12 @@ class VoiceRecognizer(
     /** True while the current attempt is the offline retry of a failed one. */
     private var retryingOffline = false
 
+    /** One silent retry per turn for errors that are the service's fault, not the user's. */
+    private var retriedAfterError = false
+
+    /** Set once the preferred language turns out to be unavailable on this phone. */
+    private var languageOverride: String? = null
+
     private val mainHandler = Handler(Looper.getMainLooper())
 
     /** False on devices with no speech recognition service at all. */
@@ -73,6 +79,7 @@ class VoiceRecognizer(
      */
     fun startListening(hints: List<String> = emptyList()) {
         bias = hints
+        retriedAfterError = false
         startListening(preferOffline = false)
     }
 
@@ -89,7 +96,7 @@ class VoiceRecognizer(
 
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, recognitionLanguage())
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageOverride ?: recognitionLanguage())
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, MAX_RESULTS)
                 // Partial results drive the on-screen text while talking, which
                 // is what a sighted helper watches over the user's shoulder.
@@ -226,6 +233,14 @@ class VoiceRecognizer(
 
             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "no_permission"
 
+            SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
+            SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE,
+            -> "language_unavailable"
+
+            SpeechRecognizer.ERROR_SERVER_DISCONNECTED,
+            SpeechRecognizer.ERROR_TOO_MANY_REQUESTS,
+            -> "service_error"
+
             else -> "error_$error"
         }
         Log.w(TAG, "onError: $message ($error) (hasSpoken=$hasSpoken)")
@@ -234,9 +249,28 @@ class VoiceRecognizer(
             // These leave the underlying service in a state where the next
             // startListening() would fail too, so rebuild it now.
             if (error == SpeechRecognizer.ERROR_CLIENT ||
-                error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
+                error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
+                error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED
             ) {
                 createRecognizer()
+            }
+
+            // The speech service hiccuped before the user said anything: try
+            // once more quietly rather than reporting a fault they can't fix.
+            if (error in TRANSIENT_ERRORS && !hasSpoken && !retriedAfterError) {
+                retriedAfterError = true
+                Log.i(TAG, "Transient recognizer error $error; retrying")
+                mainHandler.postDelayed({ startListening(preferOffline = false) }, RESTART_DELAY_MS)
+                return@post
+            }
+
+            // Indian English isn't installed or offered on every phone; plain
+            // English is better than not listening at all.
+            if (message == "language_unavailable" && languageOverride == null) {
+                languageOverride = "en-US"
+                Log.i(TAG, "Language unavailable; falling back to en-US")
+                mainHandler.postDelayed({ startListening(preferOffline = false) }, RESTART_DELAY_MS)
+                return@post
             }
 
             // One silent retry on a dead connection, using whatever offline
@@ -278,6 +312,14 @@ class VoiceRecognizer(
 
         /** Gap between cancel() and the next startListening(); see [restart]. */
         const val RESTART_DELAY_MS = 250L
+
+        val TRANSIENT_ERRORS = setOf(
+            SpeechRecognizer.ERROR_CLIENT,
+            SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
+            SpeechRecognizer.ERROR_SERVER_DISCONNECTED,
+            SpeechRecognizer.ERROR_TOO_MANY_REQUESTS,
+            SpeechRecognizer.ERROR_AUDIO,
+        )
 
         /** Alternatives to ask for; all of them get scored by the intent router. */
         const val MAX_RESULTS = 10

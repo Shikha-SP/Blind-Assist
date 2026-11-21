@@ -603,9 +603,18 @@ class NetraController(
 
             "busy" -> "The microphone was busy. Try once more."
 
+            "audio_error" -> "I couldn't use the microphone. Another app may be using it. Close it and try again."
+
+            "language_unavailable" ->
+                "English speech recognition isn't available right now. Check your internet connection, then try again."
+
+            "service_error", "client_error" -> "The speech service stopped. Try once more."
+
             else -> "Something went wrong with the microphone."
         }
         reprompt(message)
+        // The code on screen, so a problem can be reported precisely.
+        statusMessage = "${statusMessage ?: message} (speech error: $code)"
     }
 
     // ── Understanding ────────────────────────────────────────────────────────
