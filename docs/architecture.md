@@ -110,7 +110,7 @@ ui/                    Shared UI with no feature knowledge.
 | Service | Used for | Key needed |
 | --- | --- | --- |
 | Nominatim (OpenStreetMap) | Place search | No (a descriptive User-Agent is required) |
-| OSRM public server | Routes | No |
+| FOSSGIS OSRM, foot profile (car demo server as fallback) | Walking routes | No |
 | Wikipedia REST API | Short spoken answers | No |
 | OpenStreetMap tiles (osmdroid) | Map on the navigation screen | No |
 
@@ -123,13 +123,9 @@ no voice model to ship.
 
 ## Known issues and next steps
 
-* **Routes may not be walking routes.** OSRM fixes the travel mode when a
-  server's data is built, and the public `router.project-osrm.org` server is
-  built for cars, so `/route/v1/walking/` most likely returns car routes (one-way
-  streets respected, footpaths ignored). Move to a server with a foot profile
-  (for example the FOSSGIS `routing.openstreetmap.de` foot instance, or
-  OpenRouteService / GraphHopper as listed in the proposal) and check against
-  a known walk.
+* **Walking routes need checking on real walks.** Routes now come from the
+  FOSSGIS foot server (`routing.openstreetmap.de/routed-foot`), with the car-only
+  OSRM demo server as a fallback. Compare a few against routes you know.
 * `NetraController` is about 1,100 lines and owns too much. Split it into
   smaller coordinators (listening, navigation session, assistant) that it
   delegates to.

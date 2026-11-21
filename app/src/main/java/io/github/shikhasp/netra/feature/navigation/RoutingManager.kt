@@ -170,18 +170,48 @@ object RoutingManager {
     // ── Routing ──────────────────────────────────────────────────────────────
 
     /**
-     * Fetches a walking route from [from] to [to] using the OSRM public API.
-     * Returns turn-by-turn [RouteResult] or null on failure.
+     * Route servers, best first. Both speak the OSRM API.
+     *
+     * The OSRM project's demo server only has car data: asking it for
+     * "walking" still returned car routes, which avoid footpaths and follow
+     * one-way streets. FOSSGIS runs the same software with a foot profile.
+     * Its usage policy allows at most one request a second, which [throttle]
+     * already ensures. The car server stays as a fallback, since a car route
+     * is better than none.
+     */
+    private val ROUTE_SERVERS = listOf(
+        "https://routing.openstreetmap.de/routed-foot/route/v1/foot/",
+        "https://router.project-osrm.org/route/v1/driving/",
+    )
+
+    /** The server the last route came from, for the logs and the report. */
+    @Volatile
+    var lastRouteServer: String? = null
+        private set
+
+    /**
+     * Fetches a walking route from [from] to [to]. Returns turn-by-turn
+     * [RouteResult], or null if no server could give one.
      */
     suspend fun fetchRoute(from: LatLon, to: LatLon): RouteResult? = withContext(Dispatchers.IO) {
-        // overview=full returns the road polyline. The old call asked for
-        // geojson geometry but then set overview=false, so no geometry ever
-        // arrived and off-route detection had nothing to measure against.
-        val url = "https://router.project-osrm.org/route/v1/walking/" +
-            "${from.lon},${from.lat};${to.lon},${to.lat}" +
-            "?steps=true&geometries=geojson&overview=full"
+        for (server in ROUTE_SERVERS) {
+            throttle()
+            // overview=full returns the road polyline, which off-route
+            // detection measures against.
+            val url = server + "${from.lon},${from.lat};${to.lon},${to.lat}" +
+                "?steps=true&geometries=geojson&overview=full"
+            val route = requestRoute(url, to)
+            if (route != null) {
+                lastRouteServer = server
+                return@withContext route
+            }
+            Log.w("RoutingManager", "No route from $server, trying the next server")
+        }
+        null
+    }
 
-        return@withContext try {
+    private fun requestRoute(url: String, to: LatLon): RouteResult? {
+        return try {
             val request = Request.Builder()
                 .url(url)
                 .header("User-Agent", USER_AGENT)
@@ -190,15 +220,15 @@ object RoutingManager {
             val body = client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     Log.w("RoutingManager", "OSRM HTTP ${response.code}")
-                    return@withContext null
+                    return null
                 }
                 response.body?.string()
-            } ?: return@withContext null
+            } ?: return null
 
             val json = JSONObject(body)
             if (json.optString("code") != "Ok") {
                 Log.w("RoutingManager", "OSRM error code: ${json.optString("code")}")
-                return@withContext null
+                return null
             }
 
             val route = json.getJSONArray("routes").getJSONObject(0)

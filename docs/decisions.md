@@ -119,5 +119,8 @@ final report).
   context. Usage policies require a descriptive User-Agent and light use.
 * **Local gazetteer of Kathmandu places** because Nominatim's literal search
   misses misheard or combined names ("naxal bhatai" for Bhatbhateni, Naxal).
-* **Open question:** the public OSRM server is built for cars; a foot-profile
-  router is needed for real walking routes (see architecture.md).
+* **Walking routes from the FOSSGIS foot server** (2026-11). The public OSRM
+  demo server only has car data, so "walking" requests came back as car
+  routes. FOSSGIS runs OSRM with a foot profile on the same OpenStreetMap
+  data, free with at most one request a second; the car server is kept as a
+  fallback.
