@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.core.content.ContextCompat
 import io.github.shikhasp.netra.feature.assistant.AnswerScreen
@@ -147,7 +148,7 @@ private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
     }
 
     // Android's back gesture goes to Home rather than closing the app.
-    BackHandler(enabled = screen != null) { netra.goHome() }
+    BackHandler(enabled = screen != null) { netra.onBackPressed() }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -177,16 +178,27 @@ private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
                     } else {
                         Modifier.pointerInput(Unit) {
                             awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false)
+                                // The Initial pass sees touches before the buttons
+                                // underneath, so a hold can be kept from also
+                                // counting as a tap on whatever the finger is on.
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                var holding = false
                                 val longPress = scope.launch {
                                     delay(LONG_PRESS_MS)
+                                    holding = true
                                     netra.onPressStart()
                                 }
                                 while (true) {
-                                    val event = awaitPointerEvent()
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (holding) {
+                                        event.changes.forEach { it.consume() }
+                                    } else if (event.changes.any { (it.position - down.position).getDistance() > viewConfiguration.touchSlop }) {
+                                        // A scroll or a slider drag, not a hold.
+                                        longPress.cancel()
+                                    }
                                     if (event.changes.all { !it.pressed }) {
                                         longPress.cancel()
-                                        netra.onPressEnd()
+                                        if (holding) netra.onPressEnd()
                                         break
                                     }
                                 }

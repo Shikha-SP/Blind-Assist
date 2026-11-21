@@ -105,8 +105,16 @@ class NetraController(
 
     // ── Observable state ─────────────────────────────────────────────────────
 
-    var currentScreen by mutableStateOf<MenuOption?>(null)
-        private set
+    /** The screen being shown; null is Home. */
+    var currentScreen: MenuOption?
+        get() = screenState
+        private set(value) {
+            // A message belongs to the screen it was said on. Without this,
+            // Explore would show whatever was last said on Settings.
+            if (value != screenState) statusMessage = null
+            screenState = value
+        }
+    private var screenState by mutableStateOf<MenuOption?>(null)
     var isListening by mutableStateOf(false)
         private set
     var isThinking by mutableStateOf(false)
@@ -397,9 +405,9 @@ class NetraController(
     }
 
     /** Asks a question, then opens the microphone so the user knows it is their turn. */
-    private fun ask(text: String, next: Awaiting) {
+    private fun ask(text: String, next: Awaiting, show: Boolean = true) {
         awaiting = next
-        say(text, flush = true) {
+        say(text, flush = true, show = show) {
             scope.launch {
                 delay(MIC_SETTLE_MS)
                 // Something else may have started talking meanwhile; do not
@@ -585,7 +593,8 @@ class NetraController(
                 val destination = routed.destination
                 if (destination.isNullOrBlank()) {
                     currentScreen = MenuOption.NAVIGATE
-                    ask("Where do you want to go?", Awaiting.DESTINATION)
+                    // The screen's heading already asks this.
+                    ask("Where do you want to go?", Awaiting.DESTINATION, show = false)
                 } else {
                     // Computed before anything changes [awaiting], so every
                     // alternative is read the way the chosen one was.
@@ -605,7 +614,7 @@ class NetraController(
                 when {
                     place != null -> goTo(place)
                     !destination.isNullOrBlank() -> findPlace(destination, listOf(destination), mustConfirm = false)
-                    else -> ask("Where do you want to go?", Awaiting.DESTINATION)
+                    else -> ask("Where do you want to go?", Awaiting.DESTINATION, show = false)
                 }
             }
 
@@ -770,7 +779,7 @@ class NetraController(
     private fun answerQuestion(question: String) {
         if (question.isBlank()) {
             currentScreen = MenuOption.ASK_NETRA
-            ask("What would you like to know?", Awaiting.QUESTION)
+            ask("What would you like to know?", Awaiting.QUESTION, show = false)
             return
         }
         // Anything the app can answer itself is answered now, rather than after
@@ -823,7 +832,7 @@ class NetraController(
 
             MenuOption.ASK_NETRA -> {
                 currentScreen = MenuOption.ASK_NETRA
-                ask("What would you like to know?", Awaiting.QUESTION)
+                ask("What would you like to know?", Awaiting.QUESTION, show = false)
             }
 
             MenuOption.SETTINGS -> handleIntent(RoutedIntent(VoiceIntent.SETTINGS, confidence = 1f))
@@ -850,7 +859,30 @@ class NetraController(
         clearPendingPlace()
         statusMessage = null
         llm.resetConversation()
-        announce?.let { say(it) }
+        // Spoken only: a "Main menu." banner on the main menu tells nobody anything.
+        announce?.let { say(it, show = false) }
+    }
+
+    private var backPressedAt = 0L
+
+    /**
+     * Android's back gesture. It is easy to make by accident from the screen
+     * edge, so while a route is running the first one only warns.
+     */
+    fun onBackPressed() {
+        val routeRunning = currentScreen == MenuOption.NAVIGATE && navState.isActive && !navState.isArrived
+        if (!routeRunning) {
+            goHome()
+            return
+        }
+        val now = SystemClock.uptimeMillis()
+        if (now - backPressedAt > BACK_CONFIRM_MS) {
+            backPressedAt = now
+            haptics.error()
+            say("Navigation is still running. Go back again to end it.")
+            return
+        }
+        goHome("Navigation stopped. Main menu.")
     }
 
     // ── Buttons ──────────────────────────────────────────────────────────────
@@ -1244,6 +1276,9 @@ class NetraController(
 
         /** Pause between an announcement ending and the microphone opening. */
         private const val MIC_SETTLE_MS = 300L
+
+        /** How long a second back gesture has to end a running route. */
+        private const val BACK_CONFIRM_MS = 4_000L
 
         /** Time for the "mic open" beep to finish before the recognizer starts. */
         private const val EARCON_GAP_MS = 250L
