@@ -5,8 +5,10 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.location.Location
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +20,7 @@ import io.github.shikhasp.netra.core.geo.LatLon
 import io.github.shikhasp.netra.core.location.HeadingProvider
 import io.github.shikhasp.netra.core.location.LocationHelper
 import io.github.shikhasp.netra.core.location.LocationMode
+import io.github.shikhasp.netra.core.settings.NetraSettings
 import io.github.shikhasp.netra.core.settings.Prefs
 import io.github.shikhasp.netra.core.speech.SpokenUnits
 import io.github.shikhasp.netra.core.speech.TtsManager
@@ -74,9 +77,12 @@ class NetraController(
     private val app = context.applicationContext
 
     val prefs = Prefs(app)
+
+    /** Theme, text size, feedback and the other choices made in Settings. */
+    val settings = NetraSettings(prefs)
     val tts = TtsManager(app)
-    private val earcons = Earcons()
-    val haptics = Haptics(app)
+    private val earcons = Earcons { settings.soundCues }
+    val haptics = Haptics(app) { settings.vibration }
     private val llm = FunctionGemmaManager(app)
     private val commands = CommandProcessor(llm, prefs)
     private val locationHelper = LocationHelper(app)
@@ -84,6 +90,12 @@ class NetraController(
     private val navEngine = NavigationEngine { prefs.headingGuidance }
 
     private var recognizer: VoiceRecognizer? = null
+
+    init {
+        // TalkBack already reads out a switch or slider as it changes, so a
+        // second spoken confirmation would just talk over it.
+        settings.onChanged = { message -> if (!screenReaderOn && settings.useAudio) say(message) }
+    }
 
     // ── Observable state ─────────────────────────────────────────────────────
 
@@ -117,6 +129,17 @@ class NetraController(
         private set
 
     var permissionsRequested by mutableStateOf(false)
+
+    /** Bumped whenever a permission may have changed, so screens re-check it. */
+    var permissionsVersion by mutableStateOf(0)
+        private set
+
+    /** The place Netra is asking the user to confirm ("did you mean …?"). */
+    var pendingDestination by mutableStateOf<String?>(null)
+        private set
+
+    /** True while Netra is waiting for a yes or no about [pendingDestination]. */
+    val isConfirming: Boolean get() = awaiting == Awaiting.CONFIRM_DESTINATION
         private set
 
     // Settings are mirrored into Compose state so the settings screen updates
@@ -162,6 +185,8 @@ class NetraController(
 
     /** Called when the app comes back to the foreground. */
     fun onResumed() {
+        // The user may have changed a permission in Android settings.
+        permissionsVersion++
         if (!reloadVoiceOnResume) return
         reloadVoiceOnResume = false
         tts.reload()
@@ -174,6 +199,12 @@ class NetraController(
     fun applySpeechRate(value: Float) {
         tts.speechRate = value
         speechRate = tts.speechRate
+    }
+
+    /** Called when the speed slider is let go, so the user hears the new speed. */
+    fun previewSpeechRate() {
+        // TalkBack reads the slider's new value itself.
+        if (!screenReaderOn) say("This is how fast I'll speak.")
     }
 
     fun applyLlmFallback(value: Boolean) {
@@ -196,13 +227,12 @@ class NetraController(
 
     // ── Internal state ───────────────────────────────────────────────────────
 
-    private var awaiting = Awaiting.NOTHING
+    private var awaiting by mutableStateOf(Awaiting.NOTHING)
     private var listeningFromPress = false
     private var listenWatchdog: Job? = null
     private var currentLocation: Location? = null
     private var addressFixedAt: Location? = null
     private var failedAttempts = 0
-    private var pendingDestination: String? = null
     private var thinkingFiller: Job? = null
 
     /** A place found but not yet confirmed ("did you mean …?"), and the fallbacks. */
@@ -783,6 +813,12 @@ class NetraController(
 
             MenuOption.SETTINGS -> handleIntent(RoutedIntent(VoiceIntent.SETTINGS, confidence = 1f))
 
+            MenuOption.EXPLORE -> {
+                currentScreen = MenuOption.EXPLORE
+                awaiting = Awaiting.NOTHING
+                say("Explore. More things Netra can do.")
+            }
+
             MenuOption.REPEAT -> handleIntent(RoutedIntent(VoiceIntent.REPEAT_MENU, confidence = 1f))
 
             MenuOption.HOME -> goHome()
@@ -800,6 +836,36 @@ class NetraController(
         statusMessage = null
         llm.resetConversation()
         announce?.let { say(it) }
+    }
+
+    // ── Buttons ──────────────────────────────────────────────────────────────
+    //
+    // Everything below can also be said out loud; the buttons exist for people
+    // who would rather tap, or are somewhere they can't talk.
+
+    /** Says the last thing Netra said, again. */
+    fun repeatLast() = handleIntent(RoutedIntent(VoiceIntent.REPEAT_LAST, confidence = 1f))
+
+    fun whereAmI() = answerWhereAmI()
+
+    /** A destination typed into the search box rather than spoken. */
+    fun navigateTo(typed: String) {
+        val place = typed.trim()
+        if (place.isEmpty()) return
+        // Typed text has no recognition errors to guard against, so there is
+        // no need to confirm it first.
+        findPlace(spoken = place, alternatives = listOf(place), mustConfirm = false)
+    }
+
+    /** The Yes and No buttons shown while Netra asks "did you mean …?". */
+    fun confirm(yes: Boolean) {
+        if (!isConfirming) return
+        handleIntent(RoutedIntent(if (yes) VoiceIntent.CONFIRM_YES else VoiceIntent.CONFIRM_NO, confidence = 1f))
+    }
+
+    /** For features that are designed but not built yet, so a tap is never silent. */
+    fun comingSoon(feature: String) {
+        say("$feature is coming in a later version of Netra.")
     }
 
     // ── Navigation ───────────────────────────────────────────────────────────
@@ -1078,7 +1144,52 @@ class NetraController(
         return true
     }
 
+    fun hasPermission(permission: String): Boolean {
+        val granted = { p: String -> ContextCompat.checkSelfPermission(app, p) == PackageManager.PERMISSION_GRANTED }
+        return if (permission == Manifest.permission.ACCESS_FINE_LOCATION) {
+            granted(Manifest.permission.ACCESS_FINE_LOCATION) || granted(Manifest.permission.ACCESS_COARSE_LOCATION)
+        } else {
+            granted(permission)
+        }
+    }
+
+    /** One permission, asked for from Settings. */
+    fun requestPermission(permission: String) {
+        val launcher = onRequestPermissions ?: return
+        singlePermissionRequest = true
+        val asked = if (permission == Manifest.permission.ACCESS_FINE_LOCATION) {
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        } else {
+            arrayOf(permission)
+        }
+        launcher(asked)
+    }
+
+    /**
+     * Netra's page in Android settings. Once a permission has been refused
+     * twice Android stops showing the dialog, and this is the only way back.
+     */
+    fun openAppSettings() {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.packageName, null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            app.startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            say("I couldn't open Android settings on this phone.")
+        }
+    }
+
+    private var singlePermissionRequest = false
+
     fun onPermissionsResult(granted: Map<String, Boolean>) {
+        permissionsVersion++
+        if (singlePermissionRequest) {
+            singlePermissionRequest = false
+            val allowed = granted.values.any { it }
+            if (allowed && LocationHelper.hasLocationPermission(app)) beginIdleTracking()
+            say(if (allowed) "Allowed." else "Not allowed. If no dialog appeared, use Open Android settings.")
+            return
+        }
         val locationGranted = granted[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             granted[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (locationGranted) beginIdleTracking()

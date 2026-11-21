@@ -1,238 +1,278 @@
 package io.github.shikhasp.netra.feature.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import io.github.shikhasp.netra.ui.components.BigButton
-import io.github.shikhasp.netra.ui.components.MicButton
-import io.github.shikhasp.netra.ui.components.ScreenBackground
+import io.github.shikhasp.netra.core.settings.NetraSettings
+import io.github.shikhasp.netra.core.settings.TextSize
+import io.github.shikhasp.netra.core.settings.ThemeChoice
+import io.github.shikhasp.netra.core.speech.TtsManager
+import io.github.shikhasp.netra.ui.components.ActionRow
+import io.github.shikhasp.netra.ui.components.ButtonKind
+import io.github.shikhasp.netra.ui.components.ChoiceList
+import io.github.shikhasp.netra.ui.components.GroupDivider
+import io.github.shikhasp.netra.ui.components.NetraButton
 import io.github.shikhasp.netra.ui.components.ScreenHeading
-import io.github.shikhasp.netra.ui.components.StatusPill
-import io.github.shikhasp.netra.ui.components.TalkHint
-import io.github.shikhasp.netra.ui.theme.DarkCardSurface
-import io.github.shikhasp.netra.ui.theme.HighContrastBlack
-import io.github.shikhasp.netra.ui.theme.HighContrastCyan
-import io.github.shikhasp.netra.ui.theme.HighContrastWhite
-import io.github.shikhasp.netra.ui.theme.HighContrastYellow
+import io.github.shikhasp.netra.ui.components.SettingsGroup
+import io.github.shikhasp.netra.ui.components.StepperSlider
+import io.github.shikhasp.netra.ui.components.ToggleRow
+import io.github.shikhasp.netra.ui.icons.NetraIcons
+import io.github.shikhasp.netra.ui.theme.DarkColors
+import io.github.shikhasp.netra.ui.theme.LightColors
+import io.github.shikhasp.netra.ui.theme.NetraTheme
+import io.github.shikhasp.netra.ui.theme.YellowOnBlackColors
+import java.util.Locale
+
+/** One permission as shown in Settings. */
+data class PermissionItem(val label: String, val purpose: String, val granted: Boolean, val onAllow: () -> Unit)
 
 /**
- * The settings that actually change how the app feels to use.
- *
- * Everything here is also reachable by voice, because a blind user walking
- * down a street cannot practically hunt for a switch.
+ * Settings. Sight varies a lot between people, so every visual and audio
+ * choice is here, independent of the others, and can be changed at any time.
  */
 @Composable
 fun SettingsScreen(
+    settings: NetraSettings,
     speechRate: Float,
     onSpeechRateChange: (Float) -> Unit,
-    useLlmFallback: Boolean,
-    onUseLlmFallbackChange: (Boolean) -> Unit,
-    headingGuidance: Boolean,
-    onHeadingGuidanceChange: (Boolean) -> Unit,
+    onSpeechRateDone: () -> Unit,
     voiceName: String,
     onNextVoice: () -> Unit,
     onMoreVoices: () -> Unit,
-    onBack: () -> Unit,
-    isListening: Boolean,
-    isThinking: Boolean,
-    partialText: String,
-    screenReaderOn: Boolean,
-    onToggleListening: () -> Unit,
+    headingGuidance: Boolean,
+    onHeadingGuidanceChange: (Boolean) -> Unit,
+    useLlmFallback: Boolean,
+    onUseLlmFallbackChange: (Boolean) -> Unit,
+    permissions: List<PermissionItem>,
+    onOpenAppSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val d = NetraTheme.dimens
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(ScreenBackground)
-            .padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = d.screenMargin),
+        verticalArrangement = Arrangement.spacedBy(d.gap),
+    ) {
+        Spacer(Modifier.size(12.dp))
+        ScreenHeading("Settings", subtitle = "Set Netra up the way that works for you.")
+
+        SettingsGroup("How you use Netra") {
+            ToggleRow(
+                title = "Visual",
+                subtitle = "Text, buttons and the camera picture",
+                icon = NetraIcons.Eye,
+                checked = settings.useVisual,
+                onCheckedChange = settings::updateUseVisual,
+            )
+            GroupDivider()
+            ToggleRow(
+                title = "Audio",
+                subtitle = "Netra speaks everything out loud",
+                icon = NetraIcons.Speaker,
+                checked = settings.useAudio,
+                onCheckedChange = settings::updateUseAudio,
+            )
+        }
+
+        SettingsGroup("Seeing the screen") {
+            Text(
+                "Colours",
+                style = MaterialTheme.typography.labelMedium,
+                color = NetraTheme.colors.textSecondary,
+                modifier = Modifier.padding(start = 16.dp, top = 14.dp),
+            )
+            ChoiceList(
+                options = ThemeChoice.entries,
+                selected = settings.theme,
+                label = { it.label },
+                onSelect = settings::updateTheme,
+                leading = { ThemeSwatch(it) },
+            )
+            GroupDivider()
+            Text(
+                "Text size",
+                style = MaterialTheme.typography.labelMedium,
+                color = NetraTheme.colors.textSecondary,
+                modifier = Modifier.padding(start = 16.dp, top = 14.dp),
+            )
+            ChoiceList(
+                options = TextSize.entries,
+                selected = settings.textSize,
+                label = { "${it.label}, ${it.percent}%" },
+                onSelect = settings::updateTextSize,
+            )
+            GroupDivider()
+            ToggleRow(
+                title = "Bold text",
+                subtitle = "Thicker letters, easier to read",
+                checked = settings.boldText,
+                onCheckedChange = settings::updateBoldText,
+            )
+            GroupDivider()
+            ToggleRow(
+                title = "Bigger buttons",
+                subtitle = "Larger targets and more space between them",
+                checked = settings.biggerTargets,
+                onCheckedChange = settings::updateBiggerTargets,
+            )
+        }
+
+        SettingsGroup("Camera") {
+            ToggleRow(
+                title = "Show camera picture",
+                subtitle = "Helps you aim the phone. Turn off to save battery.",
+                icon = NetraIcons.Camera,
+                checked = settings.showCameraPicture,
+                onCheckedChange = settings::updateShowCameraPicture,
+            )
+        }
+
+        SettingsGroup("Voice and sound") {
+            ActionRow(
+                title = "Voice",
+                subtitle = voiceName,
+                icon = NetraIcons.Speaker,
+                trailing = "Next",
+                onClick = onNextVoice,
+            )
+            GroupDivider()
+            ActionRow(
+                title = "More voices",
+                subtitle = "Opens your phone's voice settings",
+                onClick = onMoreVoices,
+            )
+            GroupDivider()
+            StepperSlider(
+                title = "Speaking speed",
+                valueText = String.format(Locale.US, "%.1f×", speechRate),
+                value = speechRate,
+                range = TtsManager.MIN_RATE..TtsManager.MAX_RATE,
+                step = RATE_STEP,
+                onValueChange = onSpeechRateChange,
+                onValueChangeFinished = onSpeechRateDone,
+            )
+            GroupDivider()
+            ToggleRow(
+                title = "Sound cues",
+                subtitle = "Short beeps when the microphone opens and closes",
+                checked = settings.soundCues,
+                onCheckedChange = settings::updateSoundCues,
+            )
+            GroupDivider()
+            ToggleRow(
+                title = "Vibration",
+                subtitle = "Taps for turns, confirmations and warnings",
+                checked = settings.vibration,
+                onCheckedChange = settings::updateVibration,
+            )
+        }
+
+        SettingsGroup("Navigation") {
+            ToggleRow(
+                title = "Compass guidance",
+                subtitle = "Tells you which way to face, and warns if you walk the wrong way",
+                icon = NetraIcons.Explore,
+                checked = headingGuidance,
+                onCheckedChange = onHeadingGuidanceChange,
+            )
+        }
+
+        SettingsGroup("Permissions") {
+            permissions.forEachIndexed { index, item ->
+                if (index > 0) GroupDivider()
+                PermissionRow(item)
+            }
+            GroupDivider()
+            ActionRow(
+                title = "Open Android settings",
+                subtitle = "If a permission can't be allowed from here",
+                onClick = onOpenAppSettings,
+            )
+        }
+
+        SettingsGroup("More") {
+            ToggleRow(
+                title = "Use the language model",
+                subtitle = "Understands unusual phrasing, but replies take a few seconds longer",
+                checked = useLlmFallback,
+                onCheckedChange = onUseLlmFallbackChange,
+            )
+        }
+        Spacer(Modifier.size(16.dp))
+    }
+}
+
+/** Speaking speed changes by a tenth at a time. */
+private const val RATE_STEP = 0.1f
+
+@Composable
+private fun PermissionRow(item: PermissionItem) {
+    val c = NetraTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = NetraTheme.dimens.touchPrimary)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .semantics(mergeDescendants = true) {},
         ) {
-            ScreenHeading("Settings", modifier = Modifier.padding(top = 16.dp, bottom = 20.dp))
-
-            SettingRow(
-                label = "Speech speed",
-                value = "${(speechRate * 100).toInt()} percent"
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    BigButton(
-                        label = "Slower",
-                        onClick = { onSpeechRateChange(speechRate - RATE_STEP) },
-                        modifier = Modifier.weight(1f),
-                        container = DarkCardSurface,
-                        content = HighContrastWhite
-                    )
-                    BigButton(
-                        label = "Faster",
-                        onClick = { onSpeechRateChange(speechRate + RATE_STEP) },
-                        modifier = Modifier.weight(1f),
-                        container = DarkCardSurface,
-                        content = HighContrastWhite
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            SettingRow(
-                label = "Voice",
-                value = voiceName
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    BigButton(
-                        label = "Next voice",
-                        onClick = onNextVoice,
-                        modifier = Modifier.weight(1f),
-                        container = DarkCardSurface,
-                        content = HighContrastWhite
-                    )
-                    BigButton(
-                        label = "More voices",
-                        spokenLabel = "More voices, opens the phone's voice settings",
-                        onClick = onMoreVoices,
-                        modifier = Modifier.weight(1f),
-                        container = DarkCardSurface,
-                        content = HighContrastWhite
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            ToggleRow(
-                label = "Compass guidance",
-                description = "Tells you which way to face and warns when you walk the wrong way.",
-                checked = headingGuidance,
-                onCheckedChange = onHeadingGuidanceChange
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            ToggleRow(
-                label = "Use the language model",
-                description = "Handles unusual phrasing, but adds several seconds. " +
-                    "Turn off for the fastest responses.",
-                checked = useLlmFallback,
-                onCheckedChange = onUseLlmFallbackChange
-            )
-
-            StatusPill(
-                isListening = isListening,
-                isThinking = isThinking,
-                partialText = partialText
+            Text(item.label, style = MaterialTheme.typography.titleMedium, color = c.text)
+            Text(
+                if (item.granted) "Allowed" else "Not allowed. ${item.purpose}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (item.granted) c.primaryText else c.textSecondary,
             )
         }
-
-        Column(modifier = Modifier.fillMaxWidth()) {
-            if (screenReaderOn) {
-                MicButton(isListening = isListening, onToggle = onToggleListening)
-                Spacer(modifier = Modifier.height(12.dp))
-            } else {
-                TalkHint(isListening = isListening, screenReaderOn = false)
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-            BigButton(
-                label = "Back to Main Menu",
-                spokenLabel = "Back to main menu",
-                onClick = onBack
-            )
+        if (!item.granted) {
+            Spacer(Modifier.width(12.dp))
+            NetraButton("Allow", item.onAllow, kind = ButtonKind.Tonal, spokenLabel = "Allow ${item.label.lowercase()}")
         }
     }
 }
 
+/** A small preview of a theme: "Aa" in its text colour on its background. */
 @Composable
-private fun SettingRow(
-    label: String,
-    value: String,
-    controls: @Composable () -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = label,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            color = HighContrastYellow
-        )
-        Text(
-            text = value,
-            fontSize = 17.sp,
-            color = HighContrastCyan,
-            modifier = Modifier.padding(bottom = 10.dp)
-        )
-        controls()
+private fun ThemeSwatch(theme: ThemeChoice) {
+    val colors = when (theme) {
+        ThemeChoice.LIGHT -> LightColors
+        ThemeChoice.DARK -> DarkColors
+        ThemeChoice.YELLOW_ON_BLACK -> YellowOnBlackColors
     }
-}
-
-@Composable
-private fun ToggleRow(
-    label: String,
-    description: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
+    Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            // Merged so TalkBack reads the label, the explanation and the switch
-            // state as one item and toggles it with a double tap.
-            .semantics(mergeDescendants = true) {
-                contentDescription = "$label. $description"
-            },
-        verticalAlignment = Alignment.CenterVertically
+            .size(48.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.background)
+            .border(2.dp, NetraTheme.colors.outlineStrong, RoundedCornerShape(12.dp)),
+        contentAlignment = Alignment.Center,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
-                color = HighContrastYellow
-            )
-            Text(
-                text = description,
-                fontSize = 14.sp,
-                color = HighContrastWhite.copy(alpha = 0.75f)
-            )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = HighContrastBlack,
-                checkedTrackColor = HighContrastYellow,
-                uncheckedThumbColor = HighContrastWhite,
-                uncheckedTrackColor = DarkCardSurface
-            )
-        )
+        Text("Aa", style = MaterialTheme.typography.titleMedium, color = colors.text)
     }
 }
-
-private const val RATE_STEP = 0.15f

@@ -6,6 +6,9 @@ enum class MenuOption {
     WHATS_AROUND_ME,
     ASK_NETRA,
     SETTINGS,
+
+    /** More tools: reading text, finding things, money, saved places. */
+    EXPLORE,
     REPEAT,
     HOME,
     UNKNOWN,

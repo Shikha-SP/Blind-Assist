@@ -1,11 +1,13 @@
 package io.github.shikhasp.netra
 
+import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -21,16 +23,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.core.content.ContextCompat
 import io.github.shikhasp.netra.feature.assistant.AnswerScreen
 import io.github.shikhasp.netra.feature.camera.CameraScreen
+import io.github.shikhasp.netra.feature.explore.ExploreScreen
+import io.github.shikhasp.netra.feature.home.AudioOnlyHome
 import io.github.shikhasp.netra.feature.home.HomeScreen
 import io.github.shikhasp.netra.feature.home.MenuOption
 import io.github.shikhasp.netra.feature.navigation.NavigationScreen
+import io.github.shikhasp.netra.feature.settings.PermissionItem
 import io.github.shikhasp.netra.feature.settings.SettingsScreen
+import io.github.shikhasp.netra.ui.components.NetraBottomBar
+import io.github.shikhasp.netra.ui.components.TopLevel
 import io.github.shikhasp.netra.ui.rememberScreenReaderEnabled
 import io.github.shikhasp.netra.ui.theme.NetraTheme
 import kotlinx.coroutines.delay
@@ -51,12 +59,12 @@ class MainActivity : ComponentActivity() {
         org.osmdroid.config.Configuration.getInstance().userAgentValue = "Netra/1.0 ($packageName)"
 
         setContent {
-            NetraTheme {
-                val screenReaderOn by rememberScreenReaderEnabled()
+            // Held by a ViewModel so a rotation or theme change does not
+            // reload the 297 MB language model.
+            val netra = netraViewModel.controller
 
-                // Held by a ViewModel so a rotation or theme change does not
-                // reload the 297 MB language model.
-                val netra = netraViewModel.controller
+            NetraTheme(settings = netra.settings) {
+                val screenReaderOn by rememberScreenReaderEnabled()
 
                 // Users toggle TalkBack mid-session, so this is pushed in on
                 // every change rather than captured once.
@@ -119,18 +127,47 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * Screen switch plus the press-and-hold gesture layer.
+ * Screen switch, bottom bar, and the press-and-hold gesture layer.
  *
  * The gesture is installed only when TalkBack is off. With touch exploration on
  * the system consumes touches before they reach the app, so the gesture would
- * never fire; those users get an explicit microphone button on every screen
- * instead.
+ * never fire; those users get the Talk to Netra button on every screen instead.
  */
 @Composable
 private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
     val scope = rememberCoroutineScope()
+    val settings = netra.settings
+    val screen = netra.currentScreen
+    val audioOnly = settings.audioOnly && screen == null
+    val topLevel = when (screen) {
+        null -> TopLevel.Home
+        MenuOption.EXPLORE -> TopLevel.Explore
+        MenuOption.SETTINGS -> TopLevel.Settings
+        else -> null
+    }
 
-    Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+    // Android's back gesture goes to Home rather than closing the app.
+    BackHandler(enabled = screen != null) { netra.goHome() }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = NetraTheme.colors.background,
+        contentColor = NetraTheme.colors.text,
+        bottomBar = {
+            if (topLevel != null && !audioOnly) {
+                NetraBottomBar(
+                    current = topLevel,
+                    onSelect = {
+                        when (it) {
+                            TopLevel.Home -> netra.goHome()
+                            TopLevel.Explore -> netra.selectOption(MenuOption.EXPLORE)
+                            TopLevel.Settings -> netra.selectOption(MenuOption.SETTINGS)
+                        }
+                    },
+                )
+            }
+        },
+    ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -155,88 +192,131 @@ private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
                                 }
                             }
                         }
-                    }
-                )
+                    },
+                ),
         ) {
             val padding = Modifier.padding(innerPadding)
+            // Re-read whenever a permission may have changed.
+            val permissionsVersion = netra.permissionsVersion
 
-            when (netra.currentScreen) {
-                null -> HomeScreen(
-                    isListening = netra.isListening,
-                    isThinking = netra.isThinking,
-                    partialText = netra.partialText,
-                    screenReaderOn = screenReaderOn,
-                    statusMessage = netra.statusMessage,
-                    onOptionSelected = netra::selectOption,
-                    onToggleListening = netra::toggleListening,
-                    modifier = padding
-                )
+            when (screen) {
+                null -> if (audioOnly) {
+                    AudioOnlyHome(
+                        isListening = netra.isListening,
+                        isThinking = netra.isThinking,
+                        partialText = netra.partialText,
+                        onToggleListening = netra::toggleListening,
+                        onRepeat = netra::repeatLast,
+                        onWhereAmI = netra::whereAmI,
+                        onSettings = { netra.selectOption(MenuOption.SETTINGS) },
+                        modifier = padding,
+                    )
+                } else {
+                    HomeScreen(
+                        isListening = netra.isListening,
+                        isThinking = netra.isThinking,
+                        partialText = netra.partialText,
+                        screenReaderOn = screenReaderOn,
+                        statusMessage = netra.statusMessage,
+                        onOptionSelected = netra::selectOption,
+                        onToggleListening = netra::toggleListening,
+                        onRepeat = netra::repeatLast,
+                        modifier = padding,
+                    )
+                }
 
                 MenuOption.NAVIGATE -> NavigationScreen(
                     navState = netra.navState,
-                    onStop = { netra.goHome("Navigation stopped. Main menu.") },
+                    isConfirming = netra.isConfirming,
+                    pendingDestination = netra.pendingDestination,
+                    statusMessage = netra.statusMessage,
                     isListening = netra.isListening,
                     isThinking = netra.isThinking,
                     partialText = netra.partialText,
                     screenReaderOn = screenReaderOn,
                     onToggleListening = netra::toggleListening,
-                    statusMessage = netra.statusMessage.takeIf { !netra.navState.isActive },
-                    modifier = padding
+                    onTypedDestination = netra::navigateTo,
+                    onConfirm = netra::confirm,
+                    onRepeat = netra::repeatLast,
+                    onWhereAmI = netra::whereAmI,
+                    onEnd = {
+                        netra.goHome(if (netra.navState.isArrived) "Main menu." else "Navigation stopped. Main menu.")
+                    },
+                    onBack = { netra.goHome() },
+                    modifier = padding,
                 )
 
                 MenuOption.WHATS_AROUND_ME -> CameraScreen(
-                    onBack = { netra.goHome() },
+                    showPicture = settings.showCameraPicture && settings.useVisual,
+                    hasCameraPermission = remember(permissionsVersion) { netra.hasPermission(Manifest.permission.CAMERA) },
+                    statusMessage = netra.statusMessage,
                     isListening = netra.isListening,
                     isThinking = netra.isThinking,
                     partialText = netra.partialText,
                     screenReaderOn = screenReaderOn,
                     onToggleListening = netra::toggleListening,
-                    statusMessage = netra.statusMessage,
-                    modifier = padding
+                    onWhereAmI = netra::whereAmI,
+                    onRepeat = netra::repeatLast,
+                    onAllowCamera = { netra.requestPermission(Manifest.permission.CAMERA) },
+                    onBack = { netra.goHome() },
+                    modifier = padding,
                 )
 
                 MenuOption.ASK_NETRA -> AnswerScreen(
-                    title = "Ask Netra",
                     question = netra.lastQuestion,
-                    // While an answer is on its way, say so, rather than
-                    // leaving the previous question's answer on screen.
-                    message = when {
-                        netra.isThinking -> "Looking that up…"
-                        netra.lastAnswer != null -> netra.lastAnswer!!
-                        else -> netra.statusMessage ?: "Ask me anything, like, what is an apple?"
-                    },
-                    onBack = { netra.goHome() },
-                    isListening = netra.isListening,
+                    answer = netra.lastAnswer,
                     isThinking = netra.isThinking,
+                    statusMessage = netra.statusMessage,
+                    isListening = netra.isListening,
                     partialText = netra.partialText,
                     screenReaderOn = screenReaderOn,
                     onToggleListening = netra::toggleListening,
-                    modifier = padding
+                    onRepeat = netra::repeatLast,
+                    onBack = { netra.goHome() },
+                    modifier = padding,
+                )
+
+                MenuOption.EXPLORE -> ExploreScreen(
+                    onWhereAmI = netra::whereAmI,
+                    onComingSoon = netra::comingSoon,
+                    modifier = padding,
                 )
 
                 MenuOption.SETTINGS -> SettingsScreen(
+                    settings = settings,
                     speechRate = netra.speechRate,
                     onSpeechRateChange = netra::applySpeechRate,
-                    useLlmFallback = netra.useLlmFallback,
-                    onUseLlmFallbackChange = netra::applyLlmFallback,
-                    headingGuidance = netra.headingGuidance,
-                    onHeadingGuidanceChange = netra::applyHeadingGuidance,
+                    onSpeechRateDone = netra::previewSpeechRate,
                     voiceName = netra.voiceName,
                     onNextVoice = netra::nextVoice,
                     onMoreVoices = netra::openVoiceSettings,
-                    onBack = { netra.goHome() },
-                    isListening = netra.isListening,
-                    isThinking = netra.isThinking,
-                    partialText = netra.partialText,
-                    screenReaderOn = screenReaderOn,
-                    onToggleListening = netra::toggleListening,
-                    modifier = padding
+                    headingGuidance = netra.headingGuidance,
+                    onHeadingGuidanceChange = netra::applyHeadingGuidance,
+                    useLlmFallback = netra.useLlmFallback,
+                    onUseLlmFallbackChange = netra::applyLlmFallback,
+                    permissions = remember(permissionsVersion) { permissionItems(netra) },
+                    onOpenAppSettings = netra::openAppSettings,
+                    modifier = padding,
                 )
 
                 else -> LaunchedEffect(Unit) { netra.goHome(announce = null) }
             }
         }
     }
+}
+
+private fun permissionItems(netra: NetraController): List<PermissionItem> {
+    fun item(label: String, purpose: String, permission: String) = PermissionItem(
+        label = label,
+        purpose = purpose,
+        granted = netra.hasPermission(permission),
+        onAllow = { netra.requestPermission(permission) },
+    )
+    return listOf(
+        item("Microphone", "Netra can't hear you without it.", Manifest.permission.RECORD_AUDIO),
+        item("Location", "Needed for directions and Where am I.", Manifest.permission.ACCESS_FINE_LOCATION),
+        item("Camera", "Needed for What's Around Me.", Manifest.permission.CAMERA),
+    )
 }
 
 /** How long the user has to hold before the microphone opens. */
