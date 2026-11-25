@@ -88,8 +88,8 @@ fun EmergencyScreen(
                 Body(
                     when {
                         state.viaMessagesApp -> "Your messages app is open with the text to $name. Press send."
-                        state.withLocation -> "$name has your location."
-                        else -> "$name has been asked to call you. Your location wasn't available."
+                        state.withLocation -> "$name has your location. Say \u201ccall\u201d to phone them."
+                        else -> "$name has been asked to call you. Your location wasn't available. Say \u201ccall\u201d to phone them."
                     }
                 )
                 CallButton(name, onCall)

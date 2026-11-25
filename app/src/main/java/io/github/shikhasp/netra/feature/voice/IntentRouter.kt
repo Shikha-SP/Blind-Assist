@@ -690,7 +690,7 @@ object IntentRouter {
 
     private val EMERGENCY_PHRASES = phrases(
         "emergency", "sos", "i need help", "send help", "call for help", "get help", "help help",
-        "i am in danger", "call my emergency contact"
+        "i am in danger"
     )
 
     private val CORRECTION_LEAD_INS = phrases(

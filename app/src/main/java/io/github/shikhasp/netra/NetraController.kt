@@ -677,6 +677,13 @@ class NetraController(
         Log.d(TAG, "heard: $candidates (awaiting=$awaiting)")
         lastCandidates = candidates
 
+        // "Call Biru", or just "call" once a help message has gone out. Handled
+        // here, before anything else, so it never waits on Gemini.
+        if (isCallRequest(candidates)) {
+            callEmergencyContact()
+            return
+        }
+
         scope.launch {
             // Only show the thinking state if the rules could not settle it fast,
             // which is the overwhelming majority of the time.
@@ -1224,6 +1231,10 @@ class NetraController(
         if (typed.isEmpty()) return
         // Typed text is exact: no other recognizer guesses to consider.
         lastCandidates = listOf(typed)
+        if (isCallRequest(lastCandidates)) {
+            callEmergencyContact()
+            return
+        }
         scope.launch {
             val routed = commands.process(listOf(typed), routerContext().copy(awaiting = Awaiting.NOTHING))
             when (routed.intent) {
@@ -1419,7 +1430,7 @@ class NetraController(
         emergencyJob?.cancel()
         emergencyJob = scope.launch {
             emergencyState = EmergencyState.Countdown(EMERGENCY_COUNTDOWN_S)
-            say("Sending your location to ${contact.name} in $EMERGENCY_COUNTDOWN_S seconds. Say cancel, or tap Cancel, to stop.") {
+            say("Sending your location to ${contact.name} in $EMERGENCY_COUNTDOWN_S seconds. Say cancel to stop.") {
                 if (hasMic() && emergencyState is EmergencyState.Countdown) startListening(fromPress = false)
             }
             for (left in EMERGENCY_COUNTDOWN_S downTo 1) {
@@ -1446,17 +1457,63 @@ class NetraController(
 
     /** Phones the contact: straight away with permission, otherwise via the dialler. */
     fun callEmergencyContact() {
-        val contact = emergencyContact ?: return
+        val contact = emergencyContact
+        if (contact == null) {
+            say("You haven't chosen an emergency contact yet. You can add one in Settings, under Emergency.")
+            return
+        }
+        if (isListening && !listeningFromPress) cancelListening()
         val canCall = hasPermission(Manifest.permission.CALL_PHONE)
         val intent = Intent(if (canCall) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.fromParts("tel", contact.number, null))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
-            app.startActivity(intent)
-        } catch (e: Exception) {
-            Log.w(TAG, "Couldn't start the call", e)
-            say("I couldn't start the call.")
+        // Said before the phone app takes over the screen and the audio.
+        val lead = if (canCall) {
+            "Calling ${contact.name}."
+        } else {
+            // Without the call permission Android only opens the dialler.
+            "The dialler is open with ${contact.name}'s number. The call button is at the bottom of the screen, in the middle."
+        }
+        say(lead) {
+            try {
+                app.startActivity(intent)
+            } catch (e: Exception) {
+                Log.w(TAG, "Couldn't start the call", e)
+                say("I couldn't start the call.")
+            }
         }
     }
+
+    /** Says [text] and listens, so the user can answer "call" without touching the screen. */
+    private fun offerCall(text: String) {
+        say(text) {
+            if (hasMic() && emergencyState != null) {
+                scope.launch {
+                    delay(MIC_SETTLE_MS)
+                    if (!tts.isSpeaking) startListening(fromPress = false)
+                }
+            }
+        }
+    }
+
+    /**
+     * True for "call", "phone them" or "yes" after a help message, and for
+     * "call Biru" or "call my emergency contact" at any time.
+     */
+    private fun isCallRequest(candidates: List<String>): Boolean {
+        val contact = emergencyContact ?: return false
+        val afterHelp = emergencyState is EmergencyState.Sent || emergencyState is EmergencyState.Failed
+        val nameWords = IntentRouter.tokenize(contact.name).filter { it.length > 1 }.toSet()
+        return candidates.any { candidate ->
+            val words = IntentRouter.tokenize(candidate)
+            val asksToCall = words.any { it in CALL_WORDS }
+            when {
+                afterHelp -> asksToCall || words == listOf("yes") || words == listOf("yes", "please")
+                !asksToCall || words.size > MAX_CALL_WORDS -> false
+                else -> words.any { it in nameWords } || "emergency" in words
+            }
+        }
+    }
+
 
     private suspend fun sendEmergency(contact: EmergencyContact) {
         emergencyState = EmergencyState.Sending
@@ -1477,7 +1534,7 @@ class NetraController(
             emergencyState = EmergencyState.Sent(viaMessagesApp = false, withLocation = here != null)
             haptics.arrived()
             val what = if (here != null) " your location" else ""
-            say("I've texted ${contact.name}$what. Tap Call to phone them.")
+            offerCall("I've texted ${contact.name}$what. Say call, and I'll phone ${contact.name} for you.")
             return
         }
         // No SMS permission, or no SIM: hand the text to the messages app.
@@ -1490,7 +1547,7 @@ class NetraController(
             say("Your messages app is open with the text ready for ${contact.name}. Press send.")
         } catch (e: ActivityNotFoundException) {
             emergencyState = EmergencyState.Failed("This phone can't send text messages. Try calling ${contact.name} instead.")
-            say("I couldn't send a text. Tap Call to phone ${contact.name}.")
+            offerCall("I couldn't send a text. Say call, and I'll phone ${contact.name} for you.")
         }
     }
 
@@ -2071,6 +2128,9 @@ class NetraController(
 
         /** How long to wait for a GPS fix before sending without one. */
         private const val EMERGENCY_FIX_TIMEOUT_MS = 8_000L
+
+        private val CALL_WORDS = setOf("call", "phone", "ring", "dial")
+        private const val MAX_CALL_WORDS = 6
 
         private val CANCEL_INTENTS = setOf(VoiceIntent.HOME, VoiceIntent.STOP_NAVIGATION, VoiceIntent.CONFIRM_NO)
         private val CANCEL_WORDS = setOf("cancel", "stop", "no", "dont", "wait", "abort")
