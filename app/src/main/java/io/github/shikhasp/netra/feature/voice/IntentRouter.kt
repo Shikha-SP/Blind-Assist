@@ -635,8 +635,14 @@ object IntentRouter {
     private val NAME_AFTER = Regex("""(?i)\b(?:as|called|named)\s+(.+)$""")
     private val NAME_LEAD_IN = Regex("""(?i)^(?:(?:please\s+)?(?:call|name|save)\s+it(?:\s+as)?|it\s+is|it's|its|this\s+is)\s+""")
     private val SAVED_PLACES_PHRASES = phrases(
-        "saved places", "my places", "places i saved", "places have i saved", "places did i save",
-        "list my places", "saved locations", "my saved locations"
+        "saved places",
+        "my places",
+        "places i saved",
+        "places have i saved",
+        "places did i save",
+        "list my places",
+        "saved locations",
+        "my saved locations"
     )
 
     private val HOME_PHRASES = phrases(
@@ -702,8 +708,13 @@ object IntentRouter {
             "landmarks around me", "landmarks nearby", "what is close by", "what is close to me"
         ),
         VoiceIntent.WHATS_AROUND_ME to phrases(
-            "look around", "what is in front of me", "in front of me", "what do you see",
-            "describe the scene", "what is ahead", "is there an obstacle"
+            "look around",
+            "what is in front of me",
+            "in front of me",
+            "what do you see",
+            "describe the scene",
+            "what is ahead",
+            "is there an obstacle"
         ),
         VoiceIntent.REPEAT_MENU to phrases(
             "what can you do", "what can i say", "what are my options", "the options",
