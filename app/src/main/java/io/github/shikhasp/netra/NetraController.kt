@@ -676,7 +676,8 @@ class NetraController(
         }
     }
 
-    private fun startListening(fromPress: Boolean) {
+    /** @param quick open at once, for a yes or no: no pause between the beep and listening. */
+    private fun startListening(fromPress: Boolean, quick: Boolean = false) {
         if (!hasMic()) return
         // Android doesn't let a background app use the microphone; trying
         // would only produce an error message in the user's pocket.
@@ -715,6 +716,9 @@ class NetraController(
         if (fromPress) {
             // The press itself is the cue and the user is already speaking; any
             // delay here clips the first syllable.
+            recognizer?.startListening(hints)
+        } else if (quick) {
+            earcons.micOpen()
             recognizer?.startListening(hints)
         } else {
             earcons.micOpen()
@@ -1059,7 +1063,7 @@ class NetraController(
         // Still waiting for yes or no to "did you mean Mamu?": ask again,
         // rather than drop the call and leave the user to start over.
         if (pendingCalls.isNotEmpty()) {
-            confirmCall(pendingCalls, lead = "$message ")
+            confirmCall(pendingCalls, lead = "Sorry, I missed that. Wait for the beep. ")
             return
         }
         when (awaiting) {
@@ -1899,7 +1903,7 @@ class NetraController(
                 // "Say call to phone them" just after a help text: no questions.
                 afterHelp() || contact == null -> callEmergencyContact()
 
-                else -> confirmCall(listOf(PhoneContact(contact.name, contact.number)), prefix = "Call your emergency contact,")
+                else -> confirmCall(listOf(PhoneContact(contact.name, contact.number)), prefix = "Do you want to call your emergency contact,")
             }
             return
         }
@@ -1949,13 +1953,24 @@ class NetraController(
         }
     }
 
-    /** "Did you mean Biru Thapa?", then listens for yes or no. */
-    private fun confirmCall(choices: List<PhoneContact>, prefix: String = "Did you mean", lead: String = "") {
+    /**
+     * "Do you want to call Biru Thapa?", then listens for yes or no straight
+     * away. People answer a yes-or-no question at once; with the usual pause
+     * before the microphone opens, a quick "yes" was said into a closed mic.
+     * The question ends with the name, not "yes or no", so if the microphone
+     * catches the end of it, that's never taken as an answer.
+     */
+    private fun confirmCall(
+        choices: List<PhoneContact>,
+        prefix: String = "Do you want to call",
+        lead: String = "",
+        ending: String = "?",
+    ) {
         pendingCalls = choices
-        say("$lead$prefix ${spokenName(choices.first(), choices)}? Say yes or no.") {
+        say("$lead$prefix ${spokenName(choices.first(), choices)}$ending") {
             scope.launch {
-                delay(MIC_SETTLE_MS)
-                if (!tts.isSpeaking && pendingCalls.isNotEmpty()) startListening(fromPress = false)
+                delay(REPLY_SETTLE_MS)
+                if (!tts.isSpeaking && pendingCalls.isNotEmpty()) startListening(fromPress = false, quick = true)
             }
         }
     }
@@ -1969,7 +1984,9 @@ class NetraController(
 
     /** True if [candidates] answered "did you mean …?"; anything else is a new request. */
     private fun answerPendingCall(candidates: List<String>): Boolean {
-        val reply = CallRequest.confirmReply(candidates)
+        val asked = pendingCalls.first()
+        val reply = CallRequest.confirmReply(candidates, name = asked.name)
+        Log.d(TAG, "call reply: $candidates -> $reply (asked about ${asked.name})")
         return when {
             reply == true -> {
                 val contact = pendingCalls.first()
@@ -1979,13 +1996,19 @@ class NetraController(
                 true
             }
 
+            // Just the name, or the end of the question heard back: ask plainly.
+            reply == null && CallRequest.isOnlyName(candidates, asked.name) -> {
+                confirmCall(pendingCalls, prefix = "Say yes to call", ending = ", or no.")
+                true
+            }
+
             reply == false -> {
                 val rest = pendingCalls.drop(1)
                 if (rest.isEmpty()) {
                     pendingCalls = emptyList()
                     say("Okay, I won't call anyone.")
                 } else {
-                    confirmCall(rest, prefix = "Then did you mean")
+                    confirmCall(rest, prefix = "Then do you want to call")
                 }
                 true
             }
@@ -2659,6 +2682,9 @@ class NetraController(
 
         /** Pause between an announcement ending and the microphone opening. */
         private const val MIC_SETTLE_MS = 300L
+
+        /** Before listening for a yes or no; the question ends with a name, so an echo is harmless. */
+        private const val REPLY_SETTLE_MS = 120L
 
         /** For the weather when the user's position isn't known. */
         private val KATHMANDU = LatLon(27.7172, 85.3240)

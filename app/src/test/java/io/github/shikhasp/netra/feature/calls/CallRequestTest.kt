@@ -1,7 +1,9 @@
 package io.github.shikhasp.netra.feature.calls
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CallRequestTest {
@@ -62,6 +64,18 @@ class CallRequestTest {
         // After a help message, "I'm okay" doesn't phone anyone.
         assertNull(parse("I'm okay", afterHelp = true))
         assertEquals(true, CallRequest.confirmReply(listOf("okay")))
+    }
+
+    @Test
+    fun `yes with the name asked about is a yes`() {
+        assertEquals(true, CallRequest.confirmReply(listOf("yes Mamu"), name = "Mamu"))
+        assertEquals(true, CallRequest.confirmReply(listOf("call Mamu"), name = "Mamu"))
+        assertEquals(true, CallRequest.confirmReply(listOf("yes please call Mamu"), name = "Mamu"))
+        assertNull(CallRequest.confirmReply(listOf("call Mamu"), name = "Arjun Mama"))
+        // The name alone, perhaps the end of Netra's own question: never a yes.
+        assertNull(CallRequest.confirmReply(listOf("Mamu"), name = "Mamu"))
+        assertTrue(CallRequest.isOnlyName(listOf("Mamu"), "Mamu"))
+        assertFalse(CallRequest.isOnlyName(listOf("call Biru"), "Mamu"))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package io.github.shikhasp.netra.feature.calls
 
+import io.github.shikhasp.netra.feature.navigation.Gazetteer
 import io.github.shikhasp.netra.feature.voice.IntentRouter
 
 /** "Call …", worked out from what was said. */
@@ -48,7 +49,8 @@ object CallRequest {
     private val NOT_A_PERSON = setOf("it", "this", "that", "out", "off", "what", "how", "who")
 
     private const val MAX_NAME_WORDS = 4
-    private const val MAX_REPLY_WORDS = 3
+    private const val MAX_REPLY_WORDS = 5
+    private const val NAME_REPLY_MATCH = 0.9
 
     /** Only the recognizer's best few guesses: a yes must not come from far down the list. */
     private const val MAX_REPLY_GUESSES = 3
@@ -78,8 +80,11 @@ object CallRequest {
      *
      * @param strict only "yes" and "call" words: after a help message, "I'm
      *   okay" must not phone anyone.
+     * @param name who Netra asked about: "yes, Mamu" and "call Mamu" are a yes
+     *   to Mamu, but "call Mamu" is never a yes to Arjun Mama.
      */
-    fun confirmReply(candidates: List<String>, strict: Boolean = false): Boolean? {
+    fun confirmReply(candidates: List<String>, strict: Boolean = false, name: String? = null): Boolean? {
+        val isName = nameMatcher(name)
         for (candidate in candidates.take(MAX_REPLY_GUESSES)) {
             val words = IntentRouter.tokenize(candidate)
             if (words.isEmpty() || words.size > MAX_REPLY_WORDS) continue
@@ -87,9 +92,27 @@ object CallRequest {
             val yes = YES_REPLIES + VERBS + (if (strict) emptySet() else LOOSE_YES)
             // The whole reply must be a yes: "call Mamu" in answer to "did you
             // mean Arjun Mama?" is a new request, not a yes to Arjun.
-            if (words.all { it in yes || it in REPLY_FILLER } && words.any { it in yes }) return true
+            if (words.all { it in yes || it in REPLY_FILLER || isName(it) } && words.any { it in yes }) return true
         }
         return null
+    }
+
+    /**
+     * Only the name Netra asked about: the user repeating it, or the end of
+     * Netra's own question heard back. Never taken as a yes.
+     */
+    fun isOnlyName(candidates: List<String>, name: String): Boolean {
+        val words = IntentRouter.tokenize(candidates.firstOrNull() ?: return false)
+        val isName = nameMatcher(name)
+        return words.isNotEmpty() && words.all { isName(it) || it in REPLY_FILLER }
+    }
+
+    private fun nameMatcher(name: String?): (String) -> Boolean {
+        val keys = name?.let { ContactMatcher.nameTokens(it) }.orEmpty().map(Gazetteer::phoneticKey)
+        return { word ->
+            val key = Gazetteer.phoneticKey(word)
+            keys.any { it == key || (key.length >= 3 && Gazetteer.jaroWinkler(it, key) >= NAME_REPLY_MATCH) }
+        }
     }
 
     /**
