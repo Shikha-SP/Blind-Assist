@@ -26,7 +26,7 @@ class GeminiHelpersTest {
     fun `strips markdown so replies sound right`() {
         assertEquals(
             "An apple is a fruit. It grows on trees.",
-            SpeechText.clean("**An apple** is a fruit.\n\nIt grows on *trees*."),
+            SpeechText.clean("**An apple** is a fruit.\n\nIt grows on *trees*.")
         )
         assertEquals("Red apples green apples", SpeechText.clean("- Red apples\n- green apples"))
         assertEquals("See Wikipedia for more.", SpeechText.clean("See [Wikipedia](https://en.wikipedia.org) for more."))

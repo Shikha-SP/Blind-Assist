@@ -32,15 +32,15 @@ class NearbyTest {
             pharmacy,
             listOf(
                 NearbyPlace("Sunrise Pharmacy", 27.7, 85.3, 120.0, "on your left"),
-                NearbyPlace(null, 27.7, 85.3, 300.0, null),
+                NearbyPlace(null, 27.7, 85.3, 300.0, null)
             ),
             formatDistance = { "${it.toInt()} meters" },
-            radiusMeters = 1500,
+            radiusMeters = 1500
         )
         assertEquals(
             "The nearest pharmacy is Sunrise Pharmacy, 120 meters away, on your left. " +
                 "There's also another, 300 meters away. Shall I take you to Sunrise Pharmacy?",
-            text,
+            text
         )
     }
 

@@ -12,7 +12,7 @@ class EmergencyMessageTest {
         assertEquals(
             "Netra emergency: I need help. I'm near Naxal. My location: " +
                 "https://maps.google.com/?q=27.71923,85.33116 (accurate to about 15 m). Sent automatically by Netra.",
-            text,
+            text
         )
     }
 

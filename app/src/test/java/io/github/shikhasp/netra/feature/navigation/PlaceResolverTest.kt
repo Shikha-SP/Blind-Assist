@@ -90,7 +90,7 @@ class PlaceResolverTest {
     @Test
     fun `a suggestion is tried when nothing is found, and still confirmed`() = runBlocking {
         val resolver = PlaceResolver(
-            suggest = { listOf(PlaceHint(name = "Thamel", area = null, search = "Thamel")) },
+            suggest = { listOf(PlaceHint(name = "Thamel", area = null, search = "Thamel")) }
         ) { query, _ -> if (query.equals("thamel", ignoreCase = true)) listOf(thamel) else emptyList() }
         val result = resolver.resolve(listOf("tamil chowk"), here) as PlaceResolution.Found
         assertEquals(thamel, result.place)
@@ -100,7 +100,10 @@ class PlaceResolverTest {
     @Test
     fun `no suggestions are asked for when the name was heard clearly`() = runBlocking {
         var asked = false
-        val resolver = PlaceResolver(suggest = { asked = true; null }) { query, _ ->
+        val resolver = PlaceResolver(suggest = {
+            asked = true
+            null
+        }) { query, _ ->
             if (query.equals("thamel", ignoreCase = true)) listOf(thamel) else emptyList()
         }
         resolver.resolve(listOf("Thamel"), here)

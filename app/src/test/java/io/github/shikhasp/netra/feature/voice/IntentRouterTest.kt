@@ -217,7 +217,7 @@ class IntentRouterTest {
     }
 
     @Test
-    fun `no, I meant ... while confirming is a new destination`() {
+    fun `no, I meant X while confirming is a new destination`() {
         val routed = IntentRouter.route("no I meant Balaji bhatteni", confirming)
         assertEquals(VoiceIntent.NAVIGATE, routed.intent)
         // The place part is passed on as heard; Gazetteer reads "Balaji" as Balaju.

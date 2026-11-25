@@ -45,7 +45,7 @@ class SmallTalkTest {
             "what is an apple",
             "good",
             "okay",
-            "what can you do",
+            "what can you do"
         ).forEach { assertNull(it, SmallTalk.reply(it)) }
     }
 }
