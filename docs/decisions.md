@@ -95,6 +95,12 @@ final report).
   right one is good. Two contacts called Biru always means asking.
 * **A microphone that opened by itself always asks first,** since it may
   have heard the room. Only a pressed "call …" calls without asking.
+* **A missed "yes" asks again.** Short answers are the ones the recognizer
+  most often returns nothing for, so "did you mean Mamu? Say yes or no" is
+  repeated rather than the call dropped. An exact name ("Mamu") is well
+  ahead of a relation word for it (a contact saved as "Mummy"), and the
+  emergency contact replaces their own phonebook entry, so one person saved
+  twice isn't offered as two choices.
 * **"Ring road" isn't a call.** If nobody matches after "phone", "ring" or
   "dial", the words go through the normal understanding instead; only
   "call" says "couldn't find". Only the recognizer's best guess decides

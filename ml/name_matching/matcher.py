@@ -30,7 +30,7 @@ RELATIONS = [
 ]
 
 HONORIFIC_PENALTY = 0.98  # "Biru" said for "Biru Dai": nearly as good as all of it
-RELATION_PENALTY = 0.97  # "mom" said for a contact saved as "Aama"
+RELATION_PENALTY = 0.92  # "mom" said for a contact saved as "Aama": clearly behind an exact name
 SPAN_PENALTY = 0.1  # per heard word left out of the match
 
 

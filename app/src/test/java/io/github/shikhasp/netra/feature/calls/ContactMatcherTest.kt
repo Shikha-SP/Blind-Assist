@@ -13,8 +13,7 @@ class ContactMatcherTest {
     private val sita = PhoneContact("Sita Gurung", "9841000006")
     private val book = listOf(biruShrestha, biruThapa, aama, gitaDidi, shyam, sita)
 
-    private fun match(vararg heard: String, contacts: List<PhoneContact> = book) =
-        ContactMatcher.match(listOf(heard.toList()), contacts)
+    private fun match(vararg heard: String, contacts: List<PhoneContact> = book) = ContactMatcher.match(listOf(heard.toList()), contacts)
 
     @Test
     fun `calls straight away when one contact clearly matches`() {
@@ -44,6 +43,14 @@ class ContactMatcherTest {
         assertTrue(result is CallMatch.Call || result is CallMatch.Ask)
         val first = if (result is CallMatch.Call) result.contact else (result as CallMatch.Ask).choices.first()
         assertEquals(aama, first)
+    }
+
+    @Test
+    fun `the exact name said beats a relation word for it`() {
+        val mamu = PhoneContact("Mamu", "9841000007")
+        val mummy = PhoneContact("Mummy", "9841000008")
+        assertEquals(CallMatch.Call(mamu), match("mamu", contacts = listOf(mamu, mummy, shyam)))
+        assertEquals(CallMatch.Call(aama), match("mom", contacts = listOf(aama, shyam)))
     }
 
     @Test

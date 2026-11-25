@@ -936,7 +936,14 @@ class NetraController(
         if (failedAttempts >= MAX_FAILED_ATTEMPTS) {
             failedAttempts = 0
             awaiting = Awaiting.NOTHING
+            pendingCalls = emptyList()
             say("$message I'm having trouble hearing you. ${talkHint()}")
+            return
+        }
+        // Still waiting for yes or no to "did you mean Mamu?": ask again,
+        // rather than drop the call and leave the user to start over.
+        if (pendingCalls.isNotEmpty()) {
+            confirmCall(pendingCalls, lead = "$message ")
             return
         }
         when (awaiting) {
@@ -1526,8 +1533,15 @@ class NetraController(
         scope.launch {
             val canRead = phoneContacts.hasPermission()
             val saved = withContext(Dispatchers.IO) { phoneContacts.load() }
-            // The emergency contact can be called by name even without access to the rest.
-            val contacts = saved + listOfNotNull(emergencyContact?.let { PhoneContact(it.name, it.number) })
+            // The emergency contact can be called by name even without access to
+            // the rest, and replaces their own phonebook entry: the same person
+            // saved with a second number must not become "Mamu or Mamu?".
+            val emergency = emergencyContact?.let { PhoneContact(it.name, it.number) }
+            val contacts = if (emergency == null) {
+                saved
+            } else {
+                listOf(emergency) + saved.filterNot { it.name.equals(emergency.name, ignoreCase = true) }
+            }
             val match = withContext(Dispatchers.Default) { ContactMatcher.match(command.alternatives, contacts) }
             Log.d(TAG, "call: heard ${command.alternatives} -> $match")
             when {
@@ -1556,14 +1570,21 @@ class NetraController(
     }
 
     /** "Did you mean Biru Thapa?", then listens for yes or no. */
-    private fun confirmCall(choices: List<PhoneContact>, prefix: String = "Did you mean") {
+    private fun confirmCall(choices: List<PhoneContact>, prefix: String = "Did you mean", lead: String = "") {
         pendingCalls = choices
-        say("$prefix ${choices.first().name}?") {
+        say("$lead$prefix ${spokenName(choices.first(), choices)}? Say yes or no.") {
             scope.launch {
                 delay(MIC_SETTLE_MS)
                 if (!tts.isSpeaking && pendingCalls.isNotEmpty()) startListening(fromPress = false)
             }
         }
+    }
+
+    /** The name, plus the end of the number when two choices have the same name. */
+    private fun spokenName(contact: PhoneContact, among: List<PhoneContact>): String {
+        if (among.count { it.name.equals(contact.name, ignoreCase = true) } < 2) return contact.name
+        val ending = contact.number.filter { it.isDigit() }.takeLast(3).toList().joinToString(" ")
+        return "${contact.name}, the number ending $ending"
     }
 
     /** True if [candidates] answered "did you mean …?"; anything else is a new request. */
@@ -1602,6 +1623,7 @@ class NetraController(
     /** Phones [contact]: straight away with permission, otherwise via the dialler. */
     private fun placeCall(contact: PhoneContact) {
         pendingCalls = emptyList()
+        failedAttempts = 0
         if (isListening && !listeningFromPress) cancelListening()
         val canCall = hasPermission(Manifest.permission.CALL_PHONE)
         val intent = Intent(if (canCall) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.fromParts("tel", contact.number, null))
@@ -2252,7 +2274,6 @@ class NetraController(
 
         /** How long to wait for a GPS fix before sending without one. */
         private const val EMERGENCY_FIX_TIMEOUT_MS = 8_000L
-
 
         private val CANCEL_INTENTS = setOf(VoiceIntent.HOME, VoiceIntent.STOP_NAVIGATION, VoiceIntent.CONFIRM_NO)
         private val CANCEL_WORDS = setOf("cancel", "stop", "no", "dont", "wait", "abort")
