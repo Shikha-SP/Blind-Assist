@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Makes Netra selectable as the phone's digital assistant app; see feature/assist. -->
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:recognitionService="io.github.shikhasp.netra.feature.assist.NetraRecognitionService"
+    android:sessionService="io.github.shikhasp.netra.feature.assist.NetraAssistSessionService"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="false" />

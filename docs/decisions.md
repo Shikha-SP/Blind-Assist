@@ -61,6 +61,25 @@ final report).
 * **Picking the emergency contact** uses the system contact picker, which
   hands Netra only the one number chosen.
 
+## 2026-11 · Opening Netra without finding it on the screen
+
+* **"Hey Google" can't be borrowed.** The always-on detector belongs to the
+  Google app; Android gives no other app that trigger. A wake word of
+  Netra's own would mean the microphone on in the background all day, a
+  permanent notification, and Android 14's limits on starting it.
+* **Netra can be the phone's digital assistant app instead.** It declares a
+  VoiceInteractionService, so it appears in Android's list next to Gemini.
+  Chosen there, holding the power button (or the phone's assist gesture)
+  opens Netra, which says "Yes?" and listens. Switching back to Gemini is
+  the same setting, any time; Settings in Netra links to it. Until then,
+  "Hey Google, open Netra" works and Netra starts listening on its own.
+* **Netra's recognizer is chosen explicitly.** Android insists an assistant
+  names a speech recognition service and makes it the default, so Netra's
+  placeholder would otherwise be what Netra itself listens with. The
+  recognizer asks for the phone's real one (normally Google's) by name.
+* **Not from the lock screen, for now.** It would open calling and contacts
+  to anyone holding the phone.
+
 ## 2026-11 · Landmarks nearby and saved places
 
 * **"What's nearby?"** lists the five closest named places within 150 m,

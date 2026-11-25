@@ -11,6 +11,7 @@ While smart canes and other assistive technologies exist, they can be expensive 
 ## Key Features
 
 - **Made for every level of sight** — most visually impaired people have some vision, so nothing is assumed. Visual and audio can each be turned on or off, with three colour themes (light, dark, yellow on black), text from 85 % to 200 %, bold text, bigger buttons and an optional camera picture. A short first-run setup asks once, read aloud step by step.
+- **Opens with the power button** — Netra can be chosen as the phone's digital assistant app, so holding the power button opens it already listening. Switch back to Gemini any time.
 - **Voice-first control** — hold anywhere on the screen to talk, or use the Talk to Netra bar, which also works with TalkBack. Everything that can be said can also be tapped, and the reverse.
 - **Walking navigation** — keeps going with the phone locked in a pocket. OpenStreetMap routing with compass-aware guidance ("the turn is on your right"), pedestrian-scale callouts and off-route detection against the real road geometry. Destinations can be spoken or typed.
 - **Answers questions** — spoken or typed, as a conversation. Google Gemini when online, with Wikipedia and the on-device rules as the offline fallback. Only text is sent, never audio, and it can be switched off.

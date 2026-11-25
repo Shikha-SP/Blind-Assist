@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) handleAssist(intent)
 
         org.osmdroid.config.Configuration.getInstance().userAgentValue = "Netra/1.0 ($packageName)"
 
@@ -98,6 +99,16 @@ class MainActivity : ComponentActivity() {
                 NetraApp(netra = netra, screenReaderOn = screenReaderOn)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleAssist(intent)
+    }
+
+    /** Opened by the phone's assist gesture, with Netra as the assistant: listen straight away. */
+    private fun handleAssist(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_ASSIST, false) == true) netraViewModel.controller.onAssistRequested()
     }
 
     override fun onStart() {
@@ -145,6 +156,11 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val DEBUG_SAY_ACTION = "io.github.shikhasp.netra.DEBUG_SAY"
+    }
+
+    companion object {
+        /** Set when the phone's assist gesture opened Netra (see feature/assist). */
+        const val EXTRA_ASSIST = "io.github.shikhasp.netra.ASSIST"
     }
 }
 
@@ -365,6 +381,8 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
                     onDeleteSavedPlace = netra::removeSavedPlace,
                     landmarkCallouts = netra.landmarkCallouts,
                     onLandmarkCalloutsChange = netra::applyLandmarkCallouts,
+                    isPhoneAssistant = remember(permissionsVersion) { netra.isPhoneAssistant() },
+                    onChooseAssistant = netra::openAssistantSettings,
                     emergencyContact = netra.emergencyContact,
                     onPickEmergencyContact = netra::pickEmergencyContact,
                     onRemoveEmergencyContact = netra::removeEmergencyContact,

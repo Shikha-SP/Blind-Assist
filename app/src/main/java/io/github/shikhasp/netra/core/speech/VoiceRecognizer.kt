@@ -1,12 +1,15 @@
 package io.github.shikhasp.netra.core.speech
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.speech.RecognitionListener
+import android.speech.RecognitionService
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.telephony.TelephonyManager
@@ -66,9 +69,36 @@ class VoiceRecognizer(
             return
         }
         speechRecognizer?.destroy()
-        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context.applicationContext).apply {
+        val service = recognitionService()
+        Log.d(TAG, "Recognition service: ${service?.flattenToShortString() ?: "default"}")
+        speechRecognizer = (
+            service?.let { SpeechRecognizer.createSpeechRecognizer(context.applicationContext, it) }
+                ?: SpeechRecognizer.createSpeechRecognizer(context.applicationContext)
+            ).apply {
             setRecognitionListener(this@VoiceRecognizer)
         }
+    }
+
+    /**
+     * The phone's speech recognizer. Asked for explicitly because, with Netra
+     * chosen as the phone's assistant, Android makes Netra's own placeholder
+     * the default (see feature/assist), and it recognizes nothing.
+     */
+    private fun recognitionService(): ComponentName? {
+        val services = context.packageManager
+            .queryIntentServices(Intent(RecognitionService.SERVICE_INTERFACE), 0)
+            .map { ComponentName(it.serviceInfo.packageName, it.serviceInfo.name) }
+            .filter { it.packageName != context.packageName }
+        if (services.isEmpty()) return null
+        val default = try {
+            Settings.Secure.getString(context.contentResolver, "voice_recognition_service")
+                ?.let(ComponentName::unflattenFromString)
+        } catch (e: SecurityException) {
+            null
+        }
+        return services.firstOrNull { it == default }
+            ?: services.firstOrNull { it.packageName == GOOGLE_APP }
+            ?: services.first()
     }
 
     /** Phrases the current session should favour; see [startListening]. */
@@ -323,6 +353,7 @@ class VoiceRecognizer(
 
     private companion object {
         const val TAG = "VoiceRecognizer"
+        const val GOOGLE_APP = "com.google.android.googlequicksearchbox"
 
         /** Gap between cancel() and the next startListening(); see [restart]. */
         const val RESTART_DELAY_MS = 250L

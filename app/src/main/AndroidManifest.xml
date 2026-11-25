@@ -57,6 +57,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.Netra"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -70,6 +71,34 @@
             android:name=".feature.navigation.NavigationService"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- Netra as the phone's digital assistant app: the assist gesture
+             (holding the power button) opens it listening. Chosen, and
+             changed back to Gemini, in Android's settings. -->
+        <service
+            android:name=".feature.assist.NetraAssistService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/netra_voice_interaction" />
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".feature.assist.NetraAssistSessionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+        <service
+            android:name=".feature.assist.NetraRecognitionService"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

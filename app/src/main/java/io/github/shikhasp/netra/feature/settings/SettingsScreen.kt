@@ -75,6 +75,8 @@ fun SettingsScreen(
     onDeleteSavedPlace: (SavedPlace) -> Unit,
     landmarkCallouts: Boolean,
     onLandmarkCalloutsChange: (Boolean) -> Unit,
+    isPhoneAssistant: Boolean,
+    onChooseAssistant: () -> Unit,
     emergencyContact: EmergencyContact?,
     onPickEmergencyContact: () -> Unit,
     onRemoveEmergencyContact: () -> Unit,
@@ -270,6 +272,20 @@ fun SettingsScreen(
                 title = "Open Android settings",
                 subtitle = "If a permission can't be allowed from here",
                 onClick = onOpenAppSettings
+            )
+        }
+
+        SettingsGroup("Opening Netra") {
+            ActionRow(
+                title = "Netra as your phone's assistant",
+                subtitle = if (isPhoneAssistant) {
+                    "On. Hold the power button to talk to Netra. Tap to switch back to Gemini."
+                } else {
+                    "Hold the power button to open Netra, listening. Tap to choose it in Android's settings; " +
+                        "you can switch back to Gemini any time."
+                },
+                trailing = if (isPhoneAssistant) "Change" else "Set up",
+                onClick = onChooseAssistant
             )
         }
 

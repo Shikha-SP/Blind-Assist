@@ -1,6 +1,7 @@
 package io.github.shikhasp.netra
 
 import android.Manifest
+import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -243,6 +244,55 @@ class NetraController(
     /** Tells Gemini who "call ..." can mean, so it never claims Netra can't call. */
     private fun shareContactWithGemini() {
         gemini.emergencyContactName = emergencyContact?.name
+    }
+
+    private var assistRequested = false
+
+    /**
+     * The phone's assist gesture (holding the power button) with Netra as the
+     * digital assistant app: listen straight away.
+     */
+    fun onAssistRequested() {
+        if (!started) {
+            // Not running yet: greet() answers with "Yes?" instead of the welcome.
+            assistRequested = true
+            return
+        }
+        if (onboardingStep != null || isListening) return
+        say("Yes?", show = false) { if (hasMic()) startListening(fromPress = false) }
+    }
+
+    /** True when Netra is the phone's digital assistant app (Android 10 and later). */
+    fun isPhoneAssistant(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+        app.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true
+
+    /**
+     * Android's page for choosing the digital assistant app. Apps can't make
+     * themselves the assistant; the user picks Netra (or Gemini again) there.
+     */
+    fun openAssistantSettings() {
+        val explain = if (isPhoneAssistant()) {
+            "To go back to Gemini, choose it as the digital assistant app on the next screen."
+        } else {
+            "On the next screen, choose Netra as the digital assistant app. Then hold the power button to talk to Netra. " +
+                "You can switch back to Gemini there any time."
+        }
+        say(explain) {
+            val intents = listOf(
+                Intent(Settings.ACTION_VOICE_INPUT_SETTINGS),
+                Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
+                Intent(Settings.ACTION_SETTINGS)
+            )
+            val opened = intents.any { intent ->
+                try {
+                    app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    true
+                } catch (e: ActivityNotFoundException) {
+                    false
+                }
+            }
+            if (!opened) say("I couldn't open Android settings on this phone.")
+        }
     }
 
     /** Opens the contact picker; set by the activity. */
@@ -489,6 +539,15 @@ class NetraController(
     private fun greet() {
         if (onboardingStep != null) {
             speakOnboardingStep()
+            return
+        }
+        // Opened with the assist gesture: the user wants to talk, not hear the welcome.
+        if (assistRequested) {
+            assistRequested = false
+            say("Yes?", show = false) {
+                val dialogShown = requestMissingPermissions()
+                if (!dialogShown && hasMic()) startListening(fromPress = false)
+            }
             return
         }
         tts.speakGreeting(talkHint()) {
