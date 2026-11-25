@@ -251,7 +251,9 @@ class GeminiAssistant(
                             while (true) {
                                 val line = reader.readLine() ?: break
                                 if (!line.startsWith("data:")) continue
-                                val delta = textOf(JSONObject(line.removePrefix("data:").trim())) ?: continue
+                                // Not trimmed: a piece often starts with the space
+                                // between two words ("is" + " a country").
+                                val delta = textOf(JSONObject(line.removePrefix("data:").trim()), trim = false) ?: continue
                                 received.append(delta)
                                 onDelta(delta)
                             }
@@ -288,7 +290,7 @@ class GeminiAssistant(
     }
 
     /** The reply text, leaving out any "thought" parts. */
-    private fun textOf(response: JSONObject): String? {
+    private fun textOf(response: JSONObject, trim: Boolean = true): String? {
         val parts = response.optJSONArray("candidates")
             ?.optJSONObject(0)
             ?.optJSONObject("content")
@@ -300,7 +302,7 @@ class GeminiAssistant(
                 append(part.optString("text"))
             }
         }
-        return text.trim().takeIf { it.isNotEmpty() }
+        return (if (trim) text.trim() else text).takeIf { it.isNotEmpty() }
     }
 
     private companion object {
