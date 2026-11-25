@@ -36,6 +36,7 @@ import io.github.shikhasp.netra.feature.assistant.ChatTurn
 import io.github.shikhasp.netra.feature.assistant.CommandProcessor
 import io.github.shikhasp.netra.feature.assistant.FunctionGemmaManager
 import io.github.shikhasp.netra.feature.assistant.GeminiAssistant
+import io.github.shikhasp.netra.feature.emergency.CallRequest
 import io.github.shikhasp.netra.feature.emergency.EmergencyContact
 import io.github.shikhasp.netra.feature.emergency.EmergencyMessage
 import io.github.shikhasp.netra.feature.emergency.EmergencyState
@@ -210,6 +211,11 @@ class NetraController(
         isInForeground = visible
     }
 
+    /** Tells Gemini who "call ..." can mean, so it never claims Netra can't call. */
+    private fun shareContactWithGemini() {
+        gemini.emergencyContactName = emergencyContact?.name
+    }
+
     /** Opens the contact picker; set by the activity. */
     var onPickContact: (() -> Unit)? = null
 
@@ -367,6 +373,7 @@ class NetraController(
 
     fun start() {
         started = true
+        shareContactWithGemini()
         recognizer = VoiceRecognizer(
             context = app,
             onResult = { candidates ->
@@ -843,6 +850,8 @@ class NetraController(
             VoiceIntent.PHONE_STATUS -> tellPhoneStatus(routed.destination.orEmpty(), routed.transcript)
 
             VoiceIntent.NEW_CONVERSATION -> newConversation()
+
+            VoiceIntent.CALL_CONTACT -> callEmergencyContact()
 
             VoiceIntent.WEATHER -> tellWeather(routed.transcript.ifBlank { "What's the weather?" })
 
@@ -1403,6 +1412,7 @@ class NetraController(
         prefs.emergencyName = contact.name
         prefs.emergencyNumber = contact.number
         emergencyContact = contact
+        shareContactWithGemini()
         say("${contact.name} is your emergency contact. Say I need help at any time, and I'll text them where you are.")
         // Asked now, while it's obvious why, rather than in an emergency.
         requestPermissions(arrayOf(Manifest.permission.SEND_SMS, Manifest.permission.CALL_PHONE))
@@ -1412,6 +1422,7 @@ class NetraController(
         prefs.emergencyName = null
         prefs.emergencyNumber = null
         emergencyContact = null
+        shareContactWithGemini()
         say("Emergency contact removed.", show = false)
     }
 
@@ -1500,20 +1511,11 @@ class NetraController(
      * "call Biru" or "call my emergency contact" at any time.
      */
     private fun isCallRequest(candidates: List<String>): Boolean {
-        val contact = emergencyContact ?: return false
         val afterHelp = emergencyState is EmergencyState.Sent || emergencyState is EmergencyState.Failed
-        val nameWords = IntentRouter.tokenize(contact.name).filter { it.length > 1 }.toSet()
-        return candidates.any { candidate ->
-            val words = IntentRouter.tokenize(candidate)
-            val asksToCall = words.any { it in CALL_WORDS }
-            when {
-                afterHelp -> asksToCall || words == listOf("yes") || words == listOf("yes", "please")
-                !asksToCall || words.size > MAX_CALL_WORDS -> false
-                else -> words.any { it in nameWords } || "emergency" in words
-            }
-        }
+        val result = CallRequest.matches(candidates, emergencyContact?.name, afterHelp)
+        if (result) Log.d(TAG, "call request: $candidates")
+        return result
     }
-
 
     private suspend fun sendEmergency(contact: EmergencyContact) {
         emergencyState = EmergencyState.Sending
@@ -2129,8 +2131,6 @@ class NetraController(
         /** How long to wait for a GPS fix before sending without one. */
         private const val EMERGENCY_FIX_TIMEOUT_MS = 8_000L
 
-        private val CALL_WORDS = setOf("call", "phone", "ring", "dial")
-        private const val MAX_CALL_WORDS = 6
 
         private val CANCEL_INTENTS = setOf(VoiceIntent.HOME, VoiceIntent.STOP_NAVIGATION, VoiceIntent.CONFIRM_NO)
         private val CANCEL_WORDS = setOf("cancel", "stop", "no", "dont", "wait", "abort")

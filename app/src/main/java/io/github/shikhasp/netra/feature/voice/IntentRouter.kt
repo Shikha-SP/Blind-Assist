@@ -70,6 +70,9 @@ enum class VoiceIntent {
     /** "Start a new conversation": clears Ask Netra and what Gemini remembers. */
     NEW_CONVERSATION,
 
+    /** Phone the emergency contact. */
+    CALL_CONTACT,
+
     /** Nothing matched confidently. */
     UNKNOWN,
 }
@@ -689,7 +692,13 @@ object IntentRouter {
     )
 
     private val EMERGENCY_PHRASES = phrases(
-        "emergency", "sos", "i need help", "send help", "call for help", "get help", "help help",
+        "emergency",
+        "sos",
+        "i need help",
+        "send help",
+        "call for help",
+        "get help",
+        "help help",
         "i am in danger"
     )
 

@@ -58,7 +58,11 @@ final report).
   I'll phone them" and listens; "call", "phone them" or "yes" places the
   call directly (with the call permission), so nobody has to find a button.
   "Call Biru" or "call my emergency contact" works at any time, checked
-  before anything else so it never waits on Gemini.
+  before anything else so it never waits on Gemini. The name is matched by
+  sound (the same phonetic key as place names), because the recognizer
+  rarely spells a Nepali name the way it was saved: "call Viru" still calls
+  Biru. Gemini is also told who the contact is and has a `call_contact`
+  action, so it never answers "I can't make phone calls".
 * **Contacts stay private:** the system contact picker hands Netra only the
   one number chosen, with no access to the rest of the address book.
 * **Not a replacement for emergency services.** The text says it was sent
