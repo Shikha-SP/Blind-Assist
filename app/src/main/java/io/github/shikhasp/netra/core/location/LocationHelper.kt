@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.FusedLocationProviderClient
@@ -85,6 +86,9 @@ class LocationHelper(private val context: Context) {
         /** A fix this stale or this vague should not be used to start a route. */
         private const val MAX_FIX_AGE_MS = 2 * 60 * 1000L
         private const val MAX_USABLE_ACCURACY_M = 100f
+
+        /** A fix older than this isn't where the user is now. */
+        private const val RECENT_FIX_MS = 10_000L
 
         fun isUsable(location: Location?): Boolean {
             if (location == null) return false
@@ -226,6 +230,54 @@ class LocationHelper(private val context: Context) {
             }
         }
     }
+
+    /**
+     * The most accurate fix the GPS can give within [timeoutMs]: returns as soon
+     * as one is within [targetAccuracyM], otherwise the best seen by the
+     * timeout. For "where am I?" and emergencies, where the cheap background
+     * fix (often 50–100 m out, from Wi-Fi and cell towers) isn't good enough.
+     */
+    suspend fun awaitPreciseFix(targetAccuracyM: Float, timeoutMs: Long): Location? {
+        if (!hasLocationPermission(context)) return null
+        val recent = lastKnown?.takeIf { ageMs(it) < RECENT_FIX_MS }
+        if (recent != null && recent.hasAccuracy() && recent.accuracy <= targetAccuracyM) return recent
+        var best: Location? = recent
+        val precise = withTimeoutOrNull(timeoutMs) {
+            suspendCancellableCoroutine { cont ->
+                val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L)
+                    .setMinUpdateIntervalMillis(500L)
+                    .setWaitForAccurateLocation(true)
+                    .build()
+                val callback = object : LocationCallback() {
+                    override fun onLocationResult(result: LocationResult) {
+                        val loc = result.lastLocation ?: return
+                        lastKnown = loc
+                        if (isMoreAccurate(loc, best)) best = loc
+                        if (loc.hasAccuracy() && loc.accuracy <= targetAccuracyM) {
+                            fusedLocationClient.removeLocationUpdates(this)
+                            if (cont.isActive) cont.resume(loc)
+                        }
+                    }
+                }
+                cont.invokeOnCancellation { fusedLocationClient.removeLocationUpdates(callback) }
+                try {
+                    fusedLocationClient.requestLocationUpdates(request, callback, Looper.getMainLooper())
+                } catch (e: SecurityException) {
+                    Log.e(TAG, "SecurityException awaiting a precise fix", e)
+                    if (cont.isActive) cont.resume(null)
+                }
+            }
+        }
+        return (precise ?: best).also { Log.d(TAG, "Precise fix: accuracy=${it?.accuracy}") }
+    }
+
+    private fun isMoreAccurate(candidate: Location, current: Location?): Boolean {
+        if (current == null) return true
+        if (!candidate.hasAccuracy()) return false
+        return !current.hasAccuracy() || candidate.accuracy < current.accuracy
+    }
+
+    private fun ageMs(location: Location): Long = (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000
 
     private fun requestSingleUpdate(onLocationReceived: (Location?) -> Unit) {
         if (!hasLocationPermission(context)) {

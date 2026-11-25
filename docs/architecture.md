@@ -41,6 +41,7 @@ feature/               One package per thing the user can do.
                        NameFeatures, PhoneContacts ("call Biru")
   nearby/              NearbyCategories, NearbySearch (Overpass), NearbyAnswer ("pharmacy near me")
   weather/             WeatherService (Open-Meteo), WeatherReport
+  whereami/            WhereAmIAnswer, SurroundingsSearch (Overpass) ("where am I?")
   voice/               IntentRouter (rule-based command understanding), QuestionParser, EchoFilter
   assistant/           CommandProcessor, FunctionGemmaManager (on-device LLM), Wikipedia, AnswerScreen
   navigation/          NavigationEngine, NavigationState, RoutingManager, RouteModels,

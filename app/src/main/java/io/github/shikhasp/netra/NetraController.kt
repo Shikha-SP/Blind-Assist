@@ -65,6 +65,8 @@ import io.github.shikhasp.netra.feature.nearby.NearbyPlace
 import io.github.shikhasp.netra.feature.nearby.NearbySearch
 import io.github.shikhasp.netra.feature.onboarding.OnboardingStep
 import io.github.shikhasp.netra.feature.voice.Awaiting
+import io.github.shikhasp.netra.feature.whereami.SurroundingsSearch
+import io.github.shikhasp.netra.feature.whereami.WhereAmIAnswer
 import io.github.shikhasp.netra.feature.voice.EchoFilter
 import io.github.shikhasp.netra.feature.voice.IntentRouter
 import io.github.shikhasp.netra.feature.voice.RoutedIntent
@@ -78,6 +80,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -972,31 +975,65 @@ class NetraController(
         say("Speaking at ${(next * 100).toInt()} percent.")
     }
 
+    private var whereAmIJob: Job? = null
+
+    /**
+     * "Where am I?": a fresh, precise GPS fix (not the cheap background one),
+     * then the street or corner, the nearest landmarks with distance and
+     * direction, the neighbourhood, and how accurate it is.
+     */
     private fun answerWhereAmI() {
-        val place = nearbyPlaceName
-        val location = currentLocation
         when {
-            place != null -> {
-                val accuracy = location?.takeIf { it.hasAccuracy() }?.accuracy
-                val precision = if (accuracy != null && accuracy > 30f) " That's approximate." else ""
-                say("You're near $place.$precision")
-            }
-
-            location != null -> {
-                say("I have your position but no address yet. Let me look it up.")
-                locationHelper.getReadableAddress(location) { address ->
-                    nearbyPlaceName = address
-                    say("You're near $address.")
-                }
-            }
-
             !LocationHelper.hasLocationPermission(app) ->
                 say("I need location access to tell you where you are.") {
                     requestPermission(Manifest.permission.ACCESS_FINE_LOCATION)
                 }
 
-            else -> say("I don't have your position yet. Give me a moment outdoors.")
+            // Android lets people allow only "approximate" location, which can
+            // be hundreds of metres out: useless for someone who can't look around.
+            !LocationHelper.hasPreciseLocationPermission(app) ->
+                say(
+                    "Netra only has your approximate location, which can be hundreds of metres out. " +
+                        "Please allow precise location on the next screen."
+                ) { requestPermission(Manifest.permission.ACCESS_FINE_LOCATION) }
+
+            !LocationHelper.isLocationEnabled(app) ->
+                say("Location is switched off on your phone. Turn it on in quick settings, then ask again.")
+
+            else -> {
+                whereAmIJob?.cancel()
+                whereAmIJob = scope.launch { describeWhereIAm() }
+            }
         }
+    }
+
+    private suspend fun describeWhereIAm() {
+        // Only mentioned if the GPS is slow, which it is indoors or just after unlocking.
+        val slow = scope.launch {
+            delay(WHERE_SLOW_MS)
+            say("Getting a precise fix.")
+        }
+        val fix = locationHelper.awaitPreciseFix(PRECISE_ACCURACY_M, WHERE_FIX_TIMEOUT_MS)
+        slow.cancel()
+        if (fix == null) {
+            say("I can't get your position. Step outside or near a window, then ask again.")
+            return
+        }
+        currentLocation = fix
+        val here = LatLon(fix.latitude, fix.longitude)
+        val accuracy = fix.takeIf { it.hasAccuracy() }?.accuracy
+        val surroundings = SurroundingsSearch.around(here)
+        if (surroundings == null) {
+            // Offline: the phone's own address lookup is better than nothing.
+            locationHelper.getReadableAddress(fix) { address ->
+                val note = accuracy?.let { " Accurate to within ${SpokenUnits.formatDistance(it.toDouble())}." }.orEmpty()
+                say("You're near $address.$note I couldn't reach the map for street details.")
+            }
+            return
+        }
+        val answer = WhereAmIAnswer.describe(here, accuracy, heading.heading(), surroundings, SpokenUnits::formatDistance)
+        Log.d(TAG, "where am I: $answer")
+        say(answer)
     }
 
     private fun answerQuestion(question: String) {
@@ -1487,6 +1524,10 @@ class NetraController(
         haptics.error()
         emergencyJob?.cancel()
         emergencyJob = scope.launch {
+            // The countdown doubles as time for the GPS to get a precise fix.
+            val fix = async {
+                locationHelper.awaitPreciseFix(PRECISE_ACCURACY_M, EMERGENCY_COUNTDOWN_S * 1_000L + EMERGENCY_FIX_EXTRA_MS)
+            }
             emergencyState = EmergencyState.Countdown(EMERGENCY_COUNTDOWN_S)
             say("Sending your location to ${contact.name} in $EMERGENCY_COUNTDOWN_S seconds. Say cancel to stop.") {
                 if (hasMic() && emergencyState is EmergencyState.Countdown) startListening(fromPress = false)
@@ -1496,7 +1537,7 @@ class NetraController(
                 haptics.micOpen()
                 delay(1_000)
             }
-            sendEmergency(contact)
+            sendEmergency(contact, fix.await())
         }
     }
 
@@ -1677,10 +1718,14 @@ class NetraController(
     /** Just after a help message, when "yes" or "call them" means the emergency contact. */
     private fun afterHelp() = emergencyState is EmergencyState.Sent || emergencyState is EmergencyState.Failed
 
-    private suspend fun sendEmergency(contact: EmergencyContact) {
+    private suspend fun sendEmergency(contact: EmergencyContact, preciseFix: Location? = null) {
         emergencyState = EmergencyState.Sending
         if (isListening && !listeningFromPress) cancelListening()
-        val here = currentLocation ?: if (LocationHelper.hasLocationPermission(app)) {
+        // Whichever fix is more accurate: the one taken during the countdown,
+        // or the last one from walking a route.
+        val known = listOfNotNull(preciseFix, currentLocation)
+            .minByOrNull { if (it.hasAccuracy()) it.accuracy else Float.MAX_VALUE }
+        val here = known ?: if (LocationHelper.hasLocationPermission(app)) {
             locationHelper.awaitFix(timeoutMs = EMERGENCY_FIX_TIMEOUT_MS)
         } else {
             null
@@ -2163,6 +2208,9 @@ class NetraController(
         return true
     }
 
+    /** Precise, not only approximate, location; see [answerWhereAmI]. */
+    fun hasPreciseLocation(): Boolean = LocationHelper.hasPreciseLocationPermission(app)
+
     fun hasPermission(permission: String): Boolean {
         val granted = { p: String -> ContextCompat.checkSelfPermission(app, p) == PackageManager.PERMISSION_GRANTED }
         return if (permission == Manifest.permission.ACCESS_FINE_LOCATION) {
@@ -2291,6 +2339,14 @@ class NetraController(
 
         /** How long to wait for a GPS fix before sending without one. */
         private const val EMERGENCY_FIX_TIMEOUT_MS = 8_000L
+
+        /** How long past the countdown to keep waiting for a precise fix. */
+        private const val EMERGENCY_FIX_EXTRA_MS = 3_000L
+
+        /** A fix this good is precise enough to name the street and corner. */
+        private const val PRECISE_ACCURACY_M = 12f
+        private const val WHERE_FIX_TIMEOUT_MS = 10_000L
+        private const val WHERE_SLOW_MS = 2_000L
 
         private val CANCEL_INTENTS = setOf(VoiceIntent.HOME, VoiceIntent.STOP_NAVIGATION, VoiceIntent.CONFIRM_NO)
         private val CANCEL_WORDS = setOf("cancel", "stop", "no", "dont", "wait", "abort")

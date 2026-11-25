@@ -370,7 +370,14 @@ private fun permissionItems(netra: NetraController): List<PermissionItem> {
     )
     return listOf(
         item("Microphone", "Netra can't hear you without it.", Manifest.permission.RECORD_AUDIO),
-        item("Location", "Needed for directions and Where am I.", Manifest.permission.ACCESS_FINE_LOCATION),
+        item("Location", "Needed for directions and Where am I.", Manifest.permission.ACCESS_FINE_LOCATION).let { location ->
+            // Allowed as "approximate" only, it can be hundreds of metres out.
+            if (location.granted && !netra.hasPreciseLocation()) {
+                location.copy(purpose = "Only approximate location is allowed. Allow precise location for directions.", granted = false)
+            } else {
+                location
+            }
+        },
         item("Camera", "Needed for What's Around Me.", Manifest.permission.CAMERA),
         item("Text messages", "Needed to text your location in an emergency.", Manifest.permission.SEND_SMS),
         item("Phone calls", "Lets Netra make a call when you ask.", Manifest.permission.CALL_PHONE),

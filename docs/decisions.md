@@ -61,6 +61,36 @@ final report).
 * **Picking the emergency contact** uses the system contact picker, which
   hands Netra only the one number chosen.
 
+## 2026-11 · "Where am I?", precisely
+
+* **The problem:** the answer was "you're near Naxal. That's approximate":
+  a neighbourhood name from the cheap background fix, which comes from
+  Wi-Fi and cell towers and is often 50–100 m out. Someone who can't look
+  around needs the street they're on and what's next to them.
+* **A fresh precise fix on request.** "Where am I?" turns on the GPS at high
+  accuracy and waits up to 10 seconds for a fix within 12 m, taking the best
+  one seen if it never gets that good. It only says "getting a precise fix"
+  if that takes more than two seconds.
+* **Street, corner, landmarks, facing.** One Overpass query fetches named
+  roads within 70 m (with their shape, to measure the distance to the road
+  itself rather than a point on it), named shops, banks, temples and
+  buildings within 90 m, and the nearest neighbourhood names. Netra says
+  the street (or "the corner of A and B" when two are within 20 m), the
+  neighbourhood, which way the user faces, and the two nearest landmarks with
+  distance and direction ("on your right", or "to the north" without a
+  compass).
+* **Honest about accuracy.** Every answer ends with how accurate the fix is,
+  and above 30 m says the signal is weak and where it's better.
+* **Devanagari-only names are skipped,** since an English voice can't read
+  them; `name:en` is used when the map has it.
+* **"Approximate location only" is caught.** Android lets people allow only
+  approximate location, which can be hundreds of metres out. Netra says so
+  and asks for precise location, and Settings shows Location as not allowed
+  until it is.
+* **Emergencies get the precise fix too.** The five-second countdown before
+  the help text is used to get one, so the map link points at where the
+  user really is.
+
 ## 2026-11 · Calling anyone by name, with a trained model
 
 * **"Call Biru" calls whoever in the phonebook sounds most like Biru.** The
