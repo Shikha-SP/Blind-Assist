@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -96,6 +97,18 @@ class MainActivity : ComponentActivity() {
                 NetraApp(netra = netra, screenReaderOn = screenReaderOn)
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        netraViewModel.controller.onForegroundChanged(true)
+    }
+
+    override fun onStop() {
+        // A route keeps going in the background (see NavigationService), but
+        // prompts must stop opening a microphone Android won't allow.
+        netraViewModel.controller.onForegroundChanged(false)
+        super.onStop()
     }
 
     override fun onResume() {
@@ -358,7 +371,11 @@ private fun permissionItems(netra: NetraController): List<PermissionItem> {
         item("Location", "Needed for directions and Where am I.", Manifest.permission.ACCESS_FINE_LOCATION),
         item("Camera", "Needed for What's Around Me.", Manifest.permission.CAMERA),
         item("Text messages", "Needed to text your location in an emergency.", Manifest.permission.SEND_SMS)
-    )
+    ) + if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        listOf(item("Notifications", "Shows directions on the lock screen during a route.", Manifest.permission.POST_NOTIFICATIONS))
+    } else {
+        emptyList()
+    }
 }
 
 @Composable

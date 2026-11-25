@@ -42,6 +42,7 @@ import io.github.shikhasp.netra.feature.navigation.GeocodedPlace
 import io.github.shikhasp.netra.feature.navigation.LearnedPlaces
 import io.github.shikhasp.netra.feature.navigation.NavEvent
 import io.github.shikhasp.netra.feature.navigation.NavigationEngine
+import io.github.shikhasp.netra.feature.navigation.NavigationService
 import io.github.shikhasp.netra.feature.navigation.NavigationState
 import io.github.shikhasp.netra.feature.navigation.PlaceHint
 import io.github.shikhasp.netra.feature.navigation.PlaceResolution
@@ -57,6 +58,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 private const val TAG = "Netra"
 
@@ -176,6 +178,18 @@ class NetraController(
     /** The "I need help" flow, while it is running. */
     var emergencyState by mutableStateOf<EmergencyState?>(null)
         private set
+
+    /**
+     * False while Netra is off screen (locked, or another app in front).
+     * Guidance carries on, but the microphone can't be used, so prompts
+     * don't open it.
+     */
+    var isInForeground = true
+        private set
+
+    fun onForegroundChanged(visible: Boolean) {
+        isInForeground = visible
+    }
 
     /** Opens the contact picker; set by the activity. */
     var onPickContact: (() -> Unit)? = null
@@ -371,7 +385,8 @@ class NetraController(
             }
         }
 
-        if (LocationHelper.hasLocationPermission(app)) beginIdleTracking()
+        // After a rotation a route may already be running: leave its GPS alone.
+        if (LocationHelper.hasLocationPermission(app) && !navState.isActive) beginIdleTracking()
         if (heading.hasCompass) heading.start()
     }
 
@@ -382,8 +397,13 @@ class NetraController(
         recognizer?.destroy()
         recognizer = null
         isListening = false
-        locationHelper.stopLocationUpdates()
-        heading.stop()
+        // The activity is going away (rotation, or Android reclaiming memory),
+        // but this controller lives on in the ViewModel. A route in progress
+        // must keep its GPS, or guidance would silently stop mid-walk.
+        if (!navState.isActive) {
+            locationHelper.stopLocationUpdates()
+            heading.stop()
+        }
     }
 
     /**
@@ -421,6 +441,8 @@ class NetraController(
     }
 
     fun shutdown() {
+        stopPocketGuidance()
+        locationHelper.stopLocationUpdates()
         stop()
         tts.shutdown()
         earcons.release()
@@ -523,6 +545,9 @@ class NetraController(
 
     private fun startListening(fromPress: Boolean) {
         if (!hasMic()) return
+        // Android doesn't let a background app use the microphone; trying
+        // would only produce an error message in the user's pocket.
+        if (!isInForeground && !fromPress) return
 
         if (isListening) {
             // A prompt already opened the mic, but the user pressed anyway out of
@@ -1005,6 +1030,46 @@ class NetraController(
         goHome("Navigation stopped. Main menu.")
     }
 
+    // ── Pocket guidance ──────────────────────────────────────────────────────
+
+    /** What the notification last showed, so it is only updated when it changes. */
+    private var lastNotice: String? = null
+    private var lastNoticeAt = 0L
+
+    /** Keeps the route going with the screen off; see [NavigationService]. */
+    private fun startPocketGuidance(place: GeocodedPlace) {
+        NavigationService.onEndRequested = { goHome("Navigation stopped. Main menu.") }
+        lastNotice = notice()
+        lastNoticeAt = SystemClock.elapsedRealtime()
+        NavigationService.start(app, "Walking to ${place.displayName}", lastNotice.orEmpty())
+    }
+
+    private fun updatePocketGuidance() {
+        if (!navState.isActive) return
+        val text = notice()
+        val now = SystemClock.elapsedRealtime()
+        if (text == lastNotice || now - lastNoticeAt < NOTICE_INTERVAL_MS) return
+        lastNotice = text
+        lastNoticeAt = now
+        NavigationService.update(app, "Walking to ${navState.destinationName}", text)
+    }
+
+    private fun stopPocketGuidance() {
+        if (lastNotice == null) return
+        lastNotice = null
+        NavigationService.onEndRequested = null
+        NavigationService.stop(app)
+    }
+
+    /** "Turn left onto Naxal Marg in 40 meters", for the notification. */
+    private fun notice(): String {
+        val state = navState
+        val step = state.currentStep ?: return "Keep going"
+        // Rounded so the text doesn't change with every metre walked.
+        val metres = (state.distanceToNextTurn / NOTICE_ROUNDING_M).roundToInt() * NOTICE_ROUNDING_M
+        return "${step.instruction} in ${SpokenUnits.formatDistance(metres.toDouble())}"
+    }
+
     // ── Emergency help ───────────────────────────────────────────────────────
 
     private var emergencyJob: Job? = null
@@ -1343,6 +1408,7 @@ class NetraController(
     }
 
     fun stopNavigation() {
+        stopPocketGuidance()
         if (navState.isActive || navState.isArrived) navState = NavigationState()
         navEngine.reset()
         // Drop back to cheap tracking rather than switching the GPS off entirely,
@@ -1502,6 +1568,7 @@ class NetraController(
         locationHelper.startLocationUpdates(LocationMode.NAVIGATING) { location ->
             onNavigationFix(location)
         }
+        startPocketGuidance(place)
 
         val departure = navEngine.departureAnnouncement(navState, toFix(here))
         say(departure, flush = true)
@@ -1531,6 +1598,7 @@ class NetraController(
 
         val update = navEngine.update(navState, toFix(location))
         navState = update.state
+        updatePocketGuidance()
 
         for (event in update.events) {
             when (event) {
@@ -1543,6 +1611,8 @@ class NetraController(
                 NavEvent.Arrived -> {
                     haptics.arrived()
                     beginIdleTracking()
+                    // Directions are done; no need to keep the phone awake.
+                    stopPocketGuidance()
                 }
 
                 is NavEvent.Reroute -> reroute(event.from)
@@ -1615,7 +1685,15 @@ class NetraController(
         val launcher = onRequestPermissions ?: return
         singlePermissionRequest = true
         val asked = if (permission == Manifest.permission.ACCESS_FINE_LOCATION) {
-            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+            // Notifications go with location: they're how directions show on
+            // the lock screen, and asking now means asking once.
+            val notifications = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                listOf(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                emptyList()
+            }
+            (listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION) + notifications)
+                .toTypedArray()
         } else {
             arrayOf(permission)
         }
@@ -1685,6 +1763,10 @@ class NetraController(
 
         /** Pause between an announcement ending and the microphone opening. */
         private const val MIC_SETTLE_MS = 300L
+
+        /** How often the navigation notification may change. */
+        private const val NOTICE_INTERVAL_MS = 4_000L
+        private const val NOTICE_ROUNDING_M = 10
 
         /** Seconds to cancel a help message before it is sent. */
         private const val EMERGENCY_COUNTDOWN_S = 5
