@@ -67,6 +67,9 @@ enum class VoiceIntent {
     /** "Will it rain today?" */
     WEATHER,
 
+    /** "Start a new conversation": clears Ask Netra and what Gemini remembers. */
+    NEW_CONVERSATION,
+
     /** Nothing matched confidently. */
     UNKNOWN,
 }
@@ -150,6 +153,10 @@ object IntentRouter {
             NearbyCategories.match(raw)?.let {
                 return RoutedIntent(VoiceIntent.FIND_NEARBY, destination = it.key, confidence = 0.95f, transcript = raw)
             }
+        }
+
+        if (ctx.awaiting != Awaiting.CONFIRM_DESTINATION && matches(tokens, NEW_CONVERSATION_PHRASES)) {
+            return RoutedIntent(VoiceIntent.NEW_CONVERSATION, confidence = 0.95f, transcript = raw)
         }
 
         // "How much battery do I have?", "am I online?": answered from the phone.
@@ -665,6 +672,13 @@ object IntentRouter {
         "yes", "yeah", "yep", "yup", "ya", "ok", "okay", "sure", "correct", "right",
         "confirm", "confirmed", "start", "go", "proceed", "please", "affirmative",
         "definitely", "absolutely", "alright", "fine"
+    )
+
+    private val NEW_CONVERSATION_PHRASES = phrases(
+        // Not "start over": that has always meant the main menu.
+        "new conversation", "start again", "new chat", "clear the conversation", "clear conversation",
+        "clear the chat", "reset the conversation", "forget what we talked about", "forget our conversation",
+        "change the topic", "new topic",
     )
 
     private val WEATHER_PHRASES = phrases(

@@ -249,4 +249,11 @@ class IntentRouterTest {
         assertEquals(VoiceIntent.PHONE_STATUS, intentOf("how much battery do I have"))
         assertEquals("BATTERY", IntentRouter.route("how much battery do I have").destination)
     }
+
+    @Test
+    fun `a new conversation can be asked for in words`() {
+        assertEquals(VoiceIntent.NEW_CONVERSATION, intentOf("can we start a new conversation"))
+        assertEquals(VoiceIntent.NEW_CONVERSATION, intentOf("let's start again"))
+        assertEquals(VoiceIntent.NEW_CONVERSATION, intentOf("clear the chat", RouterContext(awaiting = Awaiting.QUESTION)))
+    }
 }

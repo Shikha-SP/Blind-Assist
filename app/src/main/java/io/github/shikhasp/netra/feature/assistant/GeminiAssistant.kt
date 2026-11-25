@@ -361,7 +361,8 @@ class GeminiAssistant(
             "guesses to work out a name the first guess got wrong), confirm_yes or confirm_no (only when Netra asked to confirm " +
             "a destination), stop_navigation, home (the main menu), whats_around_me (the camera), settings, " +
             "where_am_i, how_far, next_turn, repeat (say the last thing again), speak_faster, speak_slower, " +
-            "change_voice, time, date, weather, find_nearby (the nearest kind of place, such as a pharmacy, ATM or " +
+            "change_voice, time, date, weather, new_conversation (forget the conversation so far and start " +
+            "again), find_nearby (the nearest kind of place, such as a pharmacy, ATM or " +
             "toilet: put the kind of place in destination), emergency (the user says they are in danger or need their emergency " +
             "contact), reply (anything else, such as a question, a greeting or a chat: put the " +
             "answer in reply), or unknown (background noise, a fragment, or speech not meant for Netra). " +
@@ -403,6 +404,7 @@ object GeminiActions {
         "emergency" to VoiceIntent.EMERGENCY,
         "find_nearby" to VoiceIntent.FIND_NEARBY,
         "weather" to VoiceIntent.WEATHER,
+        "new_conversation" to VoiceIntent.NEW_CONVERSATION,
         "reply" to VoiceIntent.CHAT,
         "unknown" to VoiceIntent.UNKNOWN
     )

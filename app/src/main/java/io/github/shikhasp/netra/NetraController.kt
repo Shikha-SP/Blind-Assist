@@ -835,6 +835,8 @@ class NetraController(
 
             VoiceIntent.PHONE_STATUS -> tellPhoneStatus(routed.destination.orEmpty(), routed.transcript)
 
+            VoiceIntent.NEW_CONVERSATION -> newConversation()
+
             VoiceIntent.WEATHER -> tellWeather(routed.transcript.ifBlank { "What's the weather?" })
 
             VoiceIntent.FIND_NEARBY -> findNearby(routed.destination.orEmpty(), routed.transcript.ifBlank { routed.destination.orEmpty() })
@@ -1171,9 +1173,12 @@ class NetraController(
     /** Clears the conversation on screen and what Gemini remembers of it. */
     fun newConversation() {
         conversation.clear()
+        openTurnId = null
         gemini.reset()
         llm.resetConversation()
-        say("New conversation. What would you like to know?", show = false)
+        if (!navState.isActive) currentScreen = MenuOption.ASK_NETRA
+        // Straight into listening, as after "Ask Netra" on Home.
+        ask("New conversation. What would you like to know?", Awaiting.QUESTION, show = false)
     }
 
     /**
