@@ -678,14 +678,14 @@ object IntentRouter {
         // Not "start over": that has always meant the main menu.
         "new conversation", "start again", "new chat", "clear the conversation", "clear conversation",
         "clear the chat", "reset the conversation", "forget what we talked about", "forget our conversation",
-        "change the topic", "new topic",
+        "change the topic", "new topic"
     )
 
     private val WEATHER_PHRASES = phrases(
         "weather", "will it rain", "is it going to rain", "is it raining", "going to rain", "need an umbrella",
         "need my umbrella", "how hot is it", "how cold is it", "is it cold", "is it hot", "temperature outside",
         "what is the temperature", "how warm is it", "rain today", "forecast", "rain tonight", "rain later",
-        "rain tomorrow"
+        "rain tomorrow", "what should i wear", "what to wear", "need a jacket", "need a sweater", "need a coat"
     )
 
     private val EMERGENCY_PHRASES = phrases(

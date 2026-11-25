@@ -66,14 +66,14 @@ import io.github.shikhasp.netra.feature.voice.VoiceIntent
 import io.github.shikhasp.netra.feature.weather.WeatherReport
 import io.github.shikhasp.netra.feature.weather.WeatherService
 import io.github.shikhasp.netra.feature.weather.WeatherTime
+import java.util.Calendar
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Calendar
-import kotlin.math.roundToInt
 
 private const val TAG = "Netra"
 
@@ -1152,22 +1152,56 @@ class NetraController(
             }
             val point = here?.let { LatLon(it.latitude, it.longitude) } ?: KATHMANDU
             val weather = WeatherService.fetch(point)
-            isThinking = false
-            val reply = if (weather == null) {
-                "I couldn't get the weather right now. Check your internet connection and try again."
-            } else {
-                // "Later", "tonight", "tomorrow morning": the forecast for then,
-                // not just the conditions now.
-                val hourNow = weather.currentHour ?: Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-                WeatherReport.describe(
-                    weather,
-                    place = if (here == null) "Kathmandu" else null,
-                    window = WeatherTime.parse(asked, hourNow),
-                )
+            if (weather == null) {
+                isThinking = false
+                val reply = "I couldn't get the weather right now. Check your internet connection and try again."
+                finishTurn(reply)
+                say(reply)
+                return@launch
             }
-            finishTurn(reply)
-            say(reply)
+            // "Later", "tonight", "tomorrow morning": the forecast for then,
+            // not just the conditions now.
+            val place = if (here == null) "Kathmandu" else null
+            val hourNow = weather.currentHour ?: Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            val window = WeatherTime.parse(asked, hourNow)
+            val report = WeatherReport.describe(weather, place, window)
+
+            // "Any tips for today's weather?", "what should I wear?": the real
+            // forecast goes to Gemini, which turns it into advice. The figures
+            // are given to it, so it doesn't make up a forecast of its own.
+            if (WeatherReport.wantsAdvice(asked) && prefs.useOnlineAi && gemini.isConfigured) {
+                val today = if (window != null) " " + WeatherReport.describe(weather, place) else ""
+                val situation = "Real weather for where the user is, from Open-Meteo. Use only these figures: " +
+                    "$report$today Give practical tips for someone blind or with low vision who is out on foot."
+                val advice = askGeminiAloud(asked, situation)
+                if (advice != null) {
+                    finishTurn(advice)
+                    return@launch
+                }
+            }
+            isThinking = false
+            finishTurn(report)
+            say(report)
         }
+    }
+
+    /**
+     * Asks Gemini, speaking and showing each sentence as it arrives. Returns
+     * the whole answer, already spoken, or null if Gemini couldn't answer.
+     */
+    private suspend fun askGeminiAloud(question: String, situation: String?): String? {
+        var streamed = ""
+        val answer = gemini.answer(question, situation) { sentence ->
+            withContext(Dispatchers.Main) {
+                isThinking = false
+                streamed = if (streamed.isEmpty()) sentence else "$streamed $sentence"
+                updateTurn(streamed)
+                say(sentence, flush = false, show = false)
+            }
+        } ?: return null
+        isThinking = false
+        if (streamed.isEmpty()) say(answer, flush = false)
+        return answer
     }
 
     /** Clears the conversation on screen and what Gemini remembers of it. */

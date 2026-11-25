@@ -58,7 +58,14 @@ class WeatherReportTest {
         val weather = Weather(20.0, null, 3, 22.0, 12.0, 10, tomorrow = DayForecast(max = 24.4, min = 11.2, rainChance = 5, code = 0))
         assertEquals(
             "Tomorrow, clear, up to 24 and down to 11 degrees. Rain is unlikely.",
-            WeatherReport.describe(weather, place = null, window = WeatherWindow("Tomorrow", 24, 48)),
+            WeatherReport.describe(weather, place = null, window = WeatherWindow("Tomorrow", 24, 48))
         )
+    }
+
+    @Test
+    fun `tells advice questions from plain forecast questions`() {
+        assertTrue(WeatherReport.wantsAdvice("can you give me tips for the weather today"))
+        assertTrue(WeatherReport.wantsAdvice("what should I wear today"))
+        assertEquals(false, WeatherReport.wantsAdvice("will it rain later"))
     }
 }

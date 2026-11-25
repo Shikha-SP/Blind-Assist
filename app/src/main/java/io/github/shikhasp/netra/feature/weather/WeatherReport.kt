@@ -92,6 +92,20 @@ object WeatherTime {
 object WeatherReport {
 
     /**
+     * True when the question wants advice about the weather ("any tips for
+     * today?", "what should I wear?"), not just the forecast.
+     */
+    fun wantsAdvice(question: String): Boolean {
+        val words = question.lowercase().split(Regex("[^a-z]+")).toSet()
+        return words.any { it in ADVICE_WORDS }
+    }
+
+    private val ADVICE_WORDS = setOf(
+        "tip", "tips", "advice", "advise", "wear", "wearing", "clothes", "jacket", "coat", "sweater", "should",
+        "prepare", "plan", "recommend", "suggest", "suggestions", "safe", "careful", "bring", "carry", "precautions",
+    )
+
+    /**
      * The answer for [window] when the question asked about a time ("later",
      * "tonight", "tomorrow"); otherwise the current conditions.
      */
@@ -116,8 +130,11 @@ object WeatherReport {
         val rain = hours.mapNotNull { it.rainChance }.maxOrNull()
         return buildString {
             append(window.label).append(", ").append(conditions(worst))
-            if (low == high) append(", around ").append(low).append(" degrees.")
-            else append(", between ").append(low).append(" and ").append(high).append(" degrees.")
+            if (low == high) {
+                append(", around ").append(low).append(" degrees.")
+            } else {
+                append(", between ").append(low).append(" and ").append(high).append(" degrees.")
+            }
             rainAdvice(rain, raining = isRaining(worst))
             if (hours.minOf { it.temperature } <= COLD) append(" It'll be cold, so wrap up warm.")
         }
