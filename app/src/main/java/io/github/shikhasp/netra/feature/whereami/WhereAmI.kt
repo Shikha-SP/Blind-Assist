@@ -32,6 +32,8 @@ object WhereAmIAnswer {
     private const val RIGHT_BY_M = 8.0
     private const val IN_AREA_M = 600.0
     private const val MAX_LANDMARKS = 2
+    private const val AT_SAVED_M = 25.0
+    private const val NEAR_SAVED_M = 500.0
 
     /** Above this the user is told the fix is weak. */
     private const val WEAK_FIX_M = 30f
@@ -46,10 +48,22 @@ object WhereAmIAnswer {
         knownRoad: String? = null,
         /** The neighbourhood from the address lookup, more exact than the nearest place name. */
         knownArea: String? = null,
+        /** The user's saved places: "You're at Home" says more than any street name. */
+        saved: List<Landmark> = emptyList(),
     ): String {
         val sentences = mutableListOf<String>()
+        val nearestSaved = saved.map { it to Geo.distance(here, it.at) }.minByOrNull { it.second }
+        // Within the fix's own error of a saved place, the user is there.
+        val atSaved = nearestSaved?.takeIf { it.second <= maxOf(AT_SAVED_M, accuracy?.toDouble() ?: 0.0) }
+        atSaved?.let { sentences += "You're at ${it.first.name}." }
         sentences += where(here, facing, surroundings, formatDistance, knownRoad, knownArea)
         landmarks(here, facing, surroundings.landmarks, formatDistance)?.let { sentences += it }
+        if (atSaved == null && nearestSaved != null && nearestSaved.second <= NEAR_SAVED_M) {
+            val (place, meters) = nearestSaved
+            val bearing = Geo.bearing(here, place.at)
+            val direction = facing?.let { Geo.relativeDirection(Geo.bearingDelta(it, bearing)) } ?: "to the ${Geo.compassPoint(bearing)}"
+            sentences += "Your saved place ${place.name} is ${formatDistance(meters)} away, $direction."
+        }
         accuracy?.let { sentences += accuracyNote(it, formatDistance) }
         return sentences.joinToString(" ")
     }

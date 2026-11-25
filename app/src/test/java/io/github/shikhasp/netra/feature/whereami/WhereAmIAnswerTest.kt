@@ -101,6 +101,33 @@ class WhereAmIAnswerTest {
     }
 
     @Test
+    fun `standing at a saved place says so first`() {
+        val answer = WhereAmIAnswer.describe(
+            here,
+            8f,
+            0.0,
+            Surroundings(listOf(eastWestRoad("Lazimpat Road", 8.0)), emptyList(), listOf(naxal)),
+            SpokenUnits::formatDistance,
+            saved = listOf(Landmark("Home", at(5.0, 5.0)), Landmark("Office", at(2000.0, 0.0)))
+        )
+        assertTrue(answer, answer.startsWith("You're at Home. You're on Lazimpat Road"))
+    }
+
+    @Test
+    fun `a saved place close by is mentioned with its direction`() {
+        val answer = WhereAmIAnswer.describe(
+            here,
+            8f,
+            0.0,
+            Surroundings(listOf(eastWestRoad("Lazimpat Road", 8.0)), emptyList(), emptyList()),
+            SpokenUnits::formatDistance,
+            saved = listOf(Landmark("Home", at(0.0, -120.0)))
+        )
+        assertTrue(answer, answer.contains("Your saved place Home is 120 meters away, on your left."))
+        assertFalse(answer, answer.contains("You're at Home"))
+    }
+
+    @Test
     fun `a weak fix is admitted`() {
         val answer = describe(Surroundings(listOf(eastWestRoad("Lazimpat Road", 8.0)), emptyList(), emptyList()), accuracy = 60f)
         assertTrue(answer, answer.contains("GPS signal is weak"))

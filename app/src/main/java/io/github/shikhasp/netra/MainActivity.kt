@@ -39,6 +39,7 @@ import io.github.shikhasp.netra.feature.home.MenuOption
 import io.github.shikhasp.netra.feature.navigation.NavigationScreen
 import io.github.shikhasp.netra.feature.onboarding.OnboardingScreen
 import io.github.shikhasp.netra.feature.onboarding.OnboardingStep
+import io.github.shikhasp.netra.feature.places.SavedPlacesScreen
 import io.github.shikhasp.netra.feature.settings.PermissionItem
 import io.github.shikhasp.netra.feature.settings.SettingsScreen
 import io.github.shikhasp.netra.ui.components.NetraBottomBar
@@ -185,7 +186,7 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
     val audioOnly = settings.audioOnly && screen == null
     val topLevel = when (screen) {
         null -> TopLevel.Home
-        MenuOption.EXPLORE -> TopLevel.Explore
+        MenuOption.EXPLORE, MenuOption.SAVED_PLACES -> TopLevel.Explore
         MenuOption.SETTINGS -> TopLevel.Settings
         else -> null
     }
@@ -325,7 +326,21 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
                     onEmergency = { netra.selectOption(MenuOption.EMERGENCY) },
                     message = netra.statusMessage,
                     onWhereAmI = netra::whereAmI,
+                    onSavedPlaces = { netra.selectOption(MenuOption.SAVED_PLACES) },
+                    onLandmarksNearby = netra::landmarksNearby,
                     onComingSoon = netra::comingSoon,
+                    modifier = padding,
+                    onReadAloud = readAloud
+                )
+
+                MenuOption.SAVED_PLACES -> SavedPlacesScreen(
+                    places = netra.savedPlaceList,
+                    distanceTo = netra::distanceToSavedPlace,
+                    onSaveHere = netra::startSavingPlace,
+                    onSaveHereNamed = netra::savePlaceNamed,
+                    onGo = netra::goToSavedPlace,
+                    onDelete = netra::removeSavedPlace,
+                    message = netra.statusMessage,
                     modifier = padding,
                     onReadAloud = readAloud
                 )

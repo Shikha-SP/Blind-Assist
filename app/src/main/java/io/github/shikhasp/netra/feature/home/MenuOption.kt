@@ -12,6 +12,9 @@ enum class MenuOption {
 
     /** "I need help": the countdown and text to the emergency contact. */
     EMERGENCY,
+
+    /** The user's saved places, opened from Explore. */
+    SAVED_PLACES,
     REPEAT,
     HOME,
     UNKNOWN,

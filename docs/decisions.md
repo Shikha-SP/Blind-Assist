@@ -81,6 +81,12 @@ final report).
   one (before that it still means the main menu). "What places have I
   saved?" lists them with distances; they can be deleted by voice or in
   Settings.
+* **Saved places are landmarks too.** "Where am I?" starts with "You're at
+  Home" when the fix is within 25 m (or its own accuracy) of a saved place,
+  and otherwise mentions one within 500 m with its direction. They're in
+  the "what's nearby?" list and the callouts as well ("Home, a saved place").
+* **A Saved places screen** (from Explore) lists them with "Take me there"
+  and "Delete", and saves where the user is, by voice or a typed name.
 
 ## 2026-11 · "Where am I?", precisely
 

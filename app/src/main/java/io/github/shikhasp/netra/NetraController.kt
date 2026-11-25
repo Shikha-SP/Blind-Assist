@@ -921,7 +921,10 @@ class NetraController(
 
             VoiceIntent.SAVE_PLACE -> savePlace(routed.destination)
 
-            VoiceIntent.SAVED_PLACES -> listSavedPlaces()
+            VoiceIntent.SAVED_PLACES -> {
+                if (!navState.isActive) currentScreen = MenuOption.SAVED_PLACES
+                listSavedPlaces()
+            }
 
             VoiceIntent.DELETE_SAVED_PLACE -> deleteSavedPlace(routed.destination)
 
@@ -1078,7 +1081,7 @@ class NetraController(
             currentLocation = fix
             val here = LatLon(fix.latitude, fix.longitude)
             val map = surroundingsNear(here) ?: SurroundingsSearch.around(here, SurroundingsSearch.LIST, LANDMARKS_MAP_TIMEOUT_MS)
-            val landmarks = map?.landmarks ?: listOfNotNull(NominatimReverse.lookup(here)?.place)
+            val landmarks = (map?.landmarks ?: listOfNotNull(NominatimReverse.lookup(here)?.place)) + savedAsLandmarks()
             if (map == null && landmarks.isEmpty()) {
                 say("I couldn't reach the map just now. Try again in a moment.")
                 return@launch
@@ -1144,10 +1147,37 @@ class NetraController(
         say(removed?.let { "Deleted ${it.name}." } ?: "I don't have a saved place called ${SavedPlaces.cleanName(rawName) ?: rawName}.")
     }
 
-    /** The Delete button next to a saved place in Settings. */
+    /** The Delete button next to a saved place in Settings or on Saved places. */
     fun removeSavedPlace(place: SavedPlace) {
         deleteSavedPlace(place.name)
     }
+
+    /** "Save where I am" on Saved places: asks for a name by voice. */
+    fun startSavingPlace() {
+        savePlace(null)
+    }
+
+    /** A name typed on Saved places. */
+    fun savePlaceNamed(name: String) {
+        savePlace(name)
+    }
+
+    fun goToSavedPlace(place: SavedPlace) {
+        goTo(GeocodedPlace(lat = place.at.lat, lon = place.at.lon, displayName = place.name, name = place.name))
+    }
+
+    /** "1.2 kilometers away" for the Saved places list, when the position is known. */
+    fun distanceToSavedPlace(place: SavedPlace): String? = currentLocation?.let {
+        SpokenUnits.formatDistance(Geo.distance(LatLon(it.latitude, it.longitude), place.at)) + " away"
+    }
+
+    /** "Landmarks nearby" on Explore. */
+    fun landmarksNearby() {
+        answerNearbyLandmarks()
+    }
+
+    /** Saved places as landmarks: "Home, a saved place, 40 meters on your left". */
+    private fun savedAsLandmarks(): List<Landmark> = savedPlaceList.map { Landmark(it.name, it.at, kind = SAVED_PLACE_KIND) }
 
     private suspend fun describeWhereIAm() {
         // Only mentioned if the GPS is slow, which it is indoors or just after unlocking.
@@ -1190,7 +1220,8 @@ class NetraController(
             surroundings = surroundings,
             formatDistance = SpokenUnits::formatDistance,
             knownRoad = point?.road,
-            knownArea = point?.area
+            knownArea = point?.area,
+            saved = savedPlaceList.map { Landmark(it.name, it.at) }
         )
         Log.d(TAG, "where am I (map=${map != null}, address=${point != null}): $answer")
         say(answer)
@@ -1320,6 +1351,11 @@ class NetraController(
                 say("Explore. More things Netra can do.", show = false)
             }
 
+            MenuOption.SAVED_PLACES -> {
+                currentScreen = MenuOption.SAVED_PLACES
+                listSavedPlaces()
+            }
+
             MenuOption.REPEAT -> handleIntent(RoutedIntent(VoiceIntent.REPEAT_MENU, confidence = 1f))
 
             MenuOption.HOME -> goHome()
@@ -1351,6 +1387,10 @@ class NetraController(
     fun onBackPressed() {
         if (emergencyState is EmergencyState.Countdown) {
             cancelEmergency()
+            return
+        }
+        if (currentScreen == MenuOption.SAVED_PLACES) {
+            selectOption(MenuOption.EXPLORE)
             return
         }
         val routeRunning = currentScreen == MenuOption.NAVIGATE && navState.isActive && !navState.isArrived
@@ -2379,7 +2419,7 @@ class NetraController(
         if (!landmarkCallouts || !navState.isActive || tts.isSpeaking || isListening) return
         if (navState.distanceToNextTurn < CALLOUT_QUIET_NEAR_TURN_M) return
         val here = LatLon(location.latitude, location.longitude)
-        val landmarks = surroundingsNear(here)?.landmarks ?: return
+        val landmarks = (surroundingsNear(here)?.landmarks ?: return) + savedAsLandmarks()
         callouts.next(here, heading.heading(), landmarks, SystemClock.elapsedRealtime())?.let { say(it, flush = false) }
     }
 
@@ -2569,6 +2609,8 @@ class NetraController(
         private const val WHERE_MAP_TIMEOUT_MS = 6_000L
         private const val LANDMARKS_FIX_TIMEOUT_MS = 6_000L
         private const val LANDMARKS_MAP_TIMEOUT_MS = 10_000L
+
+        private const val SAVED_PLACE_KIND = "saved place"
 
         /** A saved place this far out is worth warning about. */
         private const val SAVE_WEAK_FIX_M = 25f

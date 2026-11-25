@@ -32,6 +32,8 @@ fun ExploreScreen(
     /** The last thing Netra said, e.g. the answer to Where am I. */
     message: String?,
     onWhereAmI: () -> Unit,
+    onSavedPlaces: () -> Unit,
+    onLandmarksNearby: () -> Unit,
     onComingSoon: (String) -> Unit,
     modifier: Modifier = Modifier,
     onReadAloud: ((String) -> Unit)? = null,
@@ -64,7 +66,7 @@ fun ExploreScreen(
         SectionHeading("Where you are")
         ToolRow(
             title = "Where am I?",
-            subtitle = "The street or area you're in",
+            subtitle = "The street you're on and what's next to you",
             icon = NetraIcons.Pin,
             onClick = onWhereAmI
         )
@@ -72,15 +74,13 @@ fun ExploreScreen(
             title = "Saved places",
             subtitle = "Home, college and places you go often",
             icon = NetraIcons.Star,
-            onClick = { onComingSoon("Saved places") },
-            tag = COMING_SOON
+            onClick = onSavedPlaces
         )
         ToolRow(
             title = "Landmarks nearby",
             subtitle = "Shops, temples and bus stops around you",
             icon = NetraIcons.Building,
-            onClick = { onComingSoon("Landmarks nearby") },
-            tag = COMING_SOON
+            onClick = onLandmarksNearby
         )
 
         SectionHeading("With the camera")
