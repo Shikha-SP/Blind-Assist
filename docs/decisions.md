@@ -6,6 +6,23 @@ final report).
 
 ---
 
+## 2026-11 · Faster answers, phone status and weather
+
+* **Answers are streamed.** Gemini's `streamGenerateContent` sends the reply
+  in pieces; Netra speaks and shows each sentence as soon as it is complete,
+  so the first words come after about a second instead of after the whole
+  answer. Sentences end at ". ", "! " or "? ", and very short ones are joined
+  to the next so "Yes." isn't spoken alone. A stream cut off part way keeps
+  what was already said.
+* **Phone status on the phone.** Battery, internet connection and location
+  are what a sighted person checks at a glance in the status bar; Netra reads
+  them from Android instantly, offline, without Gemini. Only questions about
+  this phone count: "what is the internet" still goes to Gemini.
+* **Weather from Open-Meteo**: free, no key, covers Nepal. Current
+  temperature and conditions, today's range and chance of rain, with advice
+  that matters on foot (umbrella, slippery paths, cold). Kathmandu is used
+  when the user's position isn't known.
+
 ## 2026-11 · Pocket navigation and a better Ask Netra
 
 * **A foreground location service during a route** (`NavigationService`).

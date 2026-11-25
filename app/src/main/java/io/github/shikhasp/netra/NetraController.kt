@@ -18,6 +18,8 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import io.github.shikhasp.netra.core.device.PhoneQuestion
+import io.github.shikhasp.netra.core.device.PhoneStatus
 import io.github.shikhasp.netra.core.feedback.Earcons
 import io.github.shikhasp.netra.core.feedback.Haptics
 import io.github.shikhasp.netra.core.geo.Geo
@@ -38,11 +40,6 @@ import io.github.shikhasp.netra.feature.emergency.EmergencyContact
 import io.github.shikhasp.netra.feature.emergency.EmergencyMessage
 import io.github.shikhasp.netra.feature.emergency.EmergencyState
 import io.github.shikhasp.netra.feature.home.MenuOption
-import io.github.shikhasp.netra.feature.nearby.NearbyAnswer
-import io.github.shikhasp.netra.feature.nearby.NearbyCategories
-import io.github.shikhasp.netra.feature.nearby.NearbyPlace
-import io.github.shikhasp.netra.feature.nearby.NearbySearch
-import io.github.shikhasp.netra.feature.onboarding.OnboardingStep
 import io.github.shikhasp.netra.feature.navigation.Fix
 import io.github.shikhasp.netra.feature.navigation.Gazetteer
 import io.github.shikhasp.netra.feature.navigation.GeocodedPlace
@@ -55,16 +52,25 @@ import io.github.shikhasp.netra.feature.navigation.PlaceHint
 import io.github.shikhasp.netra.feature.navigation.PlaceResolution
 import io.github.shikhasp.netra.feature.navigation.PlaceResolver
 import io.github.shikhasp.netra.feature.navigation.RoutingManager
+import io.github.shikhasp.netra.feature.nearby.NearbyAnswer
+import io.github.shikhasp.netra.feature.nearby.NearbyCategories
+import io.github.shikhasp.netra.feature.nearby.NearbyPlace
+import io.github.shikhasp.netra.feature.nearby.NearbySearch
+import io.github.shikhasp.netra.feature.onboarding.OnboardingStep
 import io.github.shikhasp.netra.feature.voice.Awaiting
 import io.github.shikhasp.netra.feature.voice.EchoFilter
 import io.github.shikhasp.netra.feature.voice.IntentRouter
 import io.github.shikhasp.netra.feature.voice.RoutedIntent
 import io.github.shikhasp.netra.feature.voice.RouterContext
 import io.github.shikhasp.netra.feature.voice.VoiceIntent
+import io.github.shikhasp.netra.feature.weather.WeatherReport
+import io.github.shikhasp.netra.feature.weather.WeatherService
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 private const val TAG = "Netra"
@@ -123,6 +129,7 @@ class NetraController(
             when {
                 // Cut off anything still being said the moment Audio goes off.
                 !settings.useAudio -> tts.stop()
+
                 !screenReaderOn -> say(message, show = false)
             }
         }
@@ -285,7 +292,7 @@ class NetraController(
             } else {
                 "Online answers off. Everything stays on your phone."
             },
-            show = false,
+            show = false
         )
     }
 
@@ -339,7 +346,7 @@ class NetraController(
             } else {
                 null
             }
-        },
+        }
     )
     private var routeJob: Job? = null
 
@@ -740,6 +747,7 @@ class NetraController(
                     }
 
                     !destination.isNullOrBlank() -> findPlace(destination, listOf(destination), mustConfirm = false)
+
                     else -> ask("Where do you want to go?", Awaiting.DESTINATION, show = false)
                 }
             }
@@ -822,6 +830,10 @@ class NetraController(
             VoiceIntent.ASK -> answerQuestion(routed.question ?: routed.transcript)
 
             VoiceIntent.EMERGENCY -> startEmergency()
+
+            VoiceIntent.PHONE_STATUS -> tellPhoneStatus(routed.destination.orEmpty(), routed.transcript)
+
+            VoiceIntent.WEATHER -> tellWeather(routed.transcript.ifBlank { "What's the weather?" })
 
             VoiceIntent.FIND_NEARBY -> findNearby(routed.destination.orEmpty(), routed.transcript.ifBlank { routed.destination.orEmpty() })
 
@@ -966,14 +978,29 @@ class NetraController(
                 delay(THINKING_FILLER_MS)
                 tts.speak("Still working on that.", flush = false)
             }
-            val answer = commands.answer(question, prompt)
+            // Gemini's answer arrives a sentence at a time: each is spoken and
+            // shown as soon as it's complete, instead of after the whole reply.
+            var streamed = ""
+            val answer = commands.answer(question, prompt) { sentence ->
+                withContext(Dispatchers.Main) {
+                    filler.cancel()
+                    isThinking = false
+                    streamed = if (streamed.isEmpty()) sentence else "$streamed $sentence"
+                    updateTurn(streamed)
+                    say(sentence, flush = false, show = false)
+                }
+            }
             filler.cancel()
             isThinking = false
             lastAnswer = answer
             finishTurn(answer)
-            // Queued, not flushed, so a "still working on that" in progress
-            // finishes instead of being cut off mid-word.
-            say(answer, flush = false)
+            if (streamed.isEmpty()) {
+                // Queued, not flushed, so a "still working on that" in progress
+                // finishes instead of being cut off mid-word.
+                say(answer, flush = false)
+            } else {
+                statusMessage = answer
+            }
         }
     }
 
@@ -1053,19 +1080,79 @@ class NetraController(
 
     private var nextTurnId = 0L
 
+    /** The question still being answered, if any. */
+    private var openTurnId: Long? = null
+
     /** Adds a question to the conversation; its answer comes later in [finishTurn]. */
     private fun startTurn(question: String) {
-        conversation += ChatTurn(nextTurnId++, question, answer = null)
+        val id = nextTurnId++
+        conversation += ChatTurn(id, question, answer = null)
+        openTurnId = id
         while (conversation.size > MAX_TURNS) conversation.removeAt(0)
     }
 
-    /** Fills in the answer to the latest unanswered question, or adds a new turn. */
+    /** Shows the answer so far while it is still streaming in. */
+    private fun updateTurn(partial: String) {
+        val index = conversation.indexOfLast { it.id == openTurnId }
+        if (index >= 0) conversation[index] = conversation[index].copy(answer = partial)
+    }
+
+    /** The final answer to the open question, or a new turn if none is open. */
     private fun finishTurn(answer: String, question: String? = null) {
-        val waiting = conversation.indexOfLast { it.answer == null }
-        if (waiting >= 0) {
-            conversation[waiting] = conversation[waiting].copy(answer = answer)
+        val index = conversation.indexOfLast { it.id == openTurnId }
+        if (index >= 0) {
+            conversation[index] = conversation[index].copy(answer = answer)
         } else {
             conversation += ChatTurn(nextTurnId++, question.orEmpty(), answer)
+        }
+        openTurnId = null
+    }
+
+    /** An answer worked out on the phone: on the Ask screen it joins the conversation. */
+    private fun answerHere(asked: String, reply: String) {
+        if (currentScreen == MenuOption.ASK_NETRA) {
+            startTurn(asked)
+            finishTurn(reply)
+        }
+        say(reply)
+    }
+
+    private fun tellPhoneStatus(which: String, asked: String) {
+        val status = PhoneStatus(app)
+        val reply = when (PhoneQuestion.entries.firstOrNull { it.name == which }) {
+            PhoneQuestion.BATTERY -> status.battery()
+            PhoneQuestion.INTERNET -> status.internet()
+            PhoneQuestion.LOCATION -> status.location(
+                enabled = LocationHelper.isLocationEnabled(app),
+                allowed = LocationHelper.hasLocationPermission(app),
+            )
+            null -> "I can tell you about your battery, internet connection or location."
+        }
+        answerHere(asked, reply)
+    }
+
+    /** "Will it rain today?": Open-Meteo for where the user is, or Kathmandu if unknown. */
+    private fun tellWeather(asked: String) {
+        if (!navState.isActive) currentScreen = MenuOption.ASK_NETRA
+        awaiting = Awaiting.NOTHING
+        startTurn(asked)
+        isThinking = true
+        scope.launch {
+            val here = currentLocation ?: if (LocationHelper.hasLocationPermission(app)) {
+                locationHelper.awaitFix(timeoutMs = WEATHER_FIX_TIMEOUT_MS)
+            } else {
+                null
+            }
+            val point = here?.let { LatLon(it.latitude, it.longitude) } ?: KATHMANDU
+            val weather = WeatherService.fetch(point)
+            isThinking = false
+            val reply = if (weather == null) {
+                "I couldn't get the weather right now. Check your internet connection and try again."
+            } else {
+                WeatherReport.describe(weather, place = if (here == null) "Kathmandu" else null)
+            }
+            finishTurn(reply)
+            say(reply)
         }
     }
 
@@ -1235,7 +1322,7 @@ class NetraController(
     fun setEmergencyContact(uri: Uri) {
         val projection = arrayOf(
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-            ContactsContract.CommonDataKinds.Phone.NUMBER,
+            ContactsContract.CommonDataKinds.Phone.NUMBER
         )
         val contact = try {
             app.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
@@ -1332,7 +1419,7 @@ class NetraController(
             lat = here?.latitude,
             lon = here?.longitude,
             accuracyMeters = here?.takeIf { it.hasAccuracy() }?.accuracy,
-            nearby = nearbyPlaceName,
+            nearby = nearbyPlaceName
         )
         val sent = hasPermission(Manifest.permission.SEND_SMS) && sendSms(contact.number, text)
         if (sent) {
@@ -1416,7 +1503,7 @@ class NetraController(
         if (!announce) return
         say(
             "You're all set. You can say navigate, what's around me, or ask me anything. ${talkHint()}",
-            show = false,
+            show = false
         ) {
             val dialogShown = requestMissingPermissions()
             if (!dialogShown && hasMic()) startListening(fromPress = false)
@@ -1905,6 +1992,10 @@ class NetraController(
 
         /** Pause between an announcement ending and the microphone opening. */
         private const val MIC_SETTLE_MS = 300L
+
+        /** For the weather when the user's position isn't known. */
+        private val KATHMANDU = LatLon(27.7172, 85.3240)
+        private const val WEATHER_FIX_TIMEOUT_MS = 5_000L
 
         /** Questions kept on the Ask Netra screen. */
         private const val MAX_TURNS = 30

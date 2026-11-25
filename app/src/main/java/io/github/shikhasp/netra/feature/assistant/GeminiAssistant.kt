@@ -5,11 +5,6 @@ import android.util.Log
 import io.github.shikhasp.netra.BuildConfig
 import io.github.shikhasp.netra.feature.voice.RoutedIntent
 import io.github.shikhasp.netra.feature.voice.VoiceIntent
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONException
-import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -17,6 +12,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
 
 private const val TAG = "GeminiAssistant"
 
@@ -49,14 +49,36 @@ class GeminiAssistant(
     fun reset() = synchronized(history) { history.clear() }
 
     /** A short spoken answer to [question], or null to fall back. */
-    suspend fun answer(question: String, situation: String? = null): String? {
+    suspend fun answer(
+        question: String,
+        situation: String? = null,
+        /**
+         * Given each sentence as soon as it has arrived, so Netra can start
+         * speaking while the rest is still being written. Null for the whole
+         * answer at once.
+         */
+        onSentence: (suspend (String) -> Unit)? = null,
+    ): String? {
         val text = if (situation != null) "$question\n\n(Situation: $situation)" else question
         val body = request(
             system = ANSWER_PROMPT,
             user = text,
-            config = JSONObject().put("temperature", 0.5),
+            config = JSONObject().put("temperature", 0.5)
         )
-        val reply = generate(body)?.let(SpeechText::clean)?.takeIf { it.isNotBlank() } ?: return null
+        val full = if (onSentence == null) {
+            generate(body)
+        } else {
+            var pending = ""
+            val streamed = generate(body) { delta ->
+                val (sentences, rest) = Sentences.take(pending + delta)
+                pending = rest
+                sentences.map(SpeechText::clean).filter { it.isNotBlank() }.forEach { onSentence(it) }
+            }
+            // Whatever is left once the stream ends is the last sentence.
+            SpeechText.clean(pending).takeIf { streamed != null && it.isNotBlank() }?.let { onSentence(it) }
+            streamed
+        }
+        val reply = full?.let(SpeechText::clean)?.takeIf { it.isNotBlank() } ?: return null
         remember(question, reply)
         return reply
     }
@@ -89,7 +111,7 @@ class GeminiAssistant(
             config = JSONObject()
                 .put("temperature", 0.2)
                 .put("responseMimeType", "application/json")
-                .put("responseSchema", JSONObject(INTERPRET_SCHEMA)),
+                .put("responseSchema", JSONObject(INTERPRET_SCHEMA))
         )
         val raw = generate(body) ?: return null
         val json = try {
@@ -111,7 +133,7 @@ class GeminiAssistant(
             question = utterance,
             confidence = 0.8f,
             transcript = utterance,
-            reply = reply,
+            reply = reply
         )
     }
 
@@ -135,7 +157,7 @@ class GeminiAssistant(
                     .put("temperature", 0.1)
                     .put("responseMimeType", "application/json")
                     .put("responseSchema", JSONObject(PLACE_SCHEMA))
-                    .put("maxOutputTokens", MAX_OUTPUT_TOKENS),
+                    .put("maxOutputTokens", MAX_OUTPUT_TOKENS)
             )
         val raw = generate(body) ?: return null
         val places = try {
@@ -151,7 +173,7 @@ class GeminiAssistant(
             GeminiPlace(
                 name = name,
                 area = obj.optString("area").trim().takeIf { it.isNotEmpty() },
-                search = obj.optString("search").trim().ifEmpty { name },
+                search = obj.optString("search").trim().ifEmpty { name }
             )
         }
         Log.d(TAG, "Places for $alternatives: $result")
@@ -189,7 +211,16 @@ class GeminiAssistant(
         return "\n\nIt is now ${format.format(Date())} in Kathmandu."
     }
 
-    private suspend fun generate(body: JSONObject): String? = withContext(Dispatchers.IO) {
+    /**
+     * Sends [body] to Gemini. With [onDelta] the reply is streamed (server-sent
+     * events) and each new piece of text is passed on as it arrives; the
+     * whole text is still returned at the end. A stream cut off part way
+     * returns what arrived, since that much has already been spoken.
+     */
+    private suspend fun generate(
+        body: JSONObject,
+        onDelta: (suspend (String) -> Unit)? = null,
+    ): String? = withContext(Dispatchers.IO) {
         if (!isConfigured) return@withContext null
         if (SystemClock.elapsedRealtime() < pausedUntil) {
             Log.d(TAG, "Paused after a rate limit; skipping")
@@ -198,7 +229,9 @@ class GeminiAssistant(
         // If the pinned model is ever retired, the alias always points at the
         // current Flash-Lite.
         for (name in listOf(model, FALLBACK_MODEL).distinct()) {
-            val connection = (URL("$BASE_URL/$name:generateContent").openConnection() as HttpURLConnection).apply {
+            val method = if (onDelta == null) "generateContent" else "streamGenerateContent?alt=sse"
+            val received = StringBuilder()
+            val connection = (URL("$BASE_URL/$name:$method").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
@@ -210,8 +243,20 @@ class GeminiAssistant(
                 connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
                 when (val code = connection.responseCode) {
                     HttpURLConnection.HTTP_OK -> {
-                        val text = connection.inputStream.bufferedReader().use { it.readText() }
-                        return@withContext textOf(JSONObject(text))
+                        if (onDelta == null) {
+                            val text = connection.inputStream.bufferedReader().use { it.readText() }
+                            return@withContext textOf(JSONObject(text))
+                        }
+                        connection.inputStream.bufferedReader().use { reader ->
+                            while (true) {
+                                val line = reader.readLine() ?: break
+                                if (!line.startsWith("data:")) continue
+                                val delta = textOf(JSONObject(line.removePrefix("data:").trim())) ?: continue
+                                received.append(delta)
+                                onDelta(delta)
+                            }
+                        }
+                        return@withContext received.toString().trim().takeIf { it.isNotEmpty() }
                     }
 
                     HttpURLConnection.HTTP_NOT_FOUND -> Log.w(TAG, "Model $name not found")
@@ -231,7 +276,7 @@ class GeminiAssistant(
             } catch (e: IOException) {
                 // Offline, or the request timed out.
                 Log.w(TAG, "Request failed: ${e.message}")
-                return@withContext null
+                return@withContext received.toString().trim().takeIf { it.isNotEmpty() }
             } catch (e: JSONException) {
                 Log.w(TAG, "Unreadable response", e)
                 return@withContext null
@@ -314,7 +359,7 @@ class GeminiAssistant(
             "guesses to work out a name the first guess got wrong), confirm_yes or confirm_no (only when Netra asked to confirm " +
             "a destination), stop_navigation, home (the main menu), whats_around_me (the camera), settings, " +
             "where_am_i, how_far, next_turn, repeat (say the last thing again), speak_faster, speak_slower, " +
-            "change_voice, time, date, find_nearby (the nearest kind of place, such as a pharmacy, ATM or " +
+            "change_voice, time, date, weather, find_nearby (the nearest kind of place, such as a pharmacy, ATM or " +
             "toilet: put the kind of place in destination), emergency (the user says they are in danger or need their emergency " +
             "contact), reply (anything else, such as a question, a greeting or a chat: put the " +
             "answer in reply), or unknown (background noise, a fragment, or speech not meant for Netra). " +
@@ -355,8 +400,9 @@ object GeminiActions {
         "date" to VoiceIntent.DATE,
         "emergency" to VoiceIntent.EMERGENCY,
         "find_nearby" to VoiceIntent.FIND_NEARBY,
+        "weather" to VoiceIntent.WEATHER,
         "reply" to VoiceIntent.CHAT,
-        "unknown" to VoiceIntent.UNKNOWN,
+        "unknown" to VoiceIntent.UNKNOWN
     )
 
     val NAMES: List<String> get() = MAP.keys.toList()

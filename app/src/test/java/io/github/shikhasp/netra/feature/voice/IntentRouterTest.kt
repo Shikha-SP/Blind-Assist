@@ -241,4 +241,12 @@ class IntentRouterTest {
         assertEquals(VoiceIntent.FIND_NEARBY, intentOf("is there an ATM near me"))
         assertEquals(VoiceIntent.WHATS_AROUND_ME, intentOf("what is around me"))
     }
+
+    @Test
+    fun `weather and phone questions are answered on the phone`() {
+        assertEquals(VoiceIntent.WEATHER, intentOf("will it rain today"))
+        assertEquals(VoiceIntent.WEATHER, intentOf("what's the weather like"))
+        assertEquals(VoiceIntent.PHONE_STATUS, intentOf("how much battery do I have"))
+        assertEquals("BATTERY", IntentRouter.route("how much battery do I have").destination)
+    }
 }

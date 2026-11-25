@@ -1,5 +1,6 @@
 package io.github.shikhasp.netra.feature.voice
 
+import io.github.shikhasp.netra.core.device.PhoneAnswers
 import io.github.shikhasp.netra.feature.nearby.NearbyCategories
 import java.util.Locale
 import kotlin.math.min
@@ -59,6 +60,12 @@ enum class VoiceIntent {
 
     /** "Is there a pharmacy near me?": [RoutedIntent.destination] holds the kind of place. */
     FIND_NEARBY,
+
+    /** Battery, internet or location: [RoutedIntent.destination] holds which. */
+    PHONE_STATUS,
+
+    /** "Will it rain today?" */
+    WEATHER,
 
     /** Nothing matched confidently. */
     UNKNOWN,
@@ -142,6 +149,16 @@ object IntentRouter {
         if (ctx.awaiting != Awaiting.CONFIRM_DESTINATION && NearbyCategories.isNearbyRequest(raw)) {
             NearbyCategories.match(raw)?.let {
                 return RoutedIntent(VoiceIntent.FIND_NEARBY, destination = it.key, confidence = 0.95f, transcript = raw)
+            }
+        }
+
+        // "How much battery do I have?", "am I online?": answered from the phone.
+        if (ctx.awaiting != Awaiting.CONFIRM_DESTINATION && ctx.awaiting != Awaiting.DESTINATION) {
+            PhoneAnswers.match(tokens)?.let {
+                return RoutedIntent(VoiceIntent.PHONE_STATUS, destination = it.name, confidence = 0.95f, transcript = raw)
+            }
+            if (matches(tokens, WEATHER_PHRASES)) {
+                return RoutedIntent(VoiceIntent.WEATHER, confidence = 0.95f, transcript = raw)
             }
         }
 
@@ -650,13 +667,19 @@ object IntentRouter {
         "definitely", "absolutely", "alright", "fine"
     )
 
+    private val WEATHER_PHRASES = phrases(
+        "weather", "will it rain", "is it going to rain", "is it raining", "going to rain", "need an umbrella",
+        "need my umbrella", "how hot is it", "how cold is it", "is it cold", "is it hot", "temperature outside",
+        "what is the temperature", "how warm is it", "rain today",
+    )
+
     private val EMERGENCY_PHRASES = phrases(
         "emergency", "sos", "i need help", "send help", "call for help", "get help", "help help",
-        "i am in danger", "call my emergency contact",
+        "i am in danger", "call my emergency contact"
     )
 
     private val CORRECTION_LEAD_INS = phrases(
-        "i meant", "i mean", "meant", "i said", "it is", "it was", "i want", "i wanted", "i want to go to",
+        "i meant", "i mean", "meant", "i said", "it is", "it was", "i want", "i wanted", "i want to go to"
     )
 
     private val NO_WORDS = setOf(

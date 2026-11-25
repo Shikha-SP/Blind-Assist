@@ -63,7 +63,7 @@ class CommandProcessor(
             gemini.interpret(spoken, ctx.toConversationContext(), alternatives = candidates)?.let { fromGemini ->
                 if (fromGemini.intent != VoiceIntent.UNKNOWN) {
                     return fromGemini.copy(
-                        destination = fromGemini.destination?.let { IntentRouter.correctPlace(it) },
+                        destination = fromGemini.destination?.let { IntentRouter.correctPlace(it) }
                     )
                 }
             }
@@ -106,11 +106,16 @@ class CommandProcessor(
      * [question] is what the user said; [prompt] may carry extra context for
      * the model, such as the route being walked.
      */
-    suspend fun answer(question: String, prompt: String = question): String {
+    suspend fun answer(
+        question: String,
+        prompt: String = question,
+        /** Gemini's answer sentence by sentence as it arrives; see [GeminiAssistant.answer]. */
+        onSentence: (suspend (String) -> Unit)? = null,
+    ): String {
         localAnswer(question)?.let { return it }
 
         if (geminiOn) {
-            gemini.answer(question, situation = prompt.takeIf { it != question })?.let { return it }
+            gemini.answer(question, situation = prompt.takeIf { it != question }, onSentence = onSentence)?.let { return it }
         }
 
         QuestionParser.definitionTopic(question)?.let { topic ->

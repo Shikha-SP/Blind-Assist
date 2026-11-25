@@ -52,7 +52,7 @@ private val SUGGESTIONS = listOf(
     "Where am I?",
     "What time is it?",
     "What is Dashain?",
-    "Tell me a fun fact",
+    "Tell me a fun fact"
 )
 
 /**
@@ -90,7 +90,7 @@ fun AnswerScreen(
                 .weight(1f)
                 .verticalScroll(scroll)
                 .padding(horizontal = d.screenMargin),
-            verticalArrangement = Arrangement.spacedBy(d.gap),
+            verticalArrangement = Arrangement.spacedBy(d.gap)
         ) {
             NetraTopBar(title = "Ask Netra", onBack = onBack) {
                 if (conversation.isNotEmpty()) {
@@ -106,7 +106,7 @@ fun AnswerScreen(
                         text = suggestion,
                         onClick = { onAsk(suggestion) },
                         kind = ButtonKind.Secondary,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
@@ -133,7 +133,7 @@ fun AnswerScreen(
             screenReaderOn = screenReaderOn,
             onClick = onToggleListening,
             idleTitle = if (conversation.isEmpty()) "Ask a question" else "Ask another question",
-            modifier = Modifier.padding(horizontal = d.screenMargin, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = d.screenMargin, vertical = 12.dp)
         )
     }
 }
@@ -147,7 +147,7 @@ private fun Intro() {
         Text(
             "Ask me anything, out loud or by typing. I can also find places near you.",
             style = MaterialTheme.typography.bodyLarge,
-            color = c.textSecondary,
+            color = c.textSecondary
         )
     }
 }
@@ -163,7 +163,7 @@ private fun QuestionBubble(question: String) {
                 .clip(RoundedCornerShape(d.radiusLarge, d.radiusLarge, 6.dp, d.radiusLarge))
                 .background(c.primaryContainer)
                 .padding(16.dp)
-                .semantics(mergeDescendants = true) {},
+                .semantics(mergeDescendants = true) {}
         ) {
             Text("You asked", style = MaterialTheme.typography.labelMedium, color = c.onPrimaryContainer)
             Text(question, style = MaterialTheme.typography.bodyLarge, color = c.onPrimaryContainer)
@@ -180,7 +180,7 @@ private fun AnswerCard(answer: String?, onListen: (String) -> Unit) {
         color = c.surface,
         contentColor = c.text,
         border = BorderStroke(1.5.dp, c.outline),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
@@ -198,7 +198,7 @@ private fun AnswerCard(answer: String?, onListen: (String) -> Unit) {
                     onClick = { onListen(answer) },
                     icon = NetraIcons.Speaker,
                     kind = ButtonKind.Tonal,
-                    spokenLabel = "Listen to this answer",
+                    spokenLabel = "Listen to this answer"
                 )
             }
         }
@@ -240,11 +240,11 @@ private fun TypeBox(onAsk: (String) -> Unit, enabled: Boolean, modifier: Modifie
                 unfocusedBorderColor = c.outlineStrong,
                 cursorColor = c.primary,
                 focusedPlaceholderColor = c.textSecondary,
-                unfocusedPlaceholderColor = c.textSecondary,
+                unfocusedPlaceholderColor = c.textSecondary
             ),
             modifier = Modifier
                 .weight(1f)
-                .semantics { contentDescription = "Type a question" },
+                .semantics { contentDescription = "Type a question" }
         )
         Spacer(Modifier.width(10.dp))
         NetraIconButton(icon = NetraIcons.ArrowRight, contentDescription = "Send question", onClick = send)

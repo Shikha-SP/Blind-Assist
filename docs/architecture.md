@@ -30,6 +30,7 @@ core/                  Shared building blocks. No feature code.
   settings/            Prefs, NetraSettings (theme, text size, feedback choices as Compose state)
   speech/              TtsManager (phone's text-to-speech), VoiceRecognizer, SpokenUnits
   feedback/            Earcons, Haptics
+  device/              PhoneStatus (battery, internet, location answers)
 
 feature/               One package per thing the user can do.
   home/                HomeScreen, AudioOnlyHome, MenuOption
@@ -37,6 +38,7 @@ feature/               One package per thing the user can do.
   onboarding/          OnboardingScreen, OnboardingStep (first-run setup)
   emergency/           EmergencyScreen, EmergencyMessage, PickPhoneContact ("I need help")
   nearby/              NearbyCategories, NearbySearch (Overpass), NearbyAnswer ("pharmacy near me")
+  weather/             WeatherService (Open-Meteo), WeatherReport
   voice/               IntentRouter (rule-based command understanding), QuestionParser, EchoFilter
   assistant/           CommandProcessor, FunctionGemmaManager (on-device LLM), Wikipedia, AnswerScreen
   navigation/          NavigationEngine, NavigationState, RoutingManager, RouteModels,
