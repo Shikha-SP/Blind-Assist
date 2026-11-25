@@ -45,6 +45,7 @@ object ContactMatcher {
     )
 
     private const val HONORIFIC_PENALTY = 0.98
+
     // Low enough that a contact saved under the exact word said ("Mamu") is
     // called rather than asked about when another is saved as "Mummy".
     private const val RELATION_PENALTY = 0.92
