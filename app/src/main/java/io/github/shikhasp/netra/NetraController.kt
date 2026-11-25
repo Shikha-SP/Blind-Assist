@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import io.github.shikhasp.netra.core.device.PhoneAnswers
 import io.github.shikhasp.netra.core.device.PhoneQuestion
 import io.github.shikhasp.netra.core.device.PhoneStatus
 import io.github.shikhasp.netra.core.feedback.Earcons
@@ -73,6 +74,11 @@ import io.github.shikhasp.netra.feature.voice.VoiceIntent
 import io.github.shikhasp.netra.feature.weather.WeatherReport
 import io.github.shikhasp.netra.feature.weather.WeatherService
 import io.github.shikhasp.netra.feature.weather.WeatherTime
+import io.github.shikhasp.netra.feature.places.SavedPlace
+import io.github.shikhasp.netra.feature.places.SavedPlaces
+import io.github.shikhasp.netra.feature.whereami.Landmark
+import io.github.shikhasp.netra.feature.whereami.LandmarkCallouts
+import io.github.shikhasp.netra.feature.whereami.NearbyLandmarks
 import io.github.shikhasp.netra.feature.whereami.NominatimReverse
 import io.github.shikhasp.netra.feature.whereami.Surroundings
 import io.github.shikhasp.netra.feature.whereami.SurroundingsSearch
@@ -257,6 +263,8 @@ class NetraController(
         private set
     var headingGuidance by mutableStateOf(prefs.headingGuidance)
         private set
+    var landmarkCallouts by mutableStateOf(prefs.landmarkCallouts)
+        private set
 
     /** The voice in use, as shown on the settings screen. */
     var voiceName by mutableStateOf(tts.voiceName)
@@ -340,6 +348,12 @@ class NetraController(
         )
     }
 
+    fun applyLandmarkCallouts(value: Boolean) {
+        prefs.landmarkCallouts = value
+        landmarkCallouts = value
+        say(if (value) "I'll mention places as you pass them." else "I won't mention places as you pass them.")
+    }
+
     fun applyHeadingGuidance(value: Boolean) {
         prefs.headingGuidance = value
         headingGuidance = value
@@ -365,6 +379,15 @@ class NetraController(
 
     /** How this user's pronunciation of places was heard, once they confirmed it. */
     private val learnedPlaces = LearnedPlaces(load = { prefs.learnedPlaces }, save = { prefs.learnedPlaces = it })
+    private val savedPlaces = SavedPlaces(load = { prefs.savedPlaces }, save = { prefs.savedPlaces = it })
+
+    /** The saved places, for the Settings list. */
+    var savedPlaceList by mutableStateOf(savedPlaces.all)
+        private set
+
+    /** The last "what's nearby?" list, so "take me to" one of them goes to exactly that one. */
+    private var listedLandmarks: List<Landmark> = emptyList()
+    private val callouts = LandmarkCallouts()
 
     /** Every way the recognizer heard the destination currently being looked up. */
     private var placeAlternatives: List<String> = emptyList()
@@ -660,7 +683,8 @@ class NetraController(
         val base = if (confirming) listOf("yes", "no") else COMMAND_HINTS
         // The user's own people and places first, so they survive the recognizer's cap.
         val people = listOfNotNull(emergencyContact?.name) + contactHints
-        return (base + people + learnedPlaces.names + Gazetteer.recognizerHints).distinct().take(MAX_HINTS)
+        val own = savedPlaceList.map { it.name } + learnedPlaces.names
+        return (base + people + own + Gazetteer.recognizerHints).distinct().take(MAX_HINTS)
     }
 
     private fun onRecognitionError(code: String) {
@@ -700,7 +724,8 @@ class NetraController(
     private fun routerContext() = RouterContext(
         awaiting = awaiting,
         isNavigating = navState.isActive,
-        pendingDestination = pendingDestination
+        pendingDestination = pendingDestination,
+        savedPlaces = savedPlaceList.map { it.name.lowercase() }.toSet()
     )
 
     private fun onSpeech(candidates: List<String>, deliberate: Boolean) {
@@ -892,6 +917,14 @@ class NetraController(
                 handleCall(command ?: CallCommand.EmergencyContact, deliberate) {}
             }
 
+            VoiceIntent.NEARBY_LANDMARKS -> answerNearbyLandmarks()
+
+            VoiceIntent.SAVE_PLACE -> savePlace(routed.destination)
+
+            VoiceIntent.SAVED_PLACES -> listSavedPlaces()
+
+            VoiceIntent.DELETE_SAVED_PLACE -> deleteSavedPlace(routed.destination)
+
             VoiceIntent.WEATHER -> tellWeather(routed.transcript.ifBlank { "What's the weather?" })
 
             VoiceIntent.FIND_NEARBY -> findNearby(routed.destination.orEmpty(), routed.transcript.ifBlank { routed.destination.orEmpty() })
@@ -967,6 +1000,8 @@ class NetraController(
 
             Awaiting.QUESTION -> ask("$message What would you like to know?", Awaiting.QUESTION)
 
+            Awaiting.PLACE_NAME -> ask("$message What should I call this place?", Awaiting.PLACE_NAME)
+
             Awaiting.NOTHING -> say("$message ${talkHint()}")
         }
     }
@@ -985,9 +1020,16 @@ class NetraController(
      * direction, the neighbourhood, and how accurate it is.
      */
     private fun answerWhereAmI() {
+        if (!preciseLocationReady()) return
+        whereAmIJob?.cancel()
+        whereAmIJob = scope.launch { describeWhereIAm() }
+    }
+
+    /** True if a precise position can be had; otherwise says what's missing and asks for it. */
+    private fun preciseLocationReady(): Boolean {
         when {
             !LocationHelper.hasLocationPermission(app) ->
-                say("I need location access to tell you where you are.") {
+                say("I need location access for that.") {
                     requestPermission(Manifest.permission.ACCESS_FINE_LOCATION)
                 }
 
@@ -1002,11 +1044,109 @@ class NetraController(
             !LocationHelper.isLocationEnabled(app) ->
                 say("Location is switched off on your phone. Turn it on in quick settings, then ask again.")
 
-            else -> {
-                whereAmIJob?.cancel()
-                whereAmIJob = scope.launch { describeWhereIAm() }
-            }
+            else -> return true
         }
+        return false
+    }
+
+    /** A precise fix, saying "getting a precise fix" only if it takes a while. */
+    private suspend fun preciseFix(timeoutMs: Long = WHERE_FIX_TIMEOUT_MS): Location? {
+        val slow = scope.launch {
+            delay(WHERE_SLOW_MS)
+            say("Getting a precise fix.")
+        }
+        return try {
+            locationHelper.awaitPreciseFix(PRECISE_ACCURACY_M, timeoutMs)
+        } finally {
+            slow.cancel()
+        }
+    }
+
+    // ── Landmarks nearby ─────────────────────────────────────────────────────
+
+    /** "What's nearby?": the closest named places with distance and direction. */
+    private fun answerNearbyLandmarks() {
+        if (!preciseLocationReady()) return
+        awaiting = Awaiting.NOTHING
+        whereAmIJob?.cancel()
+        whereAmIJob = scope.launch {
+            val fix = preciseFix(NEARBY_FIX_TIMEOUT_MS) ?: currentLocation
+            if (fix == null) {
+                say("I can't get your position. Step outside or near a window, then ask again.")
+                return@launch
+            }
+            currentLocation = fix
+            val here = LatLon(fix.latitude, fix.longitude)
+            val map = surroundingsNear(here) ?: SurroundingsSearch.around(here, SurroundingsSearch.LIST, NEARBY_MAP_TIMEOUT_MS)
+            val landmarks = map?.landmarks ?: listOfNotNull(NominatimReverse.lookup(here)?.place)
+            if (map == null && landmarks.isEmpty()) {
+                say("I couldn't reach the map just now. Try again in a moment.")
+                return@launch
+            }
+            listedLandmarks = NearbyLandmarks.closest(here, landmarks)
+            say(NearbyLandmarks.describe(here, heading.heading(), landmarks, SpokenUnits::formatDistance))
+        }
+    }
+
+    // ── Saved places ─────────────────────────────────────────────────────────
+
+    /** "Save this place as home": saves where the user is standing, precisely. */
+    private fun savePlace(rawName: String?) {
+        val name = rawName?.let(SavedPlaces::cleanName)
+        if (name == null) {
+            ask("What should I call this place?", Awaiting.PLACE_NAME)
+            return
+        }
+        awaiting = Awaiting.NOTHING
+        if (!preciseLocationReady()) return
+        whereAmIJob?.cancel()
+        whereAmIJob = scope.launch {
+            val fix = preciseFix()
+            if (fix == null) {
+                say("I can't get your position to save it. Step outside or near a window, then try again.")
+                return@launch
+            }
+            val accuracy = fix.takeIf { it.hasAccuracy() }?.accuracy
+            val (place, replaced) = savedPlaces.put(name, LatLon(fix.latitude, fix.longitude), accuracy) ?: return@launch
+            savedPlaceList = savedPlaces.all
+            val weak = accuracy?.takeIf { it > SAVE_WEAK_FIX_M }?.let {
+                " The GPS was weak, about ${SpokenUnits.formatDistance(it.toDouble())} out, so it may be a little off. " +
+                    "Save it again outdoors to make it exact."
+            }.orEmpty()
+            val verb = if (replaced) "Updated" else "Saved"
+            say("$verb ${place.name}. Say take me to ${place.name} to come back here.$weak")
+        }
+    }
+
+    private fun listSavedPlaces() {
+        awaiting = Awaiting.NOTHING
+        val places = savedPlaceList
+        if (places.isEmpty()) {
+            say("You haven't saved any places yet. Stand somewhere and say: save this place as home.")
+            return
+        }
+        val here = currentLocation?.let { LatLon(it.latitude, it.longitude) }
+        val items = places.map { place ->
+            here?.let { "${place.name}, ${SpokenUnits.formatDistance(Geo.distance(it, place.at))} away" } ?: place.name
+        }
+        val count = if (places.size == 1) "one place" else "${places.size} places"
+        say("You've saved $count: ${items.joinToString("; ")}. Say take me to, and a name.")
+    }
+
+    private fun deleteSavedPlace(rawName: String?) {
+        awaiting = Awaiting.NOTHING
+        if (rawName.isNullOrBlank()) {
+            say("Which place? Say delete the saved place, and its name.")
+            return
+        }
+        val removed = savedPlaces.remove(rawName)
+        savedPlaceList = savedPlaces.all
+        say(removed?.let { "Deleted ${it.name}." } ?: "I don't have a saved place called ${SavedPlaces.cleanName(rawName) ?: rawName}.")
+    }
+
+    /** The Delete button next to a saved place in Settings. */
+    fun removeSavedPlace(place: SavedPlace) {
+        deleteSavedPlace(place.name)
     }
 
     private suspend fun describeWhereIAm() {
@@ -1272,7 +1412,7 @@ class NetraController(
     private fun tellPhoneStatus(which: String, asked: String) {
         val status = PhoneStatus(app)
         val reply = when (PhoneQuestion.entries.firstOrNull { it.name == which }) {
-            PhoneQuestion.BATTERY -> status.battery()
+            PhoneQuestion.BATTERY -> status.battery(askedHowLong = PhoneAnswers.asksHowLong(IntentRouter.tokenize(asked)))
 
             PhoneQuestion.INTERNET -> status.internet()
 
@@ -2040,6 +2180,16 @@ class NetraController(
      * "did you mean …?" first.
      */
     private fun findPlace(spoken: String, alternatives: List<String>, mustConfirm: Boolean) {
+        // The user's own places first: no map knows where "home" is.
+        savedPlaces.find(alternatives)?.let { saved ->
+            goTo(GeocodedPlace(lat = saved.at.lat, lon = saved.at.lon, displayName = saved.name, name = saved.name))
+            return
+        }
+        // "Take me to Sanima Bank" straight after "what's nearby?" listed it.
+        NearbyLandmarks.find(alternatives, listedLandmarks)?.let { landmark ->
+            goTo(GeocodedPlace(lat = landmark.at.lat, lon = landmark.at.lon, displayName = landmark.name, name = landmark.name))
+            return
+        }
         placeAlternatives = alternatives
         stopNavigation()
         clearPendingPlace()
@@ -2198,6 +2348,8 @@ class NetraController(
         val update = navEngine.update(navState, toFix(location))
         navState = update.state
         updatePocketGuidance()
+        prefetchSurroundings(location)
+        calloutLandmark(location)
 
         for (event in update.events) {
             when (event) {
@@ -2217,6 +2369,18 @@ class NetraController(
                 is NavEvent.Reroute -> reroute(event.from)
             }
         }
+    }
+
+    /**
+     * "Passing Sanima Bank, on your right." Only between turns, never over
+     * other speech, and from the map already fetched ahead.
+     */
+    private fun calloutLandmark(location: Location) {
+        if (!landmarkCallouts || !navState.isActive || tts.isSpeaking || isListening) return
+        if (navState.distanceToNextTurn < CALLOUT_QUIET_NEAR_TURN_M) return
+        val here = LatLon(location.latitude, location.longitude)
+        val landmarks = surroundingsNear(here)?.landmarks ?: return
+        callouts.next(here, heading.heading(), landmarks, SystemClock.elapsedRealtime())?.let { say(it, flush = false) }
     }
 
     private fun reroute(from: LatLon) {
@@ -2403,6 +2567,14 @@ class NetraController(
         private const val WHERE_FIX_TIMEOUT_MS = 10_000L
         private const val WHERE_SLOW_MS = 2_000L
         private const val WHERE_MAP_TIMEOUT_MS = 6_000L
+        private const val NEARBY_FIX_TIMEOUT_MS = 6_000L
+        private const val NEARBY_MAP_TIMEOUT_MS = 10_000L
+
+        /** A saved place this far out is worth warning about. */
+        private const val SAVE_WEAK_FIX_M = 25f
+
+        /** No landmark chatter this close to a turn: the turn matters more. */
+        private const val CALLOUT_QUIET_NEAR_TURN_M = 30f
 
         /** Fetched ahead with a 200 m radius, so it still covers anywhere within this of its centre. */
         private const val SURROUNDINGS_REFETCH_M = 100.0

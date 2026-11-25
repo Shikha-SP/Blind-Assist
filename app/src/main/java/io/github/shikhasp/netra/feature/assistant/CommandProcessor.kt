@@ -172,6 +172,7 @@ class CommandProcessor(
             Awaiting.DESTINATION -> "destination"
             Awaiting.CONFIRM_DESTINATION -> "confirm_destination"
             Awaiting.QUESTION -> "question"
+            Awaiting.PLACE_NAME -> "a name for the place to save"
         },
         pendingDestination = pendingDestination,
         navigatingTo = if (isNavigating) "a destination" else null,

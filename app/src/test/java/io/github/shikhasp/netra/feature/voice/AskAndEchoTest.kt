@@ -42,7 +42,7 @@ class AskAndEchoTest {
     @Test
     fun `commands are not mistaken for questions`() {
         assertEquals(VoiceIntent.WHERE_AM_I, IntentRouter.route("where am i").intent)
-        assertEquals(VoiceIntent.WHATS_AROUND_ME, IntentRouter.route("what is around me").intent)
+        assertEquals(VoiceIntent.NEARBY_LANDMARKS, IntentRouter.route("what is around me").intent)
         assertEquals(VoiceIntent.NAVIGATE, IntentRouter.route("take me to thamel").intent)
     }
 

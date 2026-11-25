@@ -73,18 +73,32 @@ enum class VoiceIntent {
     /** Phone someone in the user's contacts, or the emergency contact. */
     CALL_CONTACT,
 
+    /** "What's nearby?": the closest named places, with distance and direction. */
+    NEARBY_LANDMARKS,
+
+    /** "Save this place as home". [RoutedIntent.destination] is the name, if one was said. */
+    SAVE_PLACE,
+
+    /** "What places have I saved?" */
+    SAVED_PLACES,
+
+    /** "Delete the saved place home". [RoutedIntent.destination] is the name. */
+    DELETE_SAVED_PLACE,
+
     /** Nothing matched confidently. */
     UNKNOWN,
 }
 
 /** What the app is waiting for, which changes how short replies are read. */
-enum class Awaiting { NOTHING, DESTINATION, CONFIRM_DESTINATION, QUESTION }
+enum class Awaiting { NOTHING, DESTINATION, CONFIRM_DESTINATION, QUESTION, PLACE_NAME }
 
 /** App state the router needs to disambiguate short or generic utterances. */
 data class RouterContext(
     val awaiting: Awaiting = Awaiting.NOTHING,
     val isNavigating: Boolean = false,
     val pendingDestination: String? = null,
+    /** Names of the user's saved places, lower case, so "take me home" can mean the saved one. */
+    val savedPlaces: Set<String> = emptySet(),
 )
 
 /**
@@ -137,10 +151,21 @@ object IntentRouter {
         // or the user can get stuck inside a loop they cannot talk their way out of.
         escapeHatch(tokens, ctx)?.let { return it.copy(transcript = raw) }
 
+        // "What should I call this place?": whatever is said is the name.
+        if (ctx.awaiting == Awaiting.PLACE_NAME) {
+            return RoutedIntent(VoiceIntent.SAVE_PLACE, destination = nameAfterLeadIn(raw), confidence = 0.95f, transcript = raw)
+        }
+
         // Asking for help works from anywhere. "Help me" alone still reads the
         // menu; these are unmistakable, and Netra counts down before sending.
         if (matches(tokens, EMERGENCY_PHRASES)) {
             return RoutedIntent(VoiceIntent.EMERGENCY, confidence = 1f, transcript = raw)
+        }
+
+        // "Save this place as home", "delete the saved place office". Early,
+        // since "save my location" would otherwise be a question about location.
+        if (ctx.awaiting != Awaiting.CONFIRM_DESTINATION) {
+            savedPlaceCommand(raw, tokens)?.let { return it.copy(transcript = raw) }
         }
 
         // Voice settings work from anywhere too, including the Ask screen:
@@ -213,7 +238,7 @@ object IntentRouter {
                 transcript = raw
             )
 
-            Awaiting.NOTHING -> Unit
+            Awaiting.NOTHING, Awaiting.PLACE_NAME -> Unit
         }
 
         // Explicit navigation request carrying a place: "take me to Thamel".
@@ -262,6 +287,11 @@ object IntentRouter {
 
     /** Commands that must win regardless of what the app is waiting for. */
     private fun escapeHatch(tokens: List<String>, ctx: RouterContext): RoutedIntent? {
+        // "Take me home" walks to the saved home, once there is one; before
+        // that it has always meant the main menu.
+        if ("home" in ctx.savedPlaces && matches(tokens, HOME_ROUTE_PHRASES)) {
+            return RoutedIntent(VoiceIntent.NAVIGATE, destination = "home", confidence = 1f)
+        }
         if (matches(tokens, HOME_PHRASES)) {
             return RoutedIntent(VoiceIntent.HOME, confidence = 1f)
         }
@@ -354,6 +384,32 @@ object IntentRouter {
     }
 
     /** "take me to X", "how do I get to X", "directions to X". */
+    /**
+     * "Save this place as home", "remember this location", "what places have
+     * I saved", "delete the saved place called office".
+     */
+    private fun savedPlaceCommand(raw: String, tokens: List<String>): RoutedIntent? {
+        val head = tokens.dropWhile { it in DISCOURSE_WORDS || it in POLITE_LEAD }
+        val verb = head.firstOrNull() ?: return null
+        val rest = head.drop(1)
+        if (verb in SAVE_VERBS && rest.any { it in HERE_WORDS }) {
+            // "as home", "called Ram's gate": the name is said after these.
+            val name = NAME_AFTER.find(raw)?.groupValues?.get(1)
+            return RoutedIntent(VoiceIntent.SAVE_PLACE, destination = name, confidence = 0.95f)
+        }
+        if (verb in DELETE_VERBS && rest.any { it == "place" || it == "places" || it == "saved" }) {
+            val name = rest.filter { it !in DELETE_FILLER }.joinToString(" ").ifBlank { null }
+            return RoutedIntent(VoiceIntent.DELETE_SAVED_PLACE, destination = name, confidence = 0.95f)
+        }
+        if (matches(tokens, SAVED_PLACES_PHRASES)) {
+            return RoutedIntent(VoiceIntent.SAVED_PLACES, confidence = 0.95f)
+        }
+        return null
+    }
+
+    /** "Call it home", "it's the office" in answer to "what should I call this place?". */
+    private fun nameAfterLeadIn(raw: String): String = NAME_LEAD_IN.replace(raw.trim(), "")
+
     private fun navigationWithPlace(raw: String, tokens: List<String>): RoutedIntent? {
         // "no, take me to Kalanki instead" is a new destination, not a bare no,
         // so a leading rejection is stripped before looking for the lead-in.
@@ -564,6 +620,25 @@ object IntentRouter {
 
     private fun phrases(vararg items: String): List<List<String>> = items.map { it.split(" ") }
 
+    private val HOME_ROUTE_PHRASES = phrases(
+        "take me home", "go home", "go back home", "walk me home", "navigate home", "directions home",
+        "way home", "get home", "head home", "guide me home"
+    )
+
+    private val POLITE_LEAD = setOf("please", "can", "could", "you", "netra", "hey", "i", "want", "to", "would", "like")
+    private val SAVE_VERBS = setOf("save", "remember", "mark", "bookmark", "store", "add")
+    private val HERE_WORDS = setOf("this", "here", "place", "location", "spot", "position", "where")
+    private val DELETE_VERBS = setOf("delete", "remove", "forget", "erase")
+    private val DELETE_FILLER = setOf(
+        "the", "my", "a", "saved", "place", "places", "called", "named", "from", "location", "please", "list", "of"
+    )
+    private val NAME_AFTER = Regex("""(?i)\b(?:as|called|named)\s+(.+)$""")
+    private val NAME_LEAD_IN = Regex("""(?i)^(?:(?:please\s+)?(?:call|name|save)\s+it(?:\s+as)?|it\s+is|it's|its|this\s+is)\s+""")
+    private val SAVED_PLACES_PHRASES = phrases(
+        "saved places", "my places", "places i saved", "places have i saved", "places did i save",
+        "list my places", "saved locations", "my saved locations"
+    )
+
     private val HOME_PHRASES = phrases(
         "main menu", "home page", "homepage", "home screen", "go home", "take me home",
         "back to the menu", "back to menu", "start over", "main screen", "go back home"
@@ -618,11 +693,17 @@ object IntentRouter {
             "what do i do now", "say the direction", "what is the next step",
             "repeat the direction", "where to now"
         ),
+        // Named places around, from the map. Before the camera's phrases, so
+        // "what's around me" lists places rather than opening the camera.
+        VoiceIntent.NEARBY_LANDMARKS to phrases(
+            "what is around me", "around me", "what is nearby", "what is near me", "what is around here",
+            "what is near here", "my surroundings", "describe my surroundings", "nearby places",
+            "places nearby", "places near me", "places around me", "nearby landmarks", "landmarks near me",
+            "landmarks around me", "landmarks nearby", "what is close by", "what is close to me"
+        ),
         VoiceIntent.WHATS_AROUND_ME to phrases(
-            "what is around me", "around me", "look around", "my surroundings",
-            "what is in front of me", "in front of me", "what do you see",
-            "describe my surroundings", "describe the scene", "what is nearby",
-            "what is ahead", "is there an obstacle"
+            "look around", "what is in front of me", "in front of me", "what do you see",
+            "describe the scene", "what is ahead", "is there an obstacle"
         ),
         VoiceIntent.REPEAT_MENU to phrases(
             "what can you do", "what can i say", "what are my options", "the options",

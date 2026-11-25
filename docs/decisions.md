@@ -61,6 +61,27 @@ final report).
 * **Picking the emergency contact** uses the system contact picker, which
   hands Netra only the one number chosen.
 
+## 2026-11 · Landmarks nearby and saved places
+
+* **"What's nearby?"** lists the five closest named places within 150 m,
+  nearest first, with distance, direction and what they are when the name
+  doesn't say ("Ktm Espresso, a cafe, 40 meters straight ahead"). "Take me
+  to" one of them straight after goes to exactly that one, not a map search
+  that might find another branch. "What's around me" now means this; the
+  camera keeps "what's in front of me" and "what do you see".
+* **Places mentioned while walking a route** ("Passing Sanima Bank, on your
+  right"), from the map fetched ahead: within 30 m, never one behind, never
+  the same one twice in ten minutes, at most one every 20 seconds, never
+  within 30 m of a turn and never over other speech. Off in Settings for
+  anyone who finds it chatty.
+* **Saved places.** "Save this place as home" stores a precise fix (the
+  same 12 m target as "where am I?", with a warning if the GPS was weak).
+  Saved places are checked before any map search, so "take me to office"
+  needs no map, and "take me home" walks to the saved home once there is
+  one (before that it still means the main menu). "What places have I
+  saved?" lists them with distances; they can be deleted by voice or in
+  Settings.
+
 ## 2026-11 · "Where am I?", precisely
 
 * **The problem:** the answer was "you're near Naxal. That's approximate":

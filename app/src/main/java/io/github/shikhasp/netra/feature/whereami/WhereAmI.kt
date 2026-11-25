@@ -6,8 +6,8 @@ import io.github.shikhasp.netra.core.geo.LatLon
 /** A named road from the map, as its line of points. */
 data class Road(val name: String, val path: List<LatLon>)
 
-/** A named place on the map: a shop, temple, bank, school or building. */
-data class Landmark(val name: String, val at: LatLon)
+/** A named place on the map: a shop, temple, bank, school or building, and what kind ("cafe"). */
+data class Landmark(val name: String, val at: LatLon, val kind: String? = null)
 
 /** What is around a point: roads, landmarks and the nearest neighbourhood names. */
 data class Surroundings(val roads: List<Road>, val landmarks: List<Landmark>, val areas: List<Landmark>)

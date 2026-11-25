@@ -239,7 +239,7 @@ class IntentRouterTest {
         assertEquals(VoiceIntent.FIND_NEARBY, routed.intent)
         assertEquals("pharmacy", routed.destination)
         assertEquals(VoiceIntent.FIND_NEARBY, intentOf("is there an ATM near me"))
-        assertEquals(VoiceIntent.WHATS_AROUND_ME, intentOf("what is around me"))
+        assertEquals(VoiceIntent.NEARBY_LANDMARKS, intentOf("what is around me"))
     }
 
     @Test
@@ -255,5 +255,47 @@ class IntentRouterTest {
         assertEquals(VoiceIntent.NEW_CONVERSATION, intentOf("can we start a new conversation"))
         assertEquals(VoiceIntent.NEW_CONVERSATION, intentOf("let's start again"))
         assertEquals(VoiceIntent.NEW_CONVERSATION, intentOf("clear the chat", RouterContext(awaiting = Awaiting.QUESTION)))
+    }
+
+    @Test
+    fun `saving, listing and deleting places`() {
+        val save = IntentRouter.route("save this place as my home", home)
+        assertEquals(VoiceIntent.SAVE_PLACE, save.intent)
+        assertEquals("my home", save.destination)
+        assertEquals(VoiceIntent.SAVE_PLACE, intentOf("remember this location"))
+        assertEquals(null, IntentRouter.route("remember this location", home).destination)
+        assertEquals(VoiceIntent.SAVE_PLACE, intentOf("save my location"))
+        assertEquals(VoiceIntent.SAVED_PLACES, intentOf("what places have I saved"))
+        assertEquals(VoiceIntent.SAVED_PLACES, intentOf("my saved places"))
+        val delete = IntentRouter.route("delete the saved place called office", home)
+        assertEquals(VoiceIntent.DELETE_SAVED_PLACE, delete.intent)
+        assertEquals("office", delete.destination)
+    }
+
+    @Test
+    fun `the answer to what should I call this place is the name`() {
+        val naming = RouterContext(awaiting = Awaiting.PLACE_NAME)
+        assertEquals("Ram's gate", IntentRouter.route("call it Ram's gate", naming).destination)
+        assertEquals(VoiceIntent.SAVE_PLACE, IntentRouter.route("office", naming).intent)
+        assertEquals(VoiceIntent.HOME, intentOf("main menu", naming))
+    }
+
+    @Test
+    fun `take me home goes to the saved home once there is one`() {
+        assertEquals(VoiceIntent.HOME, intentOf("take me home"))
+        val withHome = RouterContext(savedPlaces = setOf("home"))
+        val routed = IntentRouter.route("take me home", withHome)
+        assertEquals(VoiceIntent.NAVIGATE, routed.intent)
+        assertEquals("home", routed.destination)
+        assertEquals(VoiceIntent.HOME, intentOf("main menu", withHome))
+    }
+
+    @Test
+    fun `nearby landmarks`() {
+        assertEquals(VoiceIntent.NEARBY_LANDMARKS, intentOf("what's nearby"))
+        assertEquals(VoiceIntent.NEARBY_LANDMARKS, intentOf("what is near me"))
+        assertEquals(VoiceIntent.NEARBY_LANDMARKS, intentOf("any landmarks near me"))
+        assertEquals(VoiceIntent.WHATS_AROUND_ME, intentOf("what is in front of me"))
+        assertEquals(VoiceIntent.FIND_NEARBY, intentOf("is there a pharmacy near me"))
     }
 }

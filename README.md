@@ -16,6 +16,8 @@ While smart canes and other assistive technologies exist, they can be expensive 
 - **Answers questions** — spoken or typed, as a conversation. Google Gemini when online, with Wikipedia and the on-device rules as the offline fallback. Only text is sent, never audio, and it can be switched off.
 - **Everyday questions answered on the phone** — battery, internet, whether location is on, and the weather ("will it rain today?"). Gemini answers start speaking after the first sentence instead of waiting for the whole reply.
 - **Precise "where am I?"** — a fresh high-accuracy GPS fix, then the street or corner you're on, the nearest landmarks with distance and direction ("Bhatbhateni is 30 meters away, on your right"), which way you're facing and how accurate the fix is.
+- **Landmarks nearby** — "what's nearby?" lists the closest named places with distance and direction, and on a route Netra mentions places as you pass them ("Passing Sanima Bank, on your right").
+- **Saved places** — "save this place as home", then "take me home". Kept on the phone, listed by voice or in Settings.
 - **Finds places nearby** — "is there a pharmacy near me?" searches OpenStreetMap around you, says how far and which way, and offers to take you there.
 - **Emergency help** — say "I need help" and, after a five-second chance to cancel, Netra texts a chosen contact a map link to where you are, then offers to call them.
 - **Calls anyone by name** — "call Biru dai" finds the closest-sounding contact with a small neural network trained in Python with scikit-learn ([ml/name_matching](ml/name_matching)) and run on the phone, so "call Viru" still calls Biru. When unsure it asks "did you mean …?" first.

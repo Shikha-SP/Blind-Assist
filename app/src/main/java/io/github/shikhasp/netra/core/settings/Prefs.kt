@@ -40,6 +40,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_USE_LLM, true)
         set(value) = sp.edit().putBoolean(KEY_USE_LLM, value).apply()
 
+    /** Places the user saved by name (SavedPlaces). */
+    var savedPlaces: String?
+        get() = sp.getString(KEY_SAVED_PLACES, null)
+        set(value) = sp.edit().putString(KEY_SAVED_PLACES, value).apply()
+
+    /** "Passing Sanima Bank, on your right" while walking a route. */
+    var landmarkCallouts: Boolean
+        get() = sp.getBoolean(KEY_LANDMARK_CALLOUTS, true)
+        set(value) = sp.edit().putBoolean(KEY_LANDMARK_CALLOUTS, value).apply()
+
     /** Spoken compass guidance while walking ("the turn is on your right"). */
     var headingGuidance: Boolean
         get() = sp.getBoolean(KEY_HEADING, true)
@@ -144,5 +154,7 @@ class Prefs(context: Context) {
         const val KEY_SPEECH_RATE = "speech_rate"
         const val KEY_USE_LLM = "use_llm"
         const val KEY_HEADING = "heading_guidance"
+        const val KEY_SAVED_PLACES = "saved_places"
+        const val KEY_LANDMARK_CALLOUTS = "landmark_callouts"
     }
 }

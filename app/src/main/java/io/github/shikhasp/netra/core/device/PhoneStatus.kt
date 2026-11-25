@@ -4,7 +4,9 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
+import android.os.Build
 import android.util.Log
+import io.github.shikhasp.netra.core.speech.SpokenUnits
 
 /** What a phone question is about. */
 enum class PhoneQuestion { BATTERY, INTERNET, LOCATION }
@@ -16,12 +18,19 @@ enum class PhoneQuestion { BATTERY, INTERNET, LOCATION }
  */
 class PhoneStatus(private val context: Context) {
 
-    fun battery(): String {
+    /** @param askedHowLong the question was how long charging will take. */
+    fun battery(askedHowLong: Boolean = false): String {
         val manager = context.getSystemService(BatteryManager::class.java)
             ?: return "I can't read the battery on this phone."
         val percent = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         if (percent !in 0..100) return "I can't read the battery on this phone."
-        return PhoneAnswers.battery(percent, manager.isCharging)
+        // Android's own estimate (Android 9 and later); -1 when it can't tell.
+        val toFull = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            manager.computeChargeTimeRemaining().takeIf { it > 0 }
+        } else {
+            null
+        }
+        return PhoneAnswers.battery(percent, manager.isCharging, toFull, askedHowLong)
     }
 
     fun internet(): String {
@@ -47,11 +56,32 @@ class PhoneStatus(private val context: Context) {
 /** The wording, kept pure so it can be unit-tested. */
 object PhoneAnswers {
 
-    fun battery(percent: Int, charging: Boolean): String = buildString {
+    /**
+     * @param msToFull Android's estimate of the time until full, if it has one.
+     * @param askedHowLong the question was about how long charging takes.
+     */
+    fun battery(percent: Int, charging: Boolean, msToFull: Long? = null, askedHowLong: Boolean = false): String = buildString {
+        if (charging && percent >= FULL) {
+            append("Your battery is full.")
+            return@buildString
+        }
         append("Your battery is at ").append(percent).append(" percent")
         append(if (charging) ", and charging." else ".")
+        when {
+            charging && msToFull != null ->
+                append(" It should be full in about ").append(SpokenUnits.formatDuration(msToFull / 1000.0)).append('.')
+
+            charging && askedHowLong -> append(" This phone doesn't say how long it will take to charge.")
+
+            askedHowLong -> append(" It isn't charging right now.")
+        }
         if (!charging && percent <= LOW_BATTERY) append(" That's low. It's worth charging before a long walk.")
     }
+
+    /** True when [tokens] ask how long charging will take: "how long", "when will it be full". */
+    fun asksHowLong(tokens: List<String>): Boolean = tokens.windowed(2).any { it == listOf("how", "long") } ||
+        ("when" in tokens && ("full" in tokens || "charged" in tokens)) ||
+        tokens.windowed(2).any { it == listOf("charging", "time") || it == listOf("time", "to") }
 
     fun internet(via: String?, working: Boolean = true): String = when {
         via == null ->
@@ -70,6 +100,7 @@ object PhoneAnswers {
     }
 
     private const val LOW_BATTERY = 20
+    private const val FULL = 100
 
     private val PHRASES = mapOf(
         PhoneQuestion.BATTERY to listOf(
@@ -78,7 +109,14 @@ object PhoneAnswers {
             "how much charge",
             "is my phone charging",
             "is it charging",
-            "phone charge"
+            "phone charge",
+            "to charge",
+            "charge full",
+            "full charge",
+            "fully charged",
+            "be charged",
+            "charging time",
+            "charged"
         ),
         PhoneQuestion.INTERNET to listOf(
             "internet", "am i online", "am i connected", "is wifi on", "is the wifi on", "wifi", "mobile data",
@@ -100,9 +138,13 @@ object PhoneAnswers {
      * the internet" is a question for Gemini, not the status bar.
      */
     fun match(tokens: List<String>): PhoneQuestion? {
-        if (tokens.size > MAX_WORDS) return null
-        val aboutThisPhone = tokens.size <= 2 || tokens.any { it in STATUS_CUES }
+        val aboutThisPhone = tokens.size <= 2 || tokens.any { it in STATUS_CUES } ||
+            (tokens.any { it in BATTERY_WORDS } && tokens.any { it in BATTERY_CUES })
         if (!aboutThisPhone) return null
+        // Battery questions run long ("how much battery do I have and how long
+        // will it take to charge"), and are still about the battery.
+        val limit = if (tokens.any { it in BATTERY_WORDS }) MAX_BATTERY_WORDS else MAX_WORDS
+        if (tokens.size > limit) return null
         return PHRASES.entries.firstOrNull { (_, phrases) ->
             phrases.any { p -> tokens.windowed(p.size).any { it == p } }
         }?.key
@@ -113,4 +155,9 @@ object PhoneAnswers {
     )
 
     private const val MAX_WORDS = 9
+    private const val MAX_BATTERY_WORDS = 22
+    private val BATTERY_WORDS = setOf("battery", "charge", "charging", "charged")
+
+    /** "When will it be fully charged": about this phone, though it never says "my". */
+    private val BATTERY_CUES = setOf("it", "full", "fully")
 }

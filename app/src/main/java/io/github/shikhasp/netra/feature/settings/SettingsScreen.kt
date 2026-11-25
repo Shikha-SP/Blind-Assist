@@ -29,6 +29,7 @@ import io.github.shikhasp.netra.core.settings.TextSize
 import io.github.shikhasp.netra.core.settings.ThemeChoice
 import io.github.shikhasp.netra.core.speech.TtsManager
 import io.github.shikhasp.netra.feature.emergency.EmergencyContact
+import io.github.shikhasp.netra.feature.places.SavedPlace
 import io.github.shikhasp.netra.ui.components.ActionRow
 import io.github.shikhasp.netra.ui.components.ButtonKind
 import io.github.shikhasp.netra.ui.components.ChoiceList
@@ -44,6 +45,7 @@ import io.github.shikhasp.netra.ui.theme.LightColors
 import io.github.shikhasp.netra.ui.theme.NetraTheme
 import io.github.shikhasp.netra.ui.theme.YellowOnBlackColors
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** One permission as shown in Settings. */
 data class PermissionItem(val label: String, val purpose: String, val granted: Boolean, val onAllow: () -> Unit)
@@ -69,6 +71,10 @@ fun SettingsScreen(
     onlineAiAvailable: Boolean,
     onUseOnlineAiChange: (Boolean) -> Unit,
     onForgetLearnedPlaces: () -> Unit,
+    savedPlaces: List<SavedPlace>,
+    onDeleteSavedPlace: (SavedPlace) -> Unit,
+    landmarkCallouts: Boolean,
+    onLandmarkCalloutsChange: (Boolean) -> Unit,
     emergencyContact: EmergencyContact?,
     onPickEmergencyContact: () -> Unit,
     onRemoveEmergencyContact: () -> Unit,
@@ -207,6 +213,33 @@ fun SettingsScreen(
                 checked = headingGuidance,
                 onCheckedChange = onHeadingGuidanceChange
             )
+            GroupDivider()
+            ToggleRow(
+                title = "Mention places you pass",
+                subtitle = "\"Passing Sanima Bank, on your right\" while walking a route",
+                checked = landmarkCallouts,
+                onCheckedChange = onLandmarkCalloutsChange
+            )
+        }
+
+        SettingsGroup("Saved places") {
+            if (savedPlaces.isEmpty()) {
+                ActionRow(
+                    title = "No saved places yet",
+                    subtitle = "Stand somewhere and say \"save this place as home\". Then \"take me home\" walks you back.",
+                    onClick = {}
+                )
+            }
+            savedPlaces.forEachIndexed { index, place ->
+                if (index > 0) GroupDivider()
+                ActionRow(
+                    title = place.name,
+                    subtitle = "Say \"take me to ${place.name}\"" +
+                        (place.accuracyM?.let { ". Saved to within ${it.roundToInt()} m" } ?: ""),
+                    trailing = "Delete",
+                    onClick = { onDeleteSavedPlace(place) }
+                )
+            }
         }
 
         SettingsGroup("Emergency") {

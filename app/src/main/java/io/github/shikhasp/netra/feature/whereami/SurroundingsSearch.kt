@@ -19,6 +19,9 @@ object SurroundingsSearch {
     /** Radii for answering now: just what's in earshot. */
     val NEAR = Radii(roads = 70, landmarks = 90, areas = 1500, maxLandmarks = 60)
 
+    /** Radii for "what's nearby?": a little further, for a list. */
+    val LIST = Radii(roads = 70, landmarks = 160, areas = 1500, maxLandmarks = 150)
+
     /** Radii for fetching ahead while walking, so later answers need no wait. */
     val AHEAD = Radii(roads = 180, landmarks = 200, areas = 2000, maxLandmarks = 400)
 
@@ -61,11 +64,33 @@ object SurroundingsSearch {
 
                 tags.has("place") -> point(e)?.let { areas += Landmark(name, it) }
 
-                else -> point(e)?.let { landmarks += Landmark(name, it) }
+                else -> point(e)?.let { landmarks += Landmark(name, it, kindOf(tags)) }
             }
         }
         return Surroundings(roads, landmarks, areas)
     }
+
+    /** "cafe", "bank", "pharmacy": what the place is, from its main map tag. */
+    private fun kindOf(tags: JSONObject): String? = KIND_KEYS
+        .map { tags.optString(it) }
+        .firstOrNull { it.isNotBlank() && it !in VAGUE_KINDS }
+        ?.let { KIND_NAMES[it] ?: it.replace('_', ' ') }
+
+    private val KIND_KEYS = listOf("amenity", "shop", "tourism", "healthcare", "historic", "leisure", "office", "building")
+
+    /** Tag values that say nothing a listener could use. */
+    private val VAGUE_KINDS = setOf("yes", "commercial", "residential", "company", "retail", "house", "apartments", "construction")
+
+    private val KIND_NAMES = mapOf(
+        "place_of_worship" to "place of worship",
+        "fast_food" to "fast food place",
+        "doityourself" to "hardware shop",
+        "convenience" to "shop",
+        "fuel" to "petrol pump",
+        "atm" to "ATM",
+        "bus_station" to "bus station",
+        "marketplace" to "market"
+    )
 
     private fun point(e: JSONObject): LatLon? {
         val p = if (e.has("lat")) e else e.optJSONObject("center") ?: return null

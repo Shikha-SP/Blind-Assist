@@ -59,7 +59,8 @@ object NominatimReverse {
             .firstOrNull(::isSpeakable)
         // A road is the street, not a landmark; anything else named is a place to mention.
         val place = if (name != null && o.optString("category") != "highway") {
-            Landmark(name, LatLon(o.optString("lat").toDouble(), o.optString("lon").toDouble()))
+            val kind = o.optString("type").takeIf { it.isNotBlank() && it != "yes" }?.replace('_', ' ')
+            Landmark(name, LatLon(o.optString("lat").toDouble(), o.optString("lon").toDouble()), kind)
         } else {
             null
         }
