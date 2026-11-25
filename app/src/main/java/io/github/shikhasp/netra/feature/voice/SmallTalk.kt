@@ -79,21 +79,21 @@ object SmallTalk {
         "how is it going",
         "how do you do",
         "how have you been",
-        "what is up",
+        "what is up"
     )
     private val WHO_ARE_YOU = phrases(
         "who are you",
         "what are you",
         "what is your name",
         "tell me about yourself",
-        "introduce yourself",
+        "introduce yourself"
     )
     private val WHO_MADE_YOU = phrases(
         "who made you",
         "who created you",
         "who built you",
         "who is your creator",
-        "who developed you",
+        "who developed you"
     )
 
     private fun phrases(vararg text: String): Set<List<String>> = text.map { it.split(" ") }.toSet()

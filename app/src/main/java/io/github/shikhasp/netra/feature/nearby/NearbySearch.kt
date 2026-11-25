@@ -2,13 +2,13 @@ package io.github.shikhasp.netra.feature.nearby
 
 import android.util.Log
 import io.github.shikhasp.netra.core.geo.LatLon
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 /**
  * Finds the nearest places of a kind with the Overpass API, which searches

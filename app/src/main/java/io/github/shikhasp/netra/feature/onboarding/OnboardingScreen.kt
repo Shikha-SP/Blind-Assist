@@ -105,7 +105,7 @@ fun OnboardingScreen(
                     else -> null
                 },
                 onSecondary = if (step == OnboardingStep.INTERACTION) onRecommended else onNext,
-                modifier = modifier,
+                modifier = modifier
             ) {
                 when (step) {
                     OnboardingStep.INTERACTION -> InteractionStep(settings)
@@ -140,7 +140,7 @@ private fun StepScaffold(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = d.screenMargin, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             NetraIconButton(icon = NetraIcons.Back, contentDescription = "Previous step", onClick = onBack)
             Spacer(Modifier.width(14.dp))
@@ -148,7 +148,7 @@ private fun StepScaffold(
                 "Step $number of $count",
                 style = MaterialTheme.typography.labelLarge,
                 color = c.textSecondary,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f)
             )
             if (onSkip != null) {
                 NetraButton("Skip", onSkip, kind = ButtonKind.Text, spokenLabel = "Skip this step")
@@ -161,11 +161,11 @@ private fun StepScaffold(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = d.screenMargin, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(d.gap),
-            content = content,
+            content = content
         )
         Column(
             modifier = Modifier.padding(horizontal = d.screenMargin, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(d.gapSmall),
+            verticalArrangement = Arrangement.spacedBy(d.gapSmall)
         ) {
             NetraButton(primary, onPrimary, Modifier.fillMaxWidth(), icon = NetraIcons.ArrowRight)
             if (secondary != null) {
@@ -183,7 +183,7 @@ private fun ProgressBar(number: Int, count: Int, modifier: Modifier = Modifier) 
         modifier = modifier
             .fillMaxWidth()
             .clearAndSetSemantics { },
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         repeat(count) { i ->
             Box(
@@ -191,7 +191,7 @@ private fun ProgressBar(number: Int, count: Int, modifier: Modifier = Modifier) 
                     .weight(1f)
                     .height(6.dp)
                     .clip(CircleShape)
-                    .background(if (i < number) c.primary else c.outline),
+                    .background(if (i < number) c.primary else c.outline)
             )
         }
     }
@@ -203,7 +203,7 @@ private fun StepTitle(title: String, subtitle: String) {
         title,
         style = MaterialTheme.typography.headlineLarge,
         color = NetraTheme.colors.text,
-        modifier = Modifier.semantics { heading() },
+        modifier = Modifier.semantics { heading() }
     )
     Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = NetraTheme.colors.textSecondary)
 }
@@ -220,14 +220,14 @@ private fun WelcomeStep(screenReaderOn: Boolean, onStart: () -> Unit, onSkip: ()
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = d.screenMargin, vertical = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(d.gap),
+            verticalArrangement = Arrangement.spacedBy(d.gap)
         ) {
             Box(
                 modifier = Modifier
                     .size(96.dp)
                     .clip(RoundedCornerShape(28.dp))
                     .background(c.primaryContainer),
-                contentAlignment = Alignment.Center,
+                contentAlignment = Alignment.Center
             ) {
                 NetraLogo(Modifier.size(width = 72.dp, height = 37.dp))
             }
@@ -236,21 +236,21 @@ private fun WelcomeStep(screenReaderOn: Boolean, onStart: () -> Unit, onSkip: ()
                 "Welcome to Netra",
                 style = MaterialTheme.typography.displayLarge,
                 color = c.text,
-                modifier = Modifier.semantics { heading() },
+                modifier = Modifier.semantics { heading() }
             )
             Text("Your surroundings, in words.", style = MaterialTheme.typography.titleLarge, color = c.primaryText)
             Text(
                 "Netra describes what's around you, answers your questions and guides you on foot. " +
                     "Use it by voice, on screen, or both.",
                 style = MaterialTheme.typography.bodyLarge,
-                color = c.textSecondary,
+                color = c.textSecondary
             )
             CheckLine("No account needed")
             CheckLine("Set up in about two minutes")
         }
         Column(
             modifier = Modifier.padding(horizontal = d.screenMargin, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(d.gapSmall),
+            verticalArrangement = Arrangement.spacedBy(d.gapSmall)
         ) {
             NetraButton("Get started", onStart, Modifier.fillMaxWidth(), icon = NetraIcons.ArrowRight)
             NetraButton("Skip setup", onSkip, Modifier.fillMaxWidth(), kind = ButtonKind.Text)
@@ -261,7 +261,7 @@ private fun WelcomeStep(screenReaderOn: Boolean, onStart: () -> Unit, onSkip: ()
                     "Every step is read aloud. Hold anywhere on the screen to skip setup and start talking."
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = c.textSecondary,
+                color = c.textSecondary
             )
         }
     }
@@ -276,7 +276,7 @@ private fun CheckLine(text: String) {
                 .size(32.dp)
                 .clip(CircleShape)
                 .background(c.primaryContainer),
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.Center
         ) {
             Icon(NetraIcons.Check, contentDescription = null, tint = c.primaryText, modifier = Modifier.size(20.dp))
         }
@@ -291,21 +291,21 @@ private fun CheckLine(text: String) {
 private fun InteractionStep(settings: NetraSettings) {
     StepTitle(
         "How would you like to use Netra?",
-        "Everyone sees differently. Choose one or both, and change it any time in Settings.",
+        "Everyone sees differently. Choose one or both, and change it any time in Settings."
     )
     ModeCard(
         title = "Visual",
         description = "Large text, strong contrast and clear screens.",
         icon = NetraIcons.Eye,
         checked = settings.useVisual,
-        onCheckedChange = settings::updateUseVisual,
+        onCheckedChange = settings::updateUseVisual
     )
     ModeCard(
         title = "Audio",
         description = "Spoken descriptions, sound cues and voice commands.",
         icon = NetraIcons.Speaker,
         checked = settings.useAudio,
-        onCheckedChange = settings::updateUseAudio,
+        onCheckedChange = settings::updateUseAudio
     )
 }
 
@@ -330,14 +330,14 @@ private fun ModeCard(
             .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
             .heightIn(min = d.homeCard - 20.dp)
             .padding(20.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
                 .size(d.touchPrimary)
                 .clip(RoundedCornerShape(d.radiusMedium))
                 .background(if (checked) c.primary else c.primaryContainer),
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.Center
         ) {
             Icon(icon, contentDescription = null, tint = if (checked) c.onPrimary else c.primaryText, modifier = Modifier.size(d.icon + 4.dp))
         }
@@ -353,7 +353,7 @@ private fun ModeCard(
                 .clip(RoundedCornerShape(10.dp))
                 .background(if (checked) c.primary else c.surface)
                 .border(2.dp, if (checked) c.primary else c.outlineStrong, RoundedCornerShape(10.dp)),
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.Center
         ) {
             if (checked) Icon(NetraIcons.Check, contentDescription = null, tint = c.onPrimary, modifier = Modifier.size(22.dp))
         }
@@ -371,7 +371,7 @@ private fun VisualStep(settings: NetraSettings) {
             options = TextSize.entries,
             selected = settings.textSize,
             label = { "${it.label}, ${it.percent}%" },
-            onSelect = settings::updateTextSize,
+            onSelect = settings::updateTextSize
         )
     }
     SettingsGroup("Colours") {
@@ -379,7 +379,7 @@ private fun VisualStep(settings: NetraSettings) {
             options = ThemeChoice.entries,
             selected = settings.theme,
             label = { it.label },
-            onSelect = settings::updateTheme,
+            onSelect = settings::updateTheme
         )
     }
     SettingsGroup("Extra help") {
@@ -387,14 +387,14 @@ private fun VisualStep(settings: NetraSettings) {
             title = "Bold text",
             subtitle = "Thicker letters, easier to read",
             checked = settings.boldText,
-            onCheckedChange = settings::updateBoldText,
+            onCheckedChange = settings::updateBoldText
         )
         GroupDivider()
         ToggleRow(
             title = "Bigger buttons and spacing",
             subtitle = "Easier to find and tap",
             checked = settings.biggerTargets,
-            onCheckedChange = settings::updateBiggerTargets,
+            onCheckedChange = settings::updateBiggerTargets
         )
     }
 }
@@ -410,7 +410,7 @@ private fun PreviewCard() {
             .clip(RoundedCornerShape(d.radiusLarge))
             .background(c.emphasis)
             .padding(20.dp)
-            .semantics(mergeDescendants = true) { contentDescription = "Preview: turn left in 40 metres" },
+            .semantics(mergeDescendants = true) { contentDescription = "Preview: turn left in 40 metres" }
     ) {
         Text("Preview", style = MaterialTheme.typography.labelMedium, color = c.onEmphasisSecondary)
         Spacer(Modifier.size(8.dp))
@@ -449,7 +449,7 @@ private fun AudioStep(
             range = TtsManager.MIN_RATE..TtsManager.MAX_RATE,
             step = 0.1f,
             onValueChange = onSpeechRateChange,
-            onValueChangeFinished = onSpeechRateDone,
+            onValueChangeFinished = onSpeechRateDone
         )
     }
     SettingsGroup("Feedback") {
@@ -457,14 +457,14 @@ private fun AudioStep(
             title = "Sound cues",
             subtitle = "Short beeps when the microphone opens and closes",
             checked = settings.soundCues,
-            onCheckedChange = settings::updateSoundCues,
+            onCheckedChange = settings::updateSoundCues
         )
         GroupDivider()
         ToggleRow(
             title = "Vibration",
             subtitle = "Taps for turns, confirmations and warnings",
             checked = settings.vibration,
-            onCheckedChange = settings::updateVibration,
+            onCheckedChange = settings::updateVibration
         )
     }
 }
@@ -475,31 +475,31 @@ private fun AudioStep(
 private fun PermissionsStep(micAllowed: Boolean) {
     StepTitle(
         "Netra only asks when it needs to",
-        "Here is what each permission is for. Your phone asks you the first time a feature needs it.",
+        "Here is what each permission is for. Your phone asks you the first time a feature needs it."
     )
     PermissionCard(
         icon = NetraIcons.Mic,
         title = "Microphone",
         status = if (micAllowed) "Allowed" else "Asked now",
         text = "So you can talk to Netra. Listening only starts when you hold the screen or press Talk.",
-        highlighted = !micAllowed,
+        highlighted = !micAllowed
     )
     PermissionCard(
         icon = NetraIcons.Camera,
         title = "Camera",
         status = "Later",
-        text = "To describe what's around you. Asked when you first open What's Around Me.",
+        text = "To describe what's around you. Asked when you first open What's Around Me."
     )
     PermissionCard(
         icon = NetraIcons.Pin,
         title = "Location",
         status = "Later",
-        text = "For walking directions and telling you where you are. Asked when you first need it.",
+        text = "For walking directions and telling you where you are. Asked when you first need it."
     )
     Text(
         "You can change any of these later in Settings, under Permissions.",
         style = MaterialTheme.typography.bodyMedium,
-        color = NetraTheme.colors.textSecondary,
+        color = NetraTheme.colors.textSecondary
     )
 }
 
@@ -514,7 +514,7 @@ private fun PermissionCard(icon: ImageVector, title: String, status: String, tex
         border = BorderStroke(if (highlighted) 2.dp else 1.5.dp, if (highlighted) c.primary else c.outline),
         modifier = Modifier
             .fillMaxWidth()
-            .semantics(mergeDescendants = true) {},
+            .semantics(mergeDescendants = true) {}
     ) {
         Row(modifier = Modifier.padding(16.dp)) {
             Icon(icon, contentDescription = null, tint = c.primaryText, modifier = Modifier.size(d.icon))
@@ -550,14 +550,14 @@ private fun ReadyStep(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = d.screenMargin, vertical = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(d.gap),
+            verticalArrangement = Arrangement.spacedBy(d.gap)
         ) {
             Box(
                 modifier = Modifier
                     .size(80.dp)
                     .clip(CircleShape)
                     .background(c.primary),
-                contentAlignment = Alignment.Center,
+                contentAlignment = Alignment.Center
             ) {
                 Icon(NetraIcons.Check, contentDescription = null, tint = c.onPrimary, modifier = Modifier.size(44.dp))
             }
@@ -565,7 +565,7 @@ private fun ReadyStep(
                 "You're ready to go",
                 style = MaterialTheme.typography.displayLarge,
                 color = c.text,
-                modifier = Modifier.semantics { heading() },
+                modifier = Modifier.semantics { heading() }
             )
             Text("Three things worth remembering:", style = MaterialTheme.typography.bodyLarge, color = c.textSecondary)
             if (screenReaderOn) {
@@ -580,7 +580,7 @@ private fun ReadyStep(
                 shape = RoundedCornerShape(d.radiusMedium),
                 color = c.surface,
                 contentColor = c.text,
-                border = BorderStroke(1.5.dp, c.outline),
+                border = BorderStroke(1.5.dp, c.outline)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -590,7 +590,7 @@ private fun ReadyStep(
                             color = c.text,
                             modifier = Modifier
                                 .weight(1f)
-                                .semantics { heading() },
+                                .semantics { heading() }
                         )
                         NetraButton("Change", onChange, kind = ButtonKind.Text, spokenLabel = "Change your setup")
                     }
@@ -615,7 +615,7 @@ private fun ReadyStep(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = d.screenMargin, vertical = 12.dp),
-            icon = NetraIcons.Home,
+            icon = NetraIcons.Home
         )
     }
 }
@@ -625,14 +625,14 @@ private fun Tip(icon: ImageVector, lead: String, rest: String) {
     val c = NetraTheme.colors
     Row(
         modifier = Modifier.semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
                 .size(NetraTheme.dimens.touchSecondary)
                 .clip(RoundedCornerShape(16.dp))
                 .background(c.primaryContainer),
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.Center
         ) {
             Icon(icon, contentDescription = null, tint = c.primaryText, modifier = Modifier.size(NetraTheme.dimens.icon))
         }

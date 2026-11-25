@@ -56,7 +56,7 @@ fun EmergencyScreen(
             .verticalScroll(rememberScrollState())
             .padding(d.screenMargin),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(d.gap),
+        verticalArrangement = Arrangement.spacedBy(d.gap)
     ) {
         Spacer(Modifier.size(12.dp))
         when (state) {
@@ -72,7 +72,7 @@ fun EmergencyScreen(
                         .heightIn(min = d.talkHeight),
                     icon = NetraIcons.Close,
                     kind = ButtonKind.Secondary,
-                    spokenLabel = "Cancel the help message",
+                    spokenLabel = "Cancel the help message"
                 )
                 NetraButton("Send now", onSendNow, Modifier.fillMaxWidth(), kind = ButtonKind.Danger)
             }
@@ -90,7 +90,7 @@ fun EmergencyScreen(
                         state.viaMessagesApp -> "Your messages app is open with the text to $name. Press send."
                         state.withLocation -> "$name has your location."
                         else -> "$name has been asked to call you. Your location wasn't available."
-                    },
+                    }
                 )
                 CallButton(name, onCall)
                 NetraButton("Done", onDone, Modifier.fillMaxWidth(), kind = ButtonKind.Secondary)
@@ -108,7 +108,7 @@ fun EmergencyScreen(
             Text(
                 "${contact.name}, ${contact.number}",
                 style = MaterialTheme.typography.bodyMedium,
-                color = c.textSecondary,
+                color = c.textSecondary
             )
         }
     }
@@ -122,7 +122,7 @@ private fun CallButton(name: String, onCall: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = NetraTheme.dimens.talkHeight),
-        kind = ButtonKind.Danger,
+        kind = ButtonKind.Danger
     )
 }
 
@@ -133,7 +133,7 @@ private fun Title(text: String) {
         style = MaterialTheme.typography.headlineLarge,
         color = NetraTheme.colors.text,
         textAlign = TextAlign.Center,
-        modifier = Modifier.semantics { heading() },
+        modifier = Modifier.semantics { heading() }
     )
 }
 
@@ -153,7 +153,7 @@ private fun Big(number: String?, filled: Boolean) {
             .background(if (filled) c.danger else c.primaryContainer)
             .border(4.dp, if (filled) c.danger else c.primary, CircleShape)
             .clearAndSetSemantics { },
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.Center
     ) {
         if (number != null) {
             Text(number, style = MaterialTheme.typography.displayLarge, color = c.onDanger)

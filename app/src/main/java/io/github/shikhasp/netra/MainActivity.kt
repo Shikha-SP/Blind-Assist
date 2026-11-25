@@ -166,8 +166,8 @@ private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
                 enabled = !screenReaderOn && (onboarding == null || onboarding == OnboardingStep.WELCOME),
                 scope = scope,
                 onHoldStart = netra::onPressStart,
-                onHoldEnd = netra::onPressEnd,
-            ),
+                onHoldEnd = netra::onPressEnd
+            )
     ) {
         if (onboarding != null) {
             Onboarding(netra = netra, step = onboarding, screenReaderOn = screenReaderOn)
@@ -408,6 +408,6 @@ private fun Onboarding(netra: NetraController, step: OnboardingStep, screenReade
         modifier = Modifier
             .fillMaxSize()
             .background(NetraTheme.colors.background)
-            .systemBarsPadding(),
+            .systemBarsPadding()
     )
 }

@@ -315,7 +315,7 @@ object Gazetteer {
             aliases = listOf(
                 "bhat bhateni", "bhatbhatini", "bhatbateni", "bhat boteni", "bhatboteni", "bhat botany",
                 "boteni", "botany", "bhattini", "bhatteni", "bhatni", "patteni", "pateni", "patte ni",
-                "bhat forteini", "forteini", "bhat for any", "but botany",
+                "bhat forteini", "forteini", "bhat for any", "but botany"
             ),
             searches = listOf("Bhatbhateni", "Bhat-Bhateni")
         ),

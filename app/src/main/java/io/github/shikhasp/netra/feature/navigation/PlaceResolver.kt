@@ -99,7 +99,7 @@ class PlaceResolver(
                 area = hint.area,
                 asHeard = false,
                 score = HINT_SCORE,
-                searches = listOf(hint.search, hint.name).filter { it.isNotBlank() }.distinct(),
+                searches = listOf(hint.search, hint.name).filter { it.isNotBlank() }.distinct()
             )
             val hits = lookup(reading, near) ?: continue
             val best = hits.firstOrNull() ?: continue

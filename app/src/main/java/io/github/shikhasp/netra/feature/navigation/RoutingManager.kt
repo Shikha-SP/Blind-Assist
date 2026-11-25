@@ -181,7 +181,7 @@ object RoutingManager {
      */
     private val ROUTE_SERVERS = listOf(
         "https://routing.openstreetmap.de/routed-foot/route/v1/foot/",
-        "https://router.project-osrm.org/route/v1/driving/",
+        "https://router.project-osrm.org/route/v1/driving/"
     )
 
     /** The server the last route came from, for the logs and the report. */

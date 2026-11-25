@@ -77,6 +77,7 @@ class LearnedPlaces(
     companion object {
         private const val SEPARATOR = "\t"
         private const val MAX_ENTRIES = 200
+
         /** Shorter consonant patterns match too many different names. */
         private const val MIN_SKELETON = 4
         private val FILLER = setOf("to", "the", "take", "me", "go", "please", "navigate", "netra")

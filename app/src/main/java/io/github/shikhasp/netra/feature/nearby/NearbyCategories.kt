@@ -21,54 +21,66 @@ object NearbyCategories {
     val ALL: List<NearbyCategory> = listOf(
         category(
             "pharmacy", "pharmacy", "pharmacies", listOf("amenity=pharmacy", "shop=chemist"),
-            "pharmacy", "pharmacies", "medical", "medical shop", "medical store", "chemist", "medicine shop", "drug store",
+            "pharmacy", "pharmacies", "medical", "medical shop", "medical store", "chemist", "medicine shop", "drug store"
         ),
         category("atm", "ATM", "ATMs", listOf("amenity=atm"), "atm", "atms", "cash machine", "cash point"),
         category("bank", "bank", "banks", listOf("amenity=bank"), "bank", "banks"),
         category("hospital", "hospital", "hospitals", listOf("amenity=hospital"), "hospital", "hospitals"),
         category(
             "clinic", "clinic", "clinics", listOf("amenity=clinic", "amenity=doctors"),
-            "clinic", "clinics", "doctor", "doctors", "health post",
+            "clinic", "clinics", "doctor", "doctors", "health post"
         ),
         category(
             "restaurant", "place to eat", "places to eat", listOf("amenity=restaurant", "amenity=fast_food"),
-            "restaurant", "restaurants", "food", "something to eat", "place to eat", "momo", "momo shop", "eatery",
+            "restaurant", "restaurants", "food", "something to eat", "place to eat", "momo", "momo shop", "eatery"
         ),
         category("cafe", "cafe", "cafes", listOf("amenity=cafe"), "cafe", "cafes", "coffee", "coffee shop", "tea shop"),
         category(
             "toilets", "public toilet", "public toilets", listOf("amenity=toilets"),
-            "toilet", "toilets", "bathroom", "restroom", "washroom",
+            "toilet", "toilets", "bathroom", "restroom", "washroom"
         ),
         category(
             "bus_stop", "bus stop", "bus stops", listOf("highway=bus_stop", "amenity=bus_station"),
-            "bus stop", "bus stops", "bus station", "bus park", "micro stop", "tempo stop",
+            "bus stop", "bus stops", "bus station", "bus park", "micro stop", "tempo stop"
         ),
         category(
             "grocery", "grocery shop", "grocery shops", listOf("shop=supermarket", "shop=convenience", "shop=grocery"),
-            "supermarket", "grocery", "grocery store", "grocery shop", "convenience store", "kirana", "general store",
+            "supermarket", "grocery", "grocery store", "grocery shop", "convenience store", "kirana", "general store"
         ),
         category(
             "temple", "place of worship", "places of worship", listOf("amenity=place_of_worship"),
-            "temple", "temples", "mandir", "stupa", "gumba", "monastery", "church", "mosque",
+            "temple", "temples", "mandir", "stupa", "gumba", "monastery", "church", "mosque"
         ),
         category("police", "police station", "police stations", listOf("amenity=police"), "police", "police station"),
         category("fuel", "petrol pump", "petrol pumps", listOf("amenity=fuel"), "petrol pump", "petrol", "fuel", "gas station"),
         category("school", "school", "schools", listOf("amenity=school"), "school", "schools"),
         category(
-            "college", "college", "colleges", listOf("amenity=college", "amenity=university"),
-            "college", "colleges", "university", "campus",
+            "college",
+            "college",
+            "colleges",
+            listOf("amenity=college", "amenity=university"),
+            "college",
+            "colleges",
+            "university",
+            "campus"
         ),
         category(
-            "hotel", "hotel", "hotels", listOf("tourism=hotel", "tourism=guest_house"),
-            "hotel", "hotels", "guest house", "lodge",
+            "hotel",
+            "hotel",
+            "hotels",
+            listOf("tourism=hotel", "tourism=guest_house"),
+            "hotel",
+            "hotels",
+            "guest house",
+            "lodge"
         ),
-        category("park", "park", "parks", listOf("leisure=park"), "park", "parks"),
+        category("park", "park", "parks", listOf("leisure=park"), "park", "parks")
     )
 
     /** Words that make "pharmacy" a request for the nearest one. */
     private val PROXIMITY = listOf(
         "nearest", "closest", "near me", "nearby", "near here", "around here", "close by", "close to me",
-        "around me", "near by", "is there a", "is there an", "are there any", "where can i find",
+        "around me", "near by", "is there a", "is there an", "are there any", "where can i find"
     ).map { it.split(" ") }
 
     fun byKey(key: String): NearbyCategory? = ALL.firstOrNull { it.key == key }

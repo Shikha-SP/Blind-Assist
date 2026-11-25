@@ -38,7 +38,7 @@ private fun Home() = HomeScreen(
     statusMessage = null,
     onOptionSelected = {},
     onToggleListening = {},
-    onRepeat = {},
+    onRepeat = {}
 )
 
 @Preview(name = "Home, light", widthDp = 400, heightDp = 860)
@@ -67,7 +67,7 @@ private fun AskPreview() = Themed {
     AnswerScreen(
         conversation = listOf(
             ChatTurn(0, "What is an apple?", "An apple is a round fruit that grows on trees. It can be red, green or yellow."),
-            ChatTurn(1, "Is there a pharmacy near me?", "The nearest pharmacy is Sunrise Pharmacy, 120 metres away, on your left. Shall I take you there?"),
+            ChatTurn(1, "Is there a pharmacy near me?", "The nearest pharmacy is Sunrise Pharmacy, 120 metres away, on your left. Shall I take you there?")
         ),
         isThinking = false,
         isListening = false,
@@ -79,7 +79,7 @@ private fun AskPreview() = Themed {
         onListen = {},
         onAsk = {},
         onNewConversation = {},
-        onBack = {},
+        onBack = {}
     )
 }
 
@@ -98,7 +98,7 @@ private fun AskEmptyPreview() = Themed {
         onListen = {},
         onAsk = {},
         onNewConversation = {},
-        onBack = {},
+        onBack = {}
     )
 }
 
@@ -119,7 +119,7 @@ private fun Navigate(state: NavigationState, confirming: Boolean = false) = Navi
     onRepeat = {},
     onWhereAmI = {},
     onEnd = {},
-    onBack = {},
+    onBack = {}
 )
 
 @Preview(name = "Navigate, confirming a place", widthDp = 400, heightDp = 860)
@@ -134,12 +134,12 @@ private val sampleRoute = NavigationState(
         totalSeconds = 380.0,
         steps = listOf(
             RouteStep("Turn left onto Naxal Marg", 40.0, 27.71, 85.32),
-            RouteStep("Continue straight for 200 metres", 200.0, 27.711, 85.321),
-        ),
+            RouteStep("Continue straight for 200 metres", 200.0, 27.711, 85.321)
+        )
     ),
     distanceToNextTurn = 40f,
     remainingMeters = 450.0,
-    isGpsWeak = true,
+    isGpsWeak = true
 )
 
 @Preview(name = "Navigate, on the way", widthDp = 400, heightDp = 860)

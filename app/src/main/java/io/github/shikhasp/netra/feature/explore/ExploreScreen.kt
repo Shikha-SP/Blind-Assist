@@ -58,7 +58,7 @@ fun ExploreScreen(
                 "Choose an emergency contact in Settings first"
             },
             icon = NetraIcons.Alert,
-            onClick = onEmergency,
+            onClick = onEmergency
         )
 
         SectionHeading("Where you are")

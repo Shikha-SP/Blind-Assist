@@ -318,7 +318,7 @@ class VoiceRecognizer(
             SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
             SpeechRecognizer.ERROR_SERVER_DISCONNECTED,
             SpeechRecognizer.ERROR_TOO_MANY_REQUESTS,
-            SpeechRecognizer.ERROR_AUDIO,
+            SpeechRecognizer.ERROR_AUDIO
         )
 
         /** Alternatives to ask for; all of them get scored by the intent router. */
