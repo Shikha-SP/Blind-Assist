@@ -65,6 +65,8 @@ import io.github.shikhasp.netra.feature.nearby.NearbyCategories
 import io.github.shikhasp.netra.feature.nearby.NearbyPlace
 import io.github.shikhasp.netra.feature.nearby.NearbySearch
 import io.github.shikhasp.netra.feature.onboarding.OnboardingStep
+import io.github.shikhasp.netra.feature.places.SavedPlace
+import io.github.shikhasp.netra.feature.places.SavedPlaces
 import io.github.shikhasp.netra.feature.voice.Awaiting
 import io.github.shikhasp.netra.feature.voice.EchoFilter
 import io.github.shikhasp.netra.feature.voice.IntentRouter
@@ -74,8 +76,6 @@ import io.github.shikhasp.netra.feature.voice.VoiceIntent
 import io.github.shikhasp.netra.feature.weather.WeatherReport
 import io.github.shikhasp.netra.feature.weather.WeatherService
 import io.github.shikhasp.netra.feature.weather.WeatherTime
-import io.github.shikhasp.netra.feature.places.SavedPlace
-import io.github.shikhasp.netra.feature.places.SavedPlaces
 import io.github.shikhasp.netra.feature.whereami.Landmark
 import io.github.shikhasp.netra.feature.whereami.LandmarkCallouts
 import io.github.shikhasp.netra.feature.whereami.NearbyLandmarks
@@ -1070,14 +1070,14 @@ class NetraController(
         awaiting = Awaiting.NOTHING
         whereAmIJob?.cancel()
         whereAmIJob = scope.launch {
-            val fix = preciseFix(NEARBY_FIX_TIMEOUT_MS) ?: currentLocation
+            val fix = preciseFix(LANDMARKS_FIX_TIMEOUT_MS) ?: currentLocation
             if (fix == null) {
                 say("I can't get your position. Step outside or near a window, then ask again.")
                 return@launch
             }
             currentLocation = fix
             val here = LatLon(fix.latitude, fix.longitude)
-            val map = surroundingsNear(here) ?: SurroundingsSearch.around(here, SurroundingsSearch.LIST, NEARBY_MAP_TIMEOUT_MS)
+            val map = surroundingsNear(here) ?: SurroundingsSearch.around(here, SurroundingsSearch.LIST, LANDMARKS_MAP_TIMEOUT_MS)
             val landmarks = map?.landmarks ?: listOfNotNull(NominatimReverse.lookup(here)?.place)
             if (map == null && landmarks.isEmpty()) {
                 say("I couldn't reach the map just now. Try again in a moment.")
@@ -2567,8 +2567,8 @@ class NetraController(
         private const val WHERE_FIX_TIMEOUT_MS = 10_000L
         private const val WHERE_SLOW_MS = 2_000L
         private const val WHERE_MAP_TIMEOUT_MS = 6_000L
-        private const val NEARBY_FIX_TIMEOUT_MS = 6_000L
-        private const val NEARBY_MAP_TIMEOUT_MS = 10_000L
+        private const val LANDMARKS_FIX_TIMEOUT_MS = 6_000L
+        private const val LANDMARKS_MAP_TIMEOUT_MS = 10_000L
 
         /** A saved place this far out is worth warning about. */
         private const val SAVE_WEAK_FIX_M = 25f
