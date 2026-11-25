@@ -738,7 +738,10 @@ class NetraController(
      * words are added when the app has just asked a yes/no question.
      */
     private fun recognizerHints(): List<String> {
-        val confirming = awaiting == Awaiting.CONFIRM_DESTINATION || pendingCalls.isNotEmpty()
+        // Waiting for "yes" or "call": only those, so nothing else is favoured
+        // over the short word the recognizer most often misses.
+        if (pendingCalls.isNotEmpty() || (afterHelp() && currentScreen == MenuOption.EMERGENCY)) return REPLY_HINTS
+        val confirming = awaiting == Awaiting.CONFIRM_DESTINATION
         val base = if (confirming) listOf("yes", "no") else COMMAND_HINTS
         // The user's own people and places first, so they survive the recognizer's cap.
         val people = listOfNotNull(emergencyContact?.name) + contactHints
@@ -1044,6 +1047,13 @@ class NetraController(
             awaiting = Awaiting.NOTHING
             pendingCalls = emptyList()
             say("$message I'm having trouble hearing you. ${talkHint()}")
+            return
+        }
+        // Just texted the emergency contact: offer the call again rather than
+        // drop it and leave the user to find the screen.
+        val contact = emergencyContact
+        if (afterHelp() && currentScreen == MenuOption.EMERGENCY && contact != null) {
+            offerCall("$message Say call, and I'll phone ${contact.name}.")
             return
         }
         // Still waiting for yes or no to "did you mean Mamu?": ask again,
@@ -1909,10 +1919,12 @@ class NetraController(
                     " top: " + ranked.take(3).joinToString { "${it.contact.name}=${"%.3f".format(it.score)}${if (it.exact) "*" else ""}" }
             )
             pendingCallHeard = command.alternatives
+            // A microphone that opened by itself (after "Welcome to Netra", say)
+            // may have heard the room, so a guess is checked first. A name heard
+            // exactly as saved, or confirmed before, isn't a guess.
+            val sure = deliberate || afterHelp() || learned != null || ranked.firstOrNull()?.exact == true
             when {
-                // A microphone that opened by itself may have heard the room, so
-                // only a pressed request calls without asking.
-                match is CallMatch.Call && (deliberate || afterHelp()) -> placeCall(match.contact)
+                match is CallMatch.Call && sure -> placeCall(match.contact)
 
                 match is CallMatch.Call -> confirmCall(listOf(match.contact))
 
@@ -1954,11 +1966,9 @@ class NetraController(
 
     /** True if [candidates] answered "did you mean …?"; anything else is a new request. */
     private fun answerPendingCall(candidates: List<String>): Boolean {
-        val said = candidates.first()
-        val words = IntentRouter.tokenize(said)
-        val reply = IntentRouter.yesOrNo(said)
+        val reply = CallRequest.confirmReply(candidates)
         return when {
-            reply == true || (words.isNotEmpty() && words.all { it in CALL_REPLY_WORDS }) -> {
+            reply == true -> {
                 val contact = pendingCalls.first()
                 // Next time it's heard the same way, call them straight away.
                 learnedCalls.remember(pendingCallHeard, contact)
@@ -2740,8 +2750,7 @@ class NetraController(
         private const val MAX_HINTS = 100
         private const val MAX_CONTACT_HINTS = 20
 
-        /** A reply to "did you mean …?" that means yes: "call", "call them". */
-        private val CALL_REPLY_WORDS = setOf("call", "phone", "them", "him", "her", "yes", "please")
+        private val REPLY_HINTS = listOf("yes", "no", "call", "cancel")
         private val EMERGENCY_SERVICES = setOf("police", "ambulance", "hospital", "fire")
 
         private const val RATE_STEP = 0.15f

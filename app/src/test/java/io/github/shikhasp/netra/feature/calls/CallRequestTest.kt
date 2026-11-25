@@ -49,6 +49,22 @@ class CallRequestTest {
     }
 
     @Test
+    fun `yes and call are heard however the recognizer spells them`() {
+        assertEquals(true, CallRequest.confirmReply(listOf("yes")))
+        assertEquals(true, CallRequest.confirmReply(listOf("yas")))
+        assertEquals(true, CallRequest.confirmReply(listOf("kal")))
+        assertEquals(true, CallRequest.confirmReply(listOf("ho")))
+        assertEquals(true, CallRequest.confirmReply(listOf("the weather", "yes please")))
+        assertEquals(false, CallRequest.confirmReply(listOf("no")))
+        assertEquals(false, CallRequest.confirmReply(listOf("hoina")))
+        assertEquals(null, CallRequest.confirmReply(listOf("take me to thamel please")))
+        assertEquals(CallCommand.EmergencyContact, parse("kal", afterHelp = true))
+        // After a help message, "I'm okay" doesn't phone anyone.
+        assertNull(parse("I'm okay", afterHelp = true))
+        assertEquals(true, CallRequest.confirmReply(listOf("okay")))
+    }
+
+    @Test
     fun `leaves everything else alone`() {
         assertNull(parse("what's my phone battery"))
         assertNull(parse("call for help"))

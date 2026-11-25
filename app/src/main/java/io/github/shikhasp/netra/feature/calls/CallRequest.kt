@@ -48,12 +48,48 @@ object CallRequest {
     private val NOT_A_PERSON = setOf("it", "this", "that", "out", "off", "what", "how", "who")
 
     private const val MAX_NAME_WORDS = 4
+    private const val MAX_REPLY_WORDS = 3
+
+    private val YES_REPLIES = setOf(
+        "yes", "yeah", "yep", "yup", "ya", "yah", "yas", "yess", "yesh", "yus", "es",
+        // What "call" comes out as.
+        "kal", "kol", "cal", "col", "cole", "coal", "cool", "caul", "carl",
+        // Nepali.
+        "ho", "hajur", "huncha", "hunchha", "haan", "han", "hus"
+    )
+    /** Yes to "did you mean Mamu?", but not to "say call to phone them". */
+    private val LOOSE_YES = setOf("ok", "okay", "sure", "correct")
+
+    private val NO_REPLIES = setOf(
+        "no", "nope", "nah", "not", "dont", "don't", "cancel", "stop", "wrong", "hoina", "hoena", "chaina", "pardaina"
+    )
 
     /**
      * @param afterHelp true just after a help message, when Netra has asked
      *   "say call to phone them", so a plain "yes" or "call them" is enough.
      */
+    /**
+     * A yes or no to "did you mean Mamu?" or "say call to phone them", from
+     * any of the recognizer's guesses. Short words are what it hears worst
+     * ("yes" as "yas", "call" as "kal"), so the usual mishearings count, and
+     * so does Nepali ("ho", "hajur"). Null when it's neither.
+     *
+     * @param strict only "yes" and "call" words: after a help message, "I'm
+     *   okay" must not phone anyone.
+     */
+    fun confirmReply(candidates: List<String>, strict: Boolean = false): Boolean? {
+        for (candidate in candidates) {
+            val words = IntentRouter.tokenize(candidate)
+            if (words.isEmpty() || words.size > MAX_REPLY_WORDS) continue
+            if (words.any { it in NO_REPLIES }) return false
+            if (words.any { it in YES_REPLIES || it in VERBS || (!strict && it in LOOSE_YES) }) return true
+        }
+        return null
+    }
+
     fun parse(candidates: List<String>, afterHelp: Boolean = false): CallCommand? {
+        // "Say call to phone them": a plain "yes", "kal" or "ho" will do.
+        if (afterHelp && confirmReply(candidates, strict = true) == true) return CallCommand.EmergencyContact
         // The recognizer's best guess decides whether this is a call at all:
         // "take me to Thamel" must not become a call because a lesser guess
         // was "call Thamel". The other guesses only help with the name.
