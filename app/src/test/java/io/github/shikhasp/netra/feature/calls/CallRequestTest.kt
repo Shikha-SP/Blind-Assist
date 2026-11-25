@@ -65,6 +65,15 @@ class CallRequestTest {
     }
 
     @Test
+    fun `a new name is not a yes`() {
+        // "Did you mean Arjun Mama?" "Call Mamu": a new request, never a yes to Arjun.
+        assertNull(CallRequest.confirmReply(listOf("call Mamu")))
+        assertEquals(true, CallRequest.confirmReply(listOf("call her")))
+        assertEquals(true, CallRequest.confirmReply(listOf("yes call")))
+        assertNull(CallRequest.confirmReply(listOf("Mamu", "what", "hello", "yes")))
+    }
+
+    @Test
     fun `leaves everything else alone`() {
         assertNull(parse("what's my phone battery"))
         assertNull(parse("call for help"))

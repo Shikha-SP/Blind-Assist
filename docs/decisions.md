@@ -180,8 +180,15 @@ final report).
   "I couldn't find Biru in your contacts". The thresholds were tuned on
   validation phonebooks with a wrong call counted five times as bad as a
   right one is good. Two contacts called Biru always means asking.
-* **A microphone that opened by itself always asks first,** since it may
-  have heard the room. Only a pressed "call …" calls without asking.
+* **Every call by name asks first:** "Did you mean Mamu? Say yes or no."
+  An earlier version called straight away when it was confident, and in
+  testing it phoned the wrong people, which is frightening and can't be
+  undone. One "yes" is a small price. The only call without a question is
+  "call" right after a help text, to the emergency contact.
+* **Only a whole yes is a yes.** "Call Mamu" in answer to "did you mean
+  Arjun Mama?" starts a new request; it used to count as yes to Arjun
+  because it contained "call". Only the recognizer's top three guesses are
+  read, so a yes can't come from far down its list.
 * **A missed "yes" asks again.** Short answers are the ones the recognizer
   most often returns nothing for, so "did you mean Mamu? Say yes or no" is
   repeated rather than the call dropped. An exact name ("Mamu") is well

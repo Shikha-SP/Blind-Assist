@@ -50,8 +50,13 @@ object CallRequest {
     private const val MAX_NAME_WORDS = 4
     private const val MAX_REPLY_WORDS = 3
 
+    /** Only the recognizer's best few guesses: a yes must not come from far down the list. */
+    private const val MAX_REPLY_GUESSES = 3
+
+    private val REPLY_FILLER = setOf("please", "them", "him", "her", "now", "it", "do")
+
     private val YES_REPLIES = setOf(
-        "yes", "yeah", "yep", "yup", "ya", "yah", "yas", "yess", "yesh", "yus", "es",
+        "yes", "yeah", "yep", "yup", "ya", "yah", "yas", "yess", "yesh",
         // What "call" comes out as.
         "kal", "kol", "cal", "col", "cole", "coal", "cool", "caul", "carl",
         // Nepali.
@@ -78,11 +83,14 @@ object CallRequest {
      *   okay" must not phone anyone.
      */
     fun confirmReply(candidates: List<String>, strict: Boolean = false): Boolean? {
-        for (candidate in candidates) {
+        for (candidate in candidates.take(MAX_REPLY_GUESSES)) {
             val words = IntentRouter.tokenize(candidate)
             if (words.isEmpty() || words.size > MAX_REPLY_WORDS) continue
             if (words.any { it in NO_REPLIES }) return false
-            if (words.any { it in YES_REPLIES || it in VERBS || (!strict && it in LOOSE_YES) }) return true
+            val yes = YES_REPLIES + VERBS + (if (strict) emptySet() else LOOSE_YES)
+            // The whole reply must be a yes: "call Mamu" in answer to "did you
+            // mean Arjun Mama?" is a new request, not a yes to Arjun.
+            if (words.all { it in yes || it in REPLY_FILLER } && words.any { it in yes }) return true
         }
         return null
     }

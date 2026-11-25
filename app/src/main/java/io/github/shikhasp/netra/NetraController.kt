@@ -806,7 +806,7 @@ class NetraController(
         // here, before anything else, so it never waits on Gemini.
         val call = CallRequest.parse(candidates, afterHelp())
         if (call != null) {
-            handleCall(call, deliberate) { route(candidates, deliberate) }
+            handleCall(call) { route(candidates, deliberate) }
             return
         }
         route(candidates, deliberate)
@@ -976,7 +976,7 @@ class NetraController(
             VoiceIntent.CALL_CONTACT -> {
                 // Gemini puts the name, if any, in destination.
                 val command = CallRequest.parse(listOf("call ${routed.destination.orEmpty()}"))
-                handleCall(command ?: CallCommand.EmergencyContact, deliberate) {}
+                handleCall(command ?: CallCommand.EmergencyContact) {}
             }
 
             VoiceIntent.NEARBY_LANDMARKS -> answerNearbyLandmarks()
@@ -1641,7 +1641,7 @@ class NetraController(
         pendingCalls = emptyList()
         val call = CallRequest.parse(lastCandidates, afterHelp())
         if (call != null) {
-            handleCall(call, deliberate = true) { understandTyped(typed) }
+            handleCall(call) { understandTyped(typed) }
             return
         }
         understandTyped(typed)
@@ -1892,9 +1892,15 @@ class NetraController(
      * [otherwise] runs when a name after "phone", "ring" or "dial" matches no
      * one, because "ring road" and "phone battery" aren't calls.
      */
-    private fun handleCall(command: CallCommand, deliberate: Boolean, otherwise: () -> Unit) {
+    private fun handleCall(command: CallCommand, otherwise: () -> Unit) {
         if (command !is CallCommand.Named) {
-            callEmergencyContact()
+            val contact = emergencyContact
+            when {
+                // "Say call to phone them" just after a help text: no questions.
+                afterHelp() || contact == null -> callEmergencyContact()
+
+                else -> confirmCall(listOf(PhoneContact(contact.name, contact.number)), prefix = "Call your emergency contact,")
+            }
             return
         }
         scope.launch {
@@ -1919,13 +1925,10 @@ class NetraController(
                     " top: " + ranked.take(3).joinToString { "${it.contact.name}=${"%.3f".format(it.score)}${if (it.exact) "*" else ""}" }
             )
             pendingCallHeard = command.alternatives
-            // A microphone that opened by itself (after "Welcome to Netra", say)
-            // may have heard the room, so a guess is checked first. A name heard
-            // exactly as saved, or confirmed before, isn't a guess.
-            val sure = deliberate || afterHelp() || learned != null || ranked.firstOrNull()?.exact == true
+            // Every call by name is checked first ("Did you mean Mamu? Say yes or
+            // no"). Calling the wrong person is frightening and can't be undone;
+            // one "yes" is a small price.
             when {
-                match is CallMatch.Call && sure -> placeCall(match.contact)
-
                 match is CallMatch.Call -> confirmCall(listOf(match.contact))
 
                 match is CallMatch.Ask -> confirmCall(match.choices)
