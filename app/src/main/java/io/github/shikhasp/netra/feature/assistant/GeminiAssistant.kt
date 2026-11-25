@@ -38,7 +38,7 @@ class GeminiAssistant(
 ) {
     val isConfigured: Boolean get() = apiKey.isNotBlank()
 
-    /** The one person Netra can phone, if the user has chosen them. */
+    /** Who "call my emergency contact" means, if the user has chosen someone. */
     @Volatile
     var emergencyContactName: String? = null
 
@@ -108,10 +108,8 @@ class GeminiAssistant(
             ctx.pendingDestination?.let { append(" Netra asked whether to go to ").append(it).append('.') }
             ctx.navigatingTo?.let { append(" The user is walking to ").append(it).append('.') }
             ctx.nearbyPlace?.let { append(" The user is near ").append(it).append('.') }
-            append(
-                emergencyContactName?.let { " Netra can phone the user's emergency contact, $it." }
-                    ?: " No emergency contact is set, so call_contact will explain how to add one.",
-            )
+            append(" Netra can phone anyone in the user's contacts by name.")
+            emergencyContactName?.let { append(" Their emergency contact is ").append(it).append('.') }
         }
         val body = request(
             system = INTERPRET_PROMPT,
@@ -359,9 +357,9 @@ class GeminiAssistant(
             "so never describe the user's surroundings."
 
         const val ANSWER_PROMPT = "You are Netra, a voice assistant for blind and low-vision people in " +
-            "Kathmandu, Nepal. Answer the user's question. Netra can phone the user's emergency contact " +
-            "when asked, and text them the user's location if they need help, so never say you can't " +
-            "make calls. " + VOICE_RULES + " If you don't know, say so briefly."
+            "Kathmandu, Nepal. Answer the user's question. Netra can phone anyone in the user's contacts " +
+            "when asked (\"call Biru\"), and text the emergency contact the user's location if they need " +
+            "help, so never say you can't make calls. " + VOICE_RULES + " If you don't know, say so briefly."
 
         const val INTERPRET_PROMPT = "You are the command interpreter for Netra, a voice assistant for blind " +
             "and low-vision people in Kathmandu, Nepal. Speech recognition often mishears words, especially " +
@@ -371,8 +369,8 @@ class GeminiAssistant(
             "guesses to work out a name the first guess got wrong), confirm_yes or confirm_no (only when Netra asked to confirm " +
             "a destination), stop_navigation, home (the main menu), whats_around_me (the camera), settings, " +
             "where_am_i, how_far, next_turn, repeat (say the last thing again), speak_faster, speak_slower, " +
-            "change_voice, time, date, weather, call_contact (phone the user's emergency contact, the only " +
-            "person Netra can call), new_conversation (forget the conversation so far and start " +
+            "change_voice, time, date, weather, call_contact (phone someone: put the person's name in " +
+            "destination as said, or leave it empty for the emergency contact), new_conversation (forget the conversation so far and start " +
             "again), find_nearby (the nearest kind of place, such as a pharmacy, ATM or " +
             "toilet: put the kind of place in destination), emergency (the user says they are in danger or needs help: Netra texts " +
             "their location to the emergency contact), reply (anything else, such as a question, a greeting or a chat: put the " +

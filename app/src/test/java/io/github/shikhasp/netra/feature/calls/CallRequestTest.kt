@@ -1,0 +1,59 @@
+package io.github.shikhasp.netra.feature.calls
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class CallRequestTest {
+    private fun parse(vararg said: String, afterHelp: Boolean = false) = CallRequest.parse(said.toList(), afterHelp)
+
+    private fun named(vararg words: String, verb: String = "call") = CallCommand.Named(listOf(words.toList()), verb)
+
+    @Test
+    fun `picks out the name`() {
+        assertEquals(named("biru"), parse("call Biru"))
+        assertEquals(named("biru"), parse("hey Netra can you please call Biru now"))
+        assertEquals(named("biru", "dai"), parse("call Biru dai"))
+        assertEquals(named("mom"), parse("call my mom"))
+        assertEquals(named("biru"), parse("give Biru a call"))
+        assertEquals(named("biru"), parse("make a phone call to Biru"))
+        assertEquals(named("biru", verb = "phone"), parse("phone Biru"))
+    }
+
+    @Test
+    fun `other recognizer guesses add spellings of the name`() {
+        assertEquals(
+            CallCommand.Named(listOf(listOf("viru"), listOf("biru")), "call"),
+            parse("call Viru", "call Biru", "all Biru")
+        )
+    }
+
+    @Test
+    fun `only the best guess decides whether it is a call`() {
+        assertNull(parse("take me to Thamel", "call Thamel"))
+    }
+
+    @Test
+    fun `no name means the emergency contact`() {
+        assertEquals(CallCommand.EmergencyContact, parse("call"))
+        assertEquals(CallCommand.EmergencyContact, parse("call my emergency contact"))
+        assertEquals(CallCommand.EmergencyContact, parse("make a phone call"))
+    }
+
+    @Test
+    fun `after a help message a plain yes or call them is enough`() {
+        assertEquals(CallCommand.EmergencyContact, parse("yes", afterHelp = true))
+        assertEquals(CallCommand.EmergencyContact, parse("call them", afterHelp = true))
+        assertNull(parse("yes"))
+        assertNull(parse("call them"))
+    }
+
+    @Test
+    fun `leaves everything else alone`() {
+        assertNull(parse("what's my phone battery"))
+        assertNull(parse("call for help"))
+        assertNull(parse("let's call it a day"))
+        assertNull(parse("what do you call a baby cat"))
+        assertNull(parse("take me to Biru's house please and then call"))
+    }
+}

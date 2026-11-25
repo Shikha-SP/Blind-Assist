@@ -37,6 +37,8 @@ feature/               One package per thing the user can do.
   explore/             ExploreScreen (more tools; unbuilt ones are marked coming soon)
   onboarding/          OnboardingScreen, OnboardingStep (first-run setup)
   emergency/           EmergencyScreen, EmergencyMessage, PickPhoneContact ("I need help")
+  calls/               CallRequest, ContactMatcher, NameModel (+ generated NameModelWeights),
+                       NameFeatures, PhoneContacts ("call Biru")
   nearby/              NearbyCategories, NearbySearch (Overpass), NearbyAnswer ("pharmacy near me")
   weather/             WeatherService (Open-Meteo), WeatherReport
   voice/               IntentRouter (rule-based command understanding), QuestionParser, EchoFilter

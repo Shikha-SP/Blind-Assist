@@ -14,6 +14,8 @@
          and call them. Both are asked for when a contact is chosen. -->
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- "Call Biru": names and numbers are matched on the phone and never sent anywhere. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <!-- Pocket navigation: a foreground location service keeps directions
          going with the screen off, and shows them in a notification. -->

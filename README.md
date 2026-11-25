@@ -17,6 +17,7 @@ While smart canes and other assistive technologies exist, they can be expensive 
 - **Everyday questions answered on the phone** — battery, internet, whether location is on, and the weather ("will it rain today?"). Gemini answers start speaking after the first sentence instead of waiting for the whole reply.
 - **Finds places nearby** — "is there a pharmacy near me?" searches OpenStreetMap around you, says how far and which way, and offers to take you there.
 - **Emergency help** — say "I need help" and, after a five-second chance to cancel, Netra texts a chosen contact a map link to where you are, then offers to call them.
+- **Calls anyone by name** — "call Biru dai" finds the closest-sounding contact with a small neural network trained in Python with scikit-learn ([ml/name_matching](ml/name_matching)) and run on the phone, so "call Viru" still calls Biru. When unsure it asks "did you mean …?" first.
 - **A familiar voice** — the phone's own text-to-speech, the voice users already know from TalkBack. With Audio off, every message has a speaker button instead.
 - **Screen-reader correct** — works with TalkBack on *or* off, with the interaction model changing to suit. Typeface: Atkinson Hyperlegible Next.
 

@@ -57,14 +57,54 @@ final report).
 * **Calling is by voice too.** After the text Netra says "say call, and
   I'll phone them" and listens; "call", "phone them" or "yes" places the
   call directly (with the call permission), so nobody has to find a button.
-  "Call Biru" or "call my emergency contact" works at any time, checked
-  before anything else so it never waits on Gemini. The name is matched by
-  sound (the same phonetic key as place names), because the recognizer
-  rarely spells a Nepali name the way it was saved: "call Viru" still calls
-  Biru. Gemini is also told who the contact is and has a `call_contact`
-  action, so it never answers "I can't make phone calls".
-* **Contacts stay private:** the system contact picker hands Netra only the
-  one number chosen, with no access to the rest of the address book.
+  "Call my emergency contact" works at any time too.
+* **Picking the emergency contact** uses the system contact picker, which
+  hands Netra only the one number chosen.
+
+## 2026-11 · Calling anyone by name, with a trained model
+
+* **"Call Biru" calls whoever in the phonebook sounds most like Biru.** The
+  recognizer rarely spells a Nepali name the way it was saved ("call Viru",
+  "call Billu", Kamal as "camel"), so exact matching failed and the request
+  fell through to Gemini, which said it couldn't make calls.
+* **A small model trained with scikit-learn, not an API.** Each (heard,
+  saved) pair of words is described by twelve sound-alike features, and a
+  neural network with one hidden layer of 16 gives the probability they are
+  the same name. Logistic regression, a random forest and gradient boosting
+  were trained too; the MLP called the right person most often in the
+  simulated phonebooks, while the untrained Jaro-Winkler baseline asked
+  "did you mean…?" far more and called the right person less (see
+  `ml/name_matching/results.md`). Trees were ruled out for the app anyway,
+  since they'd need a runtime.
+* **Trained in Python, run in Kotlin.** `train.py` writes the weights into
+  `NameModelWeights.kt`; running them is a dozen lines of maths, with no
+  library, no download and no network. The Kotlin tests check the app gives
+  the same features, probabilities and contact scores as Python, from
+  vectors the training writes.
+* **Training data is generated, the test set is not.** Names are split
+  80/20 before anything is made, so the model is tested on names it never
+  saw. Training pairs come from rules for how English recognizers mishear
+  Nepali (b/v, dropped h, Gita/Geeta, Ram/Rum); the real-world check is a
+  separate hand-written list, to be extended with real mishearings from the
+  log (`call: heard ...`).
+* **Three outcomes: call, ask, or not found.** Call straight away only when
+  one contact scores at least 0.90 and no other is within 0.05; ask "did
+  you mean Biru Thapa?" (then the next one on "no") from 0.35; otherwise
+  "I couldn't find Biru in your contacts". The thresholds were tuned on
+  validation phonebooks with a wrong call counted five times as bad as a
+  right one is good. Two contacts called Biru always means asking.
+* **A microphone that opened by itself always asks first,** since it may
+  have heard the room. Only a pressed "call …" calls without asking.
+* **"Ring road" isn't a call.** If nobody matches after "phone", "ring" or
+  "dial", the words go through the normal understanding instead; only
+  "call" says "couldn't find". Only the recognizer's best guess decides
+  whether something is a call at all, so "take me to Thamel" can't become
+  one because a lesser guess was "call Thamel".
+* **Contacts stay on the phone.** Reading them needs the Contacts
+  permission, asked for the first time a name is called rather than during
+  setup. Names and numbers are matched on the phone and never sent to
+  Gemini or anywhere else; Gemini only learns the emergency contact's name.
+  Starred contacts are given to the recognizer as hints.
 * **Not a replacement for emergency services.** The text says it was sent
   automatically; it doesn't call 100 or 102.
 

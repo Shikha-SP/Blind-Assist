@@ -36,7 +36,12 @@ import io.github.shikhasp.netra.feature.assistant.ChatTurn
 import io.github.shikhasp.netra.feature.assistant.CommandProcessor
 import io.github.shikhasp.netra.feature.assistant.FunctionGemmaManager
 import io.github.shikhasp.netra.feature.assistant.GeminiAssistant
-import io.github.shikhasp.netra.feature.emergency.CallRequest
+import io.github.shikhasp.netra.feature.calls.CallCommand
+import io.github.shikhasp.netra.feature.calls.CallMatch
+import io.github.shikhasp.netra.feature.calls.CallRequest
+import io.github.shikhasp.netra.feature.calls.ContactMatcher
+import io.github.shikhasp.netra.feature.calls.PhoneContact
+import io.github.shikhasp.netra.feature.calls.PhoneContacts
 import io.github.shikhasp.netra.feature.emergency.EmergencyContact
 import io.github.shikhasp.netra.feature.emergency.EmergencyMessage
 import io.github.shikhasp.netra.feature.emergency.EmergencyState
@@ -113,6 +118,13 @@ class NetraController(
     val haptics = Haptics(app) { settings.vibration }
     private val llm = FunctionGemmaManager(app)
     private val gemini = GeminiAssistant()
+    private val phoneContacts = PhoneContacts(context)
+
+    /** Starred contacts, for the recognizer to listen for. */
+    private var contactHints: List<String> = emptyList()
+
+    /** People Netra has asked "did you mean …?" about, best guess first. */
+    private var pendingCalls: List<PhoneContact> = emptyList()
     private val commands = CommandProcessor(llm, prefs, gemini)
 
     /** True when a Gemini API key was built in. */
@@ -271,6 +283,7 @@ class NetraController(
     fun onResumed() {
         // The user may have changed a permission in Android settings.
         permissionsVersion++
+        refreshContactHints()
         if (!reloadVoiceOnResume) return
         reloadVoiceOnResume = false
         tts.reload()
@@ -374,6 +387,7 @@ class NetraController(
     fun start() {
         started = true
         shareContactWithGemini()
+        refreshContactHints()
         recognizer = VoiceRecognizer(
             context = app,
             onResult = { candidates ->
@@ -631,9 +645,11 @@ class NetraController(
      * words are added when the app has just asked a yes/no question.
      */
     private fun recognizerHints(): List<String> {
-        val base = if (awaiting == Awaiting.CONFIRM_DESTINATION) listOf("yes", "no") else COMMAND_HINTS
-        // The user's own places first, so they survive the recognizer's cap.
-        return (base + learnedPlaces.names + Gazetteer.recognizerHints).distinct().take(MAX_HINTS)
+        val confirming = awaiting == Awaiting.CONFIRM_DESTINATION || pendingCalls.isNotEmpty()
+        val base = if (confirming) listOf("yes", "no") else COMMAND_HINTS
+        // The user's own people and places first, so they survive the recognizer's cap.
+        val people = listOfNotNull(emergencyContact?.name) + contactHints
+        return (base + people + learnedPlaces.names + Gazetteer.recognizerHints).distinct().take(MAX_HINTS)
     }
 
     private fun onRecognitionError(code: String) {
@@ -684,13 +700,21 @@ class NetraController(
         Log.d(TAG, "heard: $candidates (awaiting=$awaiting)")
         lastCandidates = candidates
 
+        // "Yes" or "no" to "did you mean Biru Thapa?".
+        if (pendingCalls.isNotEmpty() && answerPendingCall(candidates)) return
+        pendingCalls = emptyList()
+
         // "Call Biru", or just "call" once a help message has gone out. Handled
         // here, before anything else, so it never waits on Gemini.
-        if (isCallRequest(candidates)) {
-            callEmergencyContact()
+        val call = CallRequest.parse(candidates, afterHelp())
+        if (call != null) {
+            handleCall(call, deliberate) { route(candidates, deliberate) }
             return
         }
+        route(candidates, deliberate)
+    }
 
+    private fun route(candidates: List<String>, deliberate: Boolean) {
         scope.launch {
             // Only show the thinking state if the rules could not settle it fast,
             // which is the overwhelming majority of the time.
@@ -851,7 +875,11 @@ class NetraController(
 
             VoiceIntent.NEW_CONVERSATION -> newConversation()
 
-            VoiceIntent.CALL_CONTACT -> callEmergencyContact()
+            VoiceIntent.CALL_CONTACT -> {
+                // Gemini puts the name, if any, in destination.
+                val command = CallRequest.parse(listOf("call ${routed.destination.orEmpty()}"))
+                handleCall(command ?: CallCommand.EmergencyContact, deliberate) {}
+            }
 
             VoiceIntent.WEATHER -> tellWeather(routed.transcript.ifBlank { "What's the weather?" })
 
@@ -1240,10 +1268,16 @@ class NetraController(
         if (typed.isEmpty()) return
         // Typed text is exact: no other recognizer guesses to consider.
         lastCandidates = listOf(typed)
-        if (isCallRequest(lastCandidates)) {
-            callEmergencyContact()
+        pendingCalls = emptyList()
+        val call = CallRequest.parse(lastCandidates, afterHelp())
+        if (call != null) {
+            handleCall(call, deliberate = true) { understandTyped(typed) }
             return
         }
+        understandTyped(typed)
+    }
+
+    private fun understandTyped(typed: String) {
         scope.launch {
             val routed = commands.process(listOf(typed), routerContext().copy(awaiting = Awaiting.NOTHING))
             when (routed.intent) {
@@ -1466,13 +1500,108 @@ class NetraController(
         goHome("Cancelled. Nothing was sent.")
     }
 
-    /** Phones the contact: straight away with permission, otherwise via the dialler. */
+    /** "Call" after a help message, "call my emergency contact", and the Call button. */
     fun callEmergencyContact() {
         val contact = emergencyContact
         if (contact == null) {
             say("You haven't chosen an emergency contact yet. You can add one in Settings, under Emergency.")
             return
         }
+        placeCall(PhoneContact(contact.name, contact.number))
+    }
+
+    // ── Calling people by name ───────────────────────────────────────────────
+
+    /**
+     * "Call Biru": works out who was meant with the trained name model
+     * (feature/calls) and calls them, or asks first when it isn't sure.
+     * [otherwise] runs when a name after "phone", "ring" or "dial" matches no
+     * one, because "ring road" and "phone battery" aren't calls.
+     */
+    private fun handleCall(command: CallCommand, deliberate: Boolean, otherwise: () -> Unit) {
+        if (command !is CallCommand.Named) {
+            callEmergencyContact()
+            return
+        }
+        scope.launch {
+            val canRead = phoneContacts.hasPermission()
+            val saved = withContext(Dispatchers.IO) { phoneContacts.load() }
+            // The emergency contact can be called by name even without access to the rest.
+            val contacts = saved + listOfNotNull(emergencyContact?.let { PhoneContact(it.name, it.number) })
+            val match = withContext(Dispatchers.Default) { ContactMatcher.match(command.alternatives, contacts) }
+            Log.d(TAG, "call: heard ${command.alternatives} -> $match")
+            when {
+                // A microphone that opened by itself may have heard the room, so
+                // only a pressed request calls without asking.
+                match is CallMatch.Call && (deliberate || afterHelp()) -> placeCall(match.contact)
+
+                match is CallMatch.Call -> confirmCall(listOf(match.contact))
+
+                match is CallMatch.Ask -> confirmCall(match.choices)
+
+                command.verb != "call" -> otherwise()
+
+                !canRead -> say(
+                    "To call people by name, Netra needs to see your contacts. They never leave this phone. " +
+                        "Please allow it on the next screen, then ask again."
+                ) { requestPermission(Manifest.permission.READ_CONTACTS) }
+
+                command.spoken.split(' ').any { it in EMERGENCY_SERVICES } -> say(
+                    "I can only call people in your contacts. In Nepal, police is 100 and an ambulance is 102."
+                )
+
+                else -> say("I couldn't find ${command.spoken} in your contacts.")
+            }
+        }
+    }
+
+    /** "Did you mean Biru Thapa?", then listens for yes or no. */
+    private fun confirmCall(choices: List<PhoneContact>, prefix: String = "Did you mean") {
+        pendingCalls = choices
+        say("$prefix ${choices.first().name}?") {
+            scope.launch {
+                delay(MIC_SETTLE_MS)
+                if (!tts.isSpeaking && pendingCalls.isNotEmpty()) startListening(fromPress = false)
+            }
+        }
+    }
+
+    /** True if [candidates] answered "did you mean …?"; anything else is a new request. */
+    private fun answerPendingCall(candidates: List<String>): Boolean {
+        val said = candidates.first()
+        val words = IntentRouter.tokenize(said)
+        val reply = IntentRouter.yesOrNo(said)
+        return when {
+            reply == true || (words.isNotEmpty() && words.all { it in CALL_REPLY_WORDS }) -> {
+                placeCall(pendingCalls.first())
+                true
+            }
+
+            reply == false -> {
+                val rest = pendingCalls.drop(1)
+                if (rest.isEmpty()) {
+                    pendingCalls = emptyList()
+                    say("Okay, I won't call anyone.")
+                } else {
+                    confirmCall(rest, prefix = "Then did you mean")
+                }
+                true
+            }
+
+            else -> false
+        }
+    }
+
+    /** Starred contacts' names, so the recognizer listens for them. */
+    private fun refreshContactHints() {
+        scope.launch {
+            contactHints = withContext(Dispatchers.IO) { phoneContacts.favouriteNames() }.take(MAX_CONTACT_HINTS)
+        }
+    }
+
+    /** Phones [contact]: straight away with permission, otherwise via the dialler. */
+    private fun placeCall(contact: PhoneContact) {
+        pendingCalls = emptyList()
         if (isListening && !listeningFromPress) cancelListening()
         val canCall = hasPermission(Manifest.permission.CALL_PHONE)
         val intent = Intent(if (canCall) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.fromParts("tel", contact.number, null))
@@ -1506,16 +1635,8 @@ class NetraController(
         }
     }
 
-    /**
-     * True for "call", "phone them" or "yes" after a help message, and for
-     * "call Biru" or "call my emergency contact" at any time.
-     */
-    private fun isCallRequest(candidates: List<String>): Boolean {
-        val afterHelp = emergencyState is EmergencyState.Sent || emergencyState is EmergencyState.Failed
-        val result = CallRequest.matches(candidates, emergencyContact?.name, afterHelp)
-        if (result) Log.d(TAG, "call request: $candidates")
-        return result
-    }
+    /** Just after a help message, when "yes" or "call them" means the emergency contact. */
+    private fun afterHelp() = emergencyState is EmergencyState.Sent || emergencyState is EmergencyState.Failed
 
     private suspend fun sendEmergency(contact: EmergencyContact) {
         emergencyState = EmergencyState.Sending
@@ -2057,6 +2178,7 @@ class NetraController(
 
     fun onPermissionsResult(granted: Map<String, Boolean>) {
         permissionsVersion++
+        refreshContactHints()
         if (singlePermissionRequest) {
             singlePermissionRequest = false
             val allowed = granted.values.any { it }
@@ -2167,6 +2289,11 @@ class NetraController(
 
         /** Recognizers cap the bias list; beyond this more names stop helping. */
         private const val MAX_HINTS = 100
+        private const val MAX_CONTACT_HINTS = 20
+
+        /** A reply to "did you mean …?" that means yes: "call", "call them". */
+        private val CALL_REPLY_WORDS = setOf("call", "phone", "them", "him", "her", "yes", "please")
+        private val EMERGENCY_SERVICES = setOf("police", "ambulance", "hospital", "fire")
 
         private const val RATE_STEP = 0.15f
 

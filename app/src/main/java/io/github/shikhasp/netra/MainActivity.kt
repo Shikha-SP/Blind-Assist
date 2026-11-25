@@ -373,7 +373,8 @@ private fun permissionItems(netra: NetraController): List<PermissionItem> {
         item("Location", "Needed for directions and Where am I.", Manifest.permission.ACCESS_FINE_LOCATION),
         item("Camera", "Needed for What's Around Me.", Manifest.permission.CAMERA),
         item("Text messages", "Needed to text your location in an emergency.", Manifest.permission.SEND_SMS),
-        item("Phone calls", "Lets Netra call your emergency contact when you ask.", Manifest.permission.CALL_PHONE)
+        item("Phone calls", "Lets Netra make a call when you ask.", Manifest.permission.CALL_PHONE),
+        item("Contacts", "Lets you call anyone by saying their name.", Manifest.permission.READ_CONTACTS)
     ) + if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         listOf(item("Notifications", "Shows directions on the lock screen during a route.", Manifest.permission.POST_NOTIFICATIONS))
     } else {

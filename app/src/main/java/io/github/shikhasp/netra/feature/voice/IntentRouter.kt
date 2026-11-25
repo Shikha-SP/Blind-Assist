@@ -70,7 +70,7 @@ enum class VoiceIntent {
     /** "Start a new conversation": clears Ask Netra and what Gemini remembers. */
     NEW_CONVERSATION,
 
-    /** Phone the emergency contact. */
+    /** Phone someone in the user's contacts, or the emergency contact. */
     CALL_CONTACT,
 
     /** Nothing matched confidently. */
@@ -322,6 +322,13 @@ object IntentRouter {
             tokens.firstNotNullOfOrNull { WORD_NUMBERS[it] }?.takeIf { it in 30..99 }?.let { return it }
         }
         return null
+    }
+
+    /** True for a short yes, false for a short no ("no thanks"), null for anything else. */
+    fun yesOrNo(raw: String): Boolean? = when (confirmReply(tokenize(raw))?.intent) {
+        VoiceIntent.CONFIRM_YES -> true
+        VoiceIntent.CONFIRM_NO -> false
+        else -> null
     }
 
     private fun confirmReply(tokens: List<String>): RoutedIntent? {
