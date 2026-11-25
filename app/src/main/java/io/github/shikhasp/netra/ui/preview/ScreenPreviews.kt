@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.shikhasp.netra.core.settings.ThemeChoice
 import io.github.shikhasp.netra.feature.assistant.AnswerScreen
+import io.github.shikhasp.netra.feature.assistant.ChatTurn
 import io.github.shikhasp.netra.feature.explore.ExploreScreen
 import io.github.shikhasp.netra.feature.home.HomeScreen
 import io.github.shikhasp.netra.feature.navigation.NavigationScreen
@@ -64,15 +65,39 @@ private fun ExplorePreview() = Themed { ExploreScreen(emergencyContactName = "Aa
 @Composable
 private fun AskPreview() = Themed {
     AnswerScreen(
-        question = "What is an apple?",
-        answer = "An apple is a round fruit that grows on trees. It can be red, green or yellow.",
+        conversation = listOf(
+            ChatTurn(0, "What is an apple?", "An apple is a round fruit that grows on trees. It can be red, green or yellow."),
+            ChatTurn(1, "Is there a pharmacy near me?", "The nearest pharmacy is Sunrise Pharmacy, 120 metres away, on your left. Shall I take you there?"),
+        ),
         isThinking = false,
-        statusMessage = null,
         isListening = false,
         partialText = "",
         screenReaderOn = false,
+        pendingDestination = "Sunrise Pharmacy",
+        onConfirm = {},
         onToggleListening = {},
         onListen = {},
+        onAsk = {},
+        onNewConversation = {},
+        onBack = {},
+    )
+}
+
+@Preview(name = "Ask, empty", widthDp = 400, heightDp = 860)
+@Composable
+private fun AskEmptyPreview() = Themed {
+    AnswerScreen(
+        conversation = emptyList(),
+        isThinking = false,
+        isListening = false,
+        partialText = "",
+        screenReaderOn = false,
+        pendingDestination = null,
+        onConfirm = {},
+        onToggleListening = {},
+        onListen = {},
+        onAsk = {},
+        onNewConversation = {},
         onBack = {},
     )
 }

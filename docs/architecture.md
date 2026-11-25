@@ -36,6 +36,7 @@ feature/               One package per thing the user can do.
   explore/             ExploreScreen (more tools; unbuilt ones are marked coming soon)
   onboarding/          OnboardingScreen, OnboardingStep (first-run setup)
   emergency/           EmergencyScreen, EmergencyMessage, PickPhoneContact ("I need help")
+  nearby/              NearbyCategories, NearbySearch (Overpass), NearbyAnswer ("pharmacy near me")
   voice/               IntentRouter (rule-based command understanding), QuestionParser, EchoFilter
   assistant/           CommandProcessor, FunctionGemmaManager (on-device LLM), Wikipedia, AnswerScreen
   navigation/          NavigationEngine, NavigationState, RoutingManager, RouteModels,
@@ -57,10 +58,12 @@ ui/                    Shared UI with no feature knowledge.
 * `core/` never imports from `feature/` or `ui/`.
 * `ui/` never imports from `feature/`.
 * `feature/` packages may use `core/` and `ui/`. Cross-feature use is kept to
-  small pure helpers (today: `navigation` uses `IntentRouter.tokenize`).
+  small pure helpers (today: `navigation` uses `IntentRouter.tokenize`, and
+  `voice` uses `NearbyCategories` to recognise "nearest pharmacy").
 * Logic that can be pure Kotlin stays free of `android.*` so it runs as a
   plain JVM unit test: `Geo`, `SpokenUnits`, `IntentRouter`, `QuestionParser`,
-  `EchoFilter`, `NavigationEngine`, `Gazetteer`, `PlaceResolver`, `LearnedPlaces`.
+  `EchoFilter`, `NavigationEngine`, `Gazetteer`, `PlaceResolver`, `LearnedPlaces`,
+  `NearbyCategories`, `NearbyAnswer`.
 
 ## UI conventions
 

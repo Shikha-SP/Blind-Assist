@@ -232,4 +232,13 @@ class IntentRouterTest {
         }
         assertEquals(VoiceIntent.REPEAT_MENU, intentOf("help me"))
     }
+
+    @Test
+    fun `nearest something is a nearby search, even after take me to`() {
+        val routed = IntentRouter.route("take me to the nearest pharmacy")
+        assertEquals(VoiceIntent.FIND_NEARBY, routed.intent)
+        assertEquals("pharmacy", routed.destination)
+        assertEquals(VoiceIntent.FIND_NEARBY, intentOf("is there an ATM near me"))
+        assertEquals(VoiceIntent.WHATS_AROUND_ME, intentOf("what is around me"))
+    }
 }

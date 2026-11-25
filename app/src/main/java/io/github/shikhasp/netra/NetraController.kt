@@ -14,11 +14,13 @@ import android.provider.Settings
 import android.telephony.SmsManager
 import android.util.Log
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import io.github.shikhasp.netra.core.feedback.Earcons
 import io.github.shikhasp.netra.core.feedback.Haptics
+import io.github.shikhasp.netra.core.geo.Geo
 import io.github.shikhasp.netra.core.geo.LatLon
 import io.github.shikhasp.netra.core.location.HeadingProvider
 import io.github.shikhasp.netra.core.location.LocationHelper
@@ -28,6 +30,7 @@ import io.github.shikhasp.netra.core.settings.Prefs
 import io.github.shikhasp.netra.core.speech.SpokenUnits
 import io.github.shikhasp.netra.core.speech.TtsManager
 import io.github.shikhasp.netra.core.speech.VoiceRecognizer
+import io.github.shikhasp.netra.feature.assistant.ChatTurn
 import io.github.shikhasp.netra.feature.assistant.CommandProcessor
 import io.github.shikhasp.netra.feature.assistant.FunctionGemmaManager
 import io.github.shikhasp.netra.feature.assistant.GeminiAssistant
@@ -35,6 +38,10 @@ import io.github.shikhasp.netra.feature.emergency.EmergencyContact
 import io.github.shikhasp.netra.feature.emergency.EmergencyMessage
 import io.github.shikhasp.netra.feature.emergency.EmergencyState
 import io.github.shikhasp.netra.feature.home.MenuOption
+import io.github.shikhasp.netra.feature.nearby.NearbyAnswer
+import io.github.shikhasp.netra.feature.nearby.NearbyCategories
+import io.github.shikhasp.netra.feature.nearby.NearbyPlace
+import io.github.shikhasp.netra.feature.nearby.NearbySearch
 import io.github.shikhasp.netra.feature.onboarding.OnboardingStep
 import io.github.shikhasp.netra.feature.navigation.Fix
 import io.github.shikhasp.netra.feature.navigation.Gazetteer
@@ -145,6 +152,9 @@ class NetraController(
     /** Last thing Netra said, mirrored on screen. */
     var statusMessage by mutableStateOf<String?>(null)
         private set
+
+    /** The Ask Netra conversation, oldest first. */
+    val conversation = mutableStateListOf<ChatTurn>()
 
     var lastAnswer by mutableStateOf<String?>(null)
         private set
@@ -813,6 +823,8 @@ class NetraController(
 
             VoiceIntent.EMERGENCY -> startEmergency()
 
+            VoiceIntent.FIND_NEARBY -> findNearby(routed.destination.orEmpty(), routed.transcript.ifBlank { routed.destination.orEmpty() })
+
             VoiceIntent.CHAT -> {
                 val reply = routed.reply ?: "Hello!"
                 // Gemini answered a question in the same call that worked out
@@ -825,6 +837,8 @@ class NetraController(
                     awaiting = Awaiting.NOTHING
                     lastQuestion = asked
                     lastAnswer = reply
+                    startTurn(asked)
+                    finishTurn(reply)
                 }
                 say(reply)
             }
@@ -922,6 +936,10 @@ class NetraController(
         // a multi-second wait on a model that would answer it worse.
         commands.localAnswer(question)?.let {
             awaiting = Awaiting.NOTHING
+            if (currentScreen == MenuOption.ASK_NETRA) {
+                startTurn(question)
+                finishTurn(it)
+            }
             say(it)
             return
         }
@@ -930,6 +948,7 @@ class NetraController(
         awaiting = Awaiting.NOTHING
         lastQuestion = question
         lastAnswer = null
+        startTurn(question)
         isThinking = true
         statusMessage = "Thinking…"
 
@@ -951,6 +970,7 @@ class NetraController(
             filler.cancel()
             isThinking = false
             lastAnswer = answer
+            finishTurn(answer)
             // Queued, not flushed, so a "still working on that" in progress
             // finishes instead of being cut off mid-word.
             say(answer, flush = false)
@@ -999,7 +1019,6 @@ class NetraController(
         clearPendingPlace()
         statusMessage = null
         llm.resetConversation()
-        gemini.reset()
         // Spoken only: a "Main menu." banner on the main menu tells nobody anything.
         announce?.let { say(it, show = false) }
     }
@@ -1028,6 +1047,129 @@ class NetraController(
             return
         }
         goHome("Navigation stopped. Main menu.")
+    }
+
+    // ── Ask Netra ────────────────────────────────────────────────────────────
+
+    private var nextTurnId = 0L
+
+    /** Adds a question to the conversation; its answer comes later in [finishTurn]. */
+    private fun startTurn(question: String) {
+        conversation += ChatTurn(nextTurnId++, question, answer = null)
+        while (conversation.size > MAX_TURNS) conversation.removeAt(0)
+    }
+
+    /** Fills in the answer to the latest unanswered question, or adds a new turn. */
+    private fun finishTurn(answer: String, question: String? = null) {
+        val waiting = conversation.indexOfLast { it.answer == null }
+        if (waiting >= 0) {
+            conversation[waiting] = conversation[waiting].copy(answer = answer)
+        } else {
+            conversation += ChatTurn(nextTurnId++, question.orEmpty(), answer)
+        }
+    }
+
+    /** Clears the conversation on screen and what Gemini remembers of it. */
+    fun newConversation() {
+        conversation.clear()
+        gemini.reset()
+        llm.resetConversation()
+        say("New conversation. What would you like to know?", show = false)
+    }
+
+    /**
+     * A question typed rather than spoken. Commands work too ("take me to
+     * Thamel"), so it goes through the same understanding as speech.
+     */
+    fun askTyped(text: String) {
+        val typed = text.trim()
+        if (typed.isEmpty()) return
+        // Typed text is exact: no other recognizer guesses to consider.
+        lastCandidates = listOf(typed)
+        scope.launch {
+            val routed = commands.process(listOf(typed), routerContext().copy(awaiting = Awaiting.NOTHING))
+            when (routed.intent) {
+                VoiceIntent.UNKNOWN -> answerQuestion(typed)
+                VoiceIntent.ASK -> answerQuestion(routed.question ?: typed)
+                else -> handleIntent(routed.copy(transcript = typed))
+            }
+        }
+    }
+
+    /**
+     * "Is there a pharmacy near me?": the nearest few from OpenStreetMap, how
+     * far and which way, and an offer to go to the nearest.
+     */
+    private fun findNearby(categoryWords: String, asked: String) {
+        val category = NearbyCategories.byKey(categoryWords) ?: NearbyCategories.match(categoryWords)
+        if (!navState.isActive) currentScreen = MenuOption.ASK_NETRA
+        startTurn(asked)
+        if (category == null) {
+            val reply = "I can look for pharmacies, ATMs, banks, hospitals, places to eat, toilets, bus stops and more. " +
+                "Try saying: is there a pharmacy near me?"
+            finishTurn(reply)
+            say(reply)
+            return
+        }
+        if (!LocationHelper.hasLocationPermission(app)) {
+            val reply = "I need location access to find places near you."
+            finishTurn(reply)
+            say(reply) { requestPermission(Manifest.permission.ACCESS_FINE_LOCATION) }
+            return
+        }
+        awaiting = Awaiting.NOTHING
+        isThinking = true
+        say("Looking for the nearest ${category.singular}.", show = false)
+        scope.launch {
+            val here = currentLocation ?: locationHelper.awaitFix(timeoutMs = NEARBY_FIX_TIMEOUT_MS)
+            if (here == null) {
+                isThinking = false
+                val reply = "I couldn't get your position. Try again somewhere with a clearer view of the sky."
+                finishTurn(reply)
+                say(reply)
+                return@launch
+            }
+            currentLocation = here
+            val origin = LatLon(here.latitude, here.longitude)
+            var radius = NEARBY_RADIUS_M
+            var hits = NearbySearch.find(category, origin, radius)
+            if (hits != null && hits.isEmpty()) {
+                radius = NEARBY_WIDER_RADIUS_M
+                hits = NearbySearch.find(category, origin, radius)
+            }
+            isThinking = false
+            if (hits == null) {
+                val reply = "I couldn't reach the map service. Check your internet connection and try again."
+                finishTurn(reply)
+                say(reply)
+                return@launch
+            }
+            val facing = heading.heading()
+            val places = hits.map { hit ->
+                val point = LatLon(hit.lat, hit.lon)
+                val direction = facing?.let { Geo.relativeDirection(Geo.bearingDelta(it, Geo.bearing(origin, point))) }
+                NearbyPlace(hit.name, hit.lat, hit.lon, Geo.distance(origin, point), direction)
+            }.sortedBy { it.meters }
+            // Named places first among the closest few: "a pharmacy with no
+            // name" is hard to walk to or to check on arrival.
+            val ranked = (places.take(NEARBY_CONSIDERED).sortedBy { if (it.name == null) 1 else 0 } + places.drop(NEARBY_CONSIDERED))
+            val reply = NearbyAnswer.describe(category, ranked, SpokenUnits::formatDistance, radius)
+            finishTurn(reply)
+            val first = ranked.firstOrNull()
+            if (first == null) {
+                say(reply)
+                return@launch
+            }
+            val toPlace = { p: NearbyPlace ->
+                val name = p.name ?: "the ${category.singular}"
+                GeocodedPlace(lat = p.lat, lon = p.lon, displayName = name, name = name)
+            }
+            pendingPlace = toPlace(first)
+            otherPlaces = ranked.drop(1).take(NEARBY_OFFERED - 1).map(toPlace)
+            pendingDestination = pendingPlace?.displayName
+            placeAlternatives = emptyList()
+            ask(reply, Awaiting.CONFIRM_DESTINATION)
+        }
     }
 
     // ── Pocket guidance ──────────────────────────────────────────────────────
@@ -1763,6 +1905,20 @@ class NetraController(
 
         /** Pause between an announcement ending and the microphone opening. */
         private const val MIC_SETTLE_MS = 300L
+
+        /** Questions kept on the Ask Netra screen. */
+        private const val MAX_TURNS = 30
+
+        /** Searched first for "near me"; widened once if nothing is found. */
+        private const val NEARBY_RADIUS_M = 1_500
+        private const val NEARBY_WIDER_RADIUS_M = 4_000
+        private const val NEARBY_FIX_TIMEOUT_MS = 10_000L
+
+        /** How many of the closest are reordered to put named places first. */
+        private const val NEARBY_CONSIDERED = 3
+
+        /** How many are offered, one after another, if the user says no. */
+        private const val NEARBY_OFFERED = 3
 
         /** How often the navigation notification may change. */
         private const val NOTICE_INTERVAL_MS = 4_000L

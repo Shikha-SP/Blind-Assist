@@ -287,15 +287,17 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
                 )
 
                 MenuOption.ASK_NETRA -> AnswerScreen(
-                    question = netra.lastQuestion,
-                    answer = netra.lastAnswer,
+                    conversation = netra.conversation,
                     isThinking = netra.isThinking,
-                    statusMessage = netra.statusMessage,
                     isListening = netra.isListening,
                     partialText = netra.partialText,
                     screenReaderOn = screenReaderOn,
+                    pendingDestination = netra.pendingDestination.takeIf { netra.isConfirming },
+                    onConfirm = netra::confirm,
                     onToggleListening = netra::toggleListening,
                     onListen = netra::speakAloud,
+                    onAsk = netra::askTyped,
+                    onNewConversation = netra::newConversation,
                     onBack = { netra.goHome() },
                     modifier = padding
                 )

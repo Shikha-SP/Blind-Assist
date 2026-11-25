@@ -1,5 +1,6 @@
 package io.github.shikhasp.netra.feature.voice
 
+import io.github.shikhasp.netra.feature.nearby.NearbyCategories
 import java.util.Locale
 import kotlin.math.min
 
@@ -55,6 +56,9 @@ enum class VoiceIntent {
 
     /** "I need help": text the emergency contact. */
     EMERGENCY,
+
+    /** "Is there a pharmacy near me?": [RoutedIntent.destination] holds the kind of place. */
+    FIND_NEARBY,
 
     /** Nothing matched confidently. */
     UNKNOWN,
@@ -131,6 +135,14 @@ object IntentRouter {
         // entry about percentages.
         if (ctx.awaiting != Awaiting.DESTINATION) {
             voiceSetting(tokens)?.let { return it.copy(transcript = raw) }
+        }
+
+        // "Is there a pharmacy near me?", "nearest ATM". Before navigation, so
+        // "take me to the nearest pharmacy" finds the nearest one first.
+        if (ctx.awaiting != Awaiting.CONFIRM_DESTINATION && NearbyCategories.isNearbyRequest(raw)) {
+            NearbyCategories.match(raw)?.let {
+                return RoutedIntent(VoiceIntent.FIND_NEARBY, destination = it.key, confidence = 0.95f, transcript = raw)
+            }
         }
 
         // "Hello", "thank you", "who are you". Not while a yes or no is

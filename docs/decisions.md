@@ -6,6 +6,26 @@ final report).
 
 ---
 
+## 2026-11 · Pocket navigation and a better Ask Netra
+
+* **A foreground location service during a route** (`NavigationService`).
+  Android stops location updates to an app soon after the screen goes off,
+  so guidance used to stop in the user's pocket. The service is only a
+  shell that keeps the process allowed to receive location; the route,
+  GPS and speech stay in the controller. Its notification shows the next
+  instruction and has End route, and a partial wake lock (capped at three
+  hours) keeps turn announcements on time. It stops on arrival.
+* **No microphone in the background.** Android forbids it, so prompts don't
+  try to listen while Netra is off screen.
+* **Ask Netra keeps the conversation** on screen, newest at the bottom, each
+  answer with its own Listen button, and Gemini's memory of it is kept until
+  "New conversation". Questions can be typed as well as spoken, and an empty
+  screen offers example questions.
+* **"Is there a pharmacy near me?"** uses the Overpass API, which searches
+  OpenStreetMap by tag within a radius (1.5 km, then 4 km). Nominatim, used
+  for names, ranks by importance rather than distance. Netra says the
+  nearest named place, how far and which way, and offers to walk there.
+
 ## 2026-11 · Emergency help
 
 * **"I need help"** (or "emergency", "SOS", or the button on Explore) texts
