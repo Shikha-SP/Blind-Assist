@@ -154,11 +154,9 @@ class MainActivity : ComponentActivity() {
         return receiver
     }
 
-    private companion object {
-        const val DEBUG_SAY_ACTION = "io.github.shikhasp.netra.DEBUG_SAY"
-    }
-
     companion object {
+        private const val DEBUG_SAY_ACTION = "io.github.shikhasp.netra.DEBUG_SAY"
+
         /** Set when the phone's assist gesture opened Netra (see feature/assist). */
         const val EXTRA_ASSIST = "io.github.shikhasp.netra.ASSIST"
     }
