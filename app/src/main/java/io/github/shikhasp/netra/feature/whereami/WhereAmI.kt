@@ -42,21 +42,32 @@ object WhereAmIAnswer {
         facing: Double?,
         surroundings: Surroundings,
         formatDistance: (Double) -> String,
+        /** The street from the address lookup, used when the map has no road shapes. */
+        knownRoad: String? = null,
+        /** The neighbourhood from the address lookup, more exact than the nearest place name. */
+        knownArea: String? = null,
     ): String {
         val sentences = mutableListOf<String>()
-        sentences += where(here, facing, surroundings, formatDistance)
+        sentences += where(here, facing, surroundings, formatDistance, knownRoad, knownArea)
         landmarks(here, facing, surroundings.landmarks, formatDistance)?.let { sentences += it }
         accuracy?.let { sentences += accuracyNote(it, formatDistance) }
         return sentences.joinToString(" ")
     }
 
-    private fun where(here: LatLon, facing: Double?, s: Surroundings, formatDistance: (Double) -> String): String {
+    private fun where(
+        here: LatLon,
+        facing: Double?,
+        s: Surroundings,
+        formatDistance: (Double) -> String,
+        knownRoad: String?,
+        knownArea: String?,
+    ): String {
         // Each road once, by its closest stretch: OSM splits a street into many ways.
         val roads = s.roads
             .groupBy { it.name.lowercase() }
             .map { (_, ways) -> ways.first().name to ways.minOf { Geo.distanceToPath(here, it.path) } }
             .sortedBy { it.second }
-        val area = s.areas
+        val area = knownArea?.let { "in $it" } ?: s.areas
             .map { it.name to Geo.distance(here, it.at) }
             .minByOrNull { it.second }
             ?.let { (name, meters) -> if (meters <= IN_AREA_M) "in $name" else "near $name" }
@@ -70,6 +81,9 @@ object WhereAmIAnswer {
 
             first != null && first.second <= NEAR_ROAD_M ->
                 "You're ${formatDistance(first.second)} from ${first.first}"
+
+            // Only the address's street, without its shape to measure from.
+            knownRoad != null -> "You're near $knownRoad"
 
             else -> null
         }

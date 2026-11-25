@@ -2,68 +2,41 @@ package io.github.shikhasp.netra.feature.whereami
 
 import android.util.Log
 import io.github.shikhasp.netra.core.geo.LatLon
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import io.github.shikhasp.netra.core.net.OverpassClient
 import org.json.JSONObject
 
 /**
  * Looks up the roads, landmarks and neighbourhood names around a point in
- * OpenStreetMap, with one Overpass query.
+ * OpenStreetMap, with one Overpass query. Slow (often over ten seconds), so
+ * Netra fetches ahead while the user walks and keeps the answer.
  */
 object SurroundingsSearch {
     private const val TAG = "SurroundingsSearch"
-    private const val URL_BASE = "https://overpass-api.de/api/interpreter"
-    private const val USER_AGENT = "Netra/1.0 (io.github.shikhasp.netra)"
-    private const val ROAD_RADIUS_M = 70
-    private const val LANDMARK_RADIUS_M = 90
-    private const val AREA_RADIUS_M = 1500
 
     /** Map tags that make a place a landmark someone could find or ask about. */
-    private val LANDMARK_KEYS = listOf(
-        "amenity",
-        "shop",
-        "tourism",
-        "office",
-        "historic",
-        "leisure",
-        "healthcare",
-        "building",
-        "public_transport"
-    )
+    private const val LANDMARK_KEYS = "amenity|shop|tourism|office|historic|leisure|healthcare|building|public_transport"
 
-    /** What's around [here], or null if the map service couldn't be reached. */
-    suspend fun around(here: LatLon): Surroundings? = withContext(Dispatchers.IO) {
+    /** Radii for answering now: just what's in earshot. */
+    val NEAR = Radii(roads = 70, landmarks = 90, areas = 1500, maxLandmarks = 60)
+
+    /** Radii for fetching ahead while walking, so later answers need no wait. */
+    val AHEAD = Radii(roads = 180, landmarks = 200, areas = 2000, maxLandmarks = 400)
+
+    data class Radii(val roads: Int, val landmarks: Int, val areas: Int, val maxLandmarks: Int)
+
+    /** What's around [here], or null if no map server answered within [timeoutMs]. */
+    suspend fun around(here: LatLon, radii: Radii, timeoutMs: Long): Surroundings? {
         val at = "${here.lat},${here.lon}"
-        val landmarks = LANDMARK_KEYS.joinToString("") { "nwr(around:$LANDMARK_RADIUS_M,$at)[name][$it];" }
-        val query = "[out:json][timeout:10];" +
-            "way(around:$ROAD_RADIUS_M,$at)[highway][name];out tags geom 30;" +
-            "($landmarks);out tags center 40;" +
-            "node(around:$AREA_RADIUS_M,$at)[place~\"^(suburb|neighbourhood|quarter|village|town)$\"][name];out 10;"
-        val url = URL("$URL_BASE?data=" + URLEncoder.encode(query, "UTF-8"))
-        val connection = (url.openConnection() as HttpURLConnection).apply {
-            connectTimeout = 8_000
-            readTimeout = 15_000
-            setRequestProperty("User-Agent", USER_AGENT)
-        }
-        try {
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                Log.w(TAG, "Overpass HTTP ${connection.responseCode}")
-                return@withContext null
-            }
-            parse(connection.inputStream.bufferedReader().use { it.readText() })
-                .also { Log.d(TAG, "roads=${it.roads.size} landmarks=${it.landmarks.size} areas=${it.areas.size}") }
-        } catch (e: IOException) {
-            Log.w(TAG, "Overpass request failed: ${e.message}")
-            null
+        val query = "[out:json][timeout:25];" +
+            "way(around:${radii.roads},$at)[highway][name];out tags geom 60;" +
+            "nwr(around:${radii.landmarks},$at)[name][~\"^($LANDMARK_KEYS)$\"~\".\"];out tags center ${radii.maxLandmarks};" +
+            "node(around:${radii.areas},$at)[place~\"^(suburb|neighbourhood|quarter|village|town)$\"][name];out 10;"
+        val json = OverpassClient.shared.query(query, timeoutMs) ?: return null
+        return try {
+            parse(json).also { Log.d(TAG, "roads=${it.roads.size} landmarks=${it.landmarks.size} areas=${it.areas.size}") }
         } catch (e: Exception) {
             Log.w(TAG, "Unreadable Overpass response", e)
             null
-        } finally {
-            connection.disconnect()
         }
     }
 

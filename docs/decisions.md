@@ -79,6 +79,17 @@ final report).
   neighbourhood, which way the user faces, and the two nearest landmarks with
   distance and direction ("on your right", or "to the north" without a
   compass).
+* **Overpass is too slow to wait for, so it's fetched ahead.** In testing the
+  main Overpass server answered "at capacity", two mirrors timed out after
+  25 seconds and the one that answered took 12–16. So Netra fetches a
+  200 m radius in the background whenever the user has moved 100 m (at most
+  once a minute) and answers from that. Every Overpass query tries the
+  servers in turn, two seconds apart, and takes the first answer.
+* **Nominatim for the address, always.** Its reverse lookup answers in well
+  under a second with the nearest named place, its street and the
+  neighbourhood (in English, from `name:en`). It runs alongside, so even
+  with no Overpass data the answer is "You're near Sama Marga, in Narayan
+  Chaur. You're right by Sanima Bank."
 * **Honest about accuracy.** Every answer ends with how accurate the fix is,
   and above 30 m says the signal is weak and where it's better.
 * **Devanagari-only names are skipped,** since an English voice can't read

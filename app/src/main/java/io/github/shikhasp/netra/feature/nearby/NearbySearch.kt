@@ -2,10 +2,7 @@ package io.github.shikhasp.netra.feature.nearby
 
 import android.util.Log
 import io.github.shikhasp.netra.core.geo.LatLon
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
+import io.github.shikhasp.netra.core.net.OverpassClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -19,8 +16,7 @@ import org.json.JSONObject
 object NearbySearch {
 
     private const val TAG = "NearbySearch"
-    private const val URL_BASE = "https://overpass-api.de/api/interpreter"
-    private const val USER_AGENT = "Netra/1.0 (io.github.shikhasp.netra)"
+    private const val TIMEOUT_MS = 20_000L
     private const val MAX_RESULTS = 30
 
     data class Hit(val name: String?, val lat: Double, val lon: Double)
@@ -33,18 +29,9 @@ object NearbySearch {
             "nwr[\"$k\"=\"$v\"]$around;"
         }
         val query = "[out:json][timeout:15];($filters);out center $MAX_RESULTS;"
-        val url = URL("$URL_BASE?data=" + URLEncoder.encode(query, "UTF-8"))
-        val connection = (url.openConnection() as HttpURLConnection).apply {
-            connectTimeout = 8_000
-            readTimeout = 20_000
-            setRequestProperty("User-Agent", USER_AGENT)
-        }
+        // Several servers, since the main one is often at capacity.
+        val body = OverpassClient.shared.query(query, TIMEOUT_MS) ?: return@withContext null
         try {
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                Log.w(TAG, "Overpass HTTP ${connection.responseCode}")
-                return@withContext null
-            }
-            val body = connection.inputStream.bufferedReader().use { it.readText() }
             val elements = JSONObject(body).optJSONArray("elements") ?: return@withContext emptyList()
             (0 until elements.length()).mapNotNull { i ->
                 val e = elements.optJSONObject(i) ?: return@mapNotNull null
@@ -54,14 +41,9 @@ object NearbySearch {
                     ?: tags?.optString("name")?.takeIf { it.isNotBlank() }
                 Hit(name, point.optDouble("lat"), point.optDouble("lon"))
             }.also { Log.d(TAG, "${category.key} within $radiusMeters m: ${it.size}") }
-        } catch (e: IOException) {
-            Log.w(TAG, "Overpass request failed: ${e.message}")
-            null
         } catch (e: Exception) {
             Log.w(TAG, "Unreadable Overpass response", e)
             null
-        } finally {
-            connection.disconnect()
         }
     }
 }

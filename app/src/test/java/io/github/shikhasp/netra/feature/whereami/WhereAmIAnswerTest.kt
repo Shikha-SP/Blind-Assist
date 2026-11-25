@@ -23,8 +23,7 @@ class WhereAmIAnswerTest {
 
     private val naxal = Landmark("Naxal", at(300.0, 0.0))
 
-    private fun describe(surroundings: Surroundings, accuracy: Float? = 8f, facing: Double? = 0.0) =
-        WhereAmIAnswer.describe(here, accuracy, facing, surroundings, SpokenUnits::formatDistance)
+    private fun describe(surroundings: Surroundings, accuracy: Float? = 8f, facing: Double? = 0.0) = WhereAmIAnswer.describe(here, accuracy, facing, surroundings, SpokenUnits::formatDistance)
 
     @Test
     fun `names the street, the area, the way you face and the nearest landmark`() {
@@ -81,6 +80,24 @@ class WhereAmIAnswerTest {
     fun `standing next to a landmark says so`() {
         val answer = describe(Surroundings(emptyList(), listOf(Landmark("Nabil Bank", at(3.0, 0.0))), emptyList()))
         assertTrue(answer, answer.contains("You're right by Nabil Bank."))
+    }
+
+    @Test
+    fun `without road shapes the address's street and neighbourhood are used`() {
+        val answer = WhereAmIAnswer.describe(
+            here,
+            8f,
+            0.0,
+            Surroundings(emptyList(), listOf(Landmark("Sanima Bank Limited", at(2.0, 0.0))), listOf(naxal)),
+            SpokenUnits::formatDistance,
+            knownRoad = "Sama Marga",
+            knownArea = "Narayan Chaur"
+        )
+        assertEquals(
+            "You're near Sama Marga, in Narayan Chaur, facing north. You're right by Sanima Bank Limited. " +
+                "Accurate to within about 10 meters.",
+            answer
+        )
     }
 
     @Test

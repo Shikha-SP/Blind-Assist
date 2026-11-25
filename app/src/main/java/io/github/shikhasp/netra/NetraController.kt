@@ -65,8 +65,6 @@ import io.github.shikhasp.netra.feature.nearby.NearbyPlace
 import io.github.shikhasp.netra.feature.nearby.NearbySearch
 import io.github.shikhasp.netra.feature.onboarding.OnboardingStep
 import io.github.shikhasp.netra.feature.voice.Awaiting
-import io.github.shikhasp.netra.feature.whereami.SurroundingsSearch
-import io.github.shikhasp.netra.feature.whereami.WhereAmIAnswer
 import io.github.shikhasp.netra.feature.voice.EchoFilter
 import io.github.shikhasp.netra.feature.voice.IntentRouter
 import io.github.shikhasp.netra.feature.voice.RoutedIntent
@@ -75,6 +73,10 @@ import io.github.shikhasp.netra.feature.voice.VoiceIntent
 import io.github.shikhasp.netra.feature.weather.WeatherReport
 import io.github.shikhasp.netra.feature.weather.WeatherService
 import io.github.shikhasp.netra.feature.weather.WeatherTime
+import io.github.shikhasp.netra.feature.whereami.NominatimReverse
+import io.github.shikhasp.netra.feature.whereami.Surroundings
+import io.github.shikhasp.netra.feature.whereami.SurroundingsSearch
+import io.github.shikhasp.netra.feature.whereami.WhereAmIAnswer
 import java.util.Calendar
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -1022,18 +1024,70 @@ class NetraController(
         currentLocation = fix
         val here = LatLon(fix.latitude, fix.longitude)
         val accuracy = fix.takeIf { it.hasAccuracy() }?.accuracy
-        val surroundings = SurroundingsSearch.around(here)
-        if (surroundings == null) {
+        // The address lookup is fast and nearly always works; the full map
+        // search is slow, so it's usually already fetched (see prefetchSurroundings).
+        val address = scope.async { NominatimReverse.lookup(here) }
+        val nearby = scope.async {
+            surroundingsNear(here) ?: SurroundingsSearch.around(here, SurroundingsSearch.NEAR, WHERE_MAP_TIMEOUT_MS)
+        }
+        val point = address.await()
+        val map = nearby.await()
+        if (point == null && map == null) {
             // Offline: the phone's own address lookup is better than nothing.
-            locationHelper.getReadableAddress(fix) { address ->
+            locationHelper.getReadableAddress(fix) { found ->
                 val note = accuracy?.let { " Accurate to within ${SpokenUnits.formatDistance(it.toDouble())}." }.orEmpty()
-                say("You're near $address.$note I couldn't reach the map for street details.")
+                say("You're near $found.$note I couldn't reach the map for street details.")
             }
             return
         }
-        val answer = WhereAmIAnswer.describe(here, accuracy, heading.heading(), surroundings, SpokenUnits::formatDistance)
-        Log.d(TAG, "where am I: $answer")
+        val surroundings = (map ?: Surroundings(emptyList(), emptyList(), emptyList())).let { s ->
+            s.copy(landmarks = s.landmarks + listOfNotNull(point?.place))
+        }
+        val answer = WhereAmIAnswer.describe(
+            here = here,
+            accuracy = accuracy,
+            facing = heading.heading(),
+            surroundings = surroundings,
+            formatDistance = SpokenUnits::formatDistance,
+            knownRoad = point?.road,
+            knownArea = point?.area
+        )
+        Log.d(TAG, "where am I (map=${map != null}, address=${point != null}): $answer")
         say(answer)
+    }
+
+    // ── Surroundings, fetched ahead ──────────────────────────────────────────
+
+    private class FetchedSurroundings(val center: LatLon, val surroundings: Surroundings, val at: Long)
+
+    @Volatile
+    private var fetchedSurroundings: FetchedSurroundings? = null
+    private var lastSurroundingsFetch = 0L
+    private var surroundingsJob: Job? = null
+
+    /** The fetched-ahead map around [here], if it covers it and is recent. */
+    private fun surroundingsNear(here: LatLon): Surroundings? {
+        val fetched = fetchedSurroundings ?: return null
+        val fresh = SystemClock.elapsedRealtime() - fetched.at < SURROUNDINGS_MAX_AGE_MS
+        return fetched.surroundings.takeIf { fresh && Geo.distance(fetched.center, here) <= SURROUNDINGS_REFETCH_M }
+    }
+
+    /**
+     * Fetches the map around the user in the background as they move, with a
+     * wider radius than an answer needs, so "where am I?" can answer at once
+     * instead of waiting ten seconds or more on Overpass.
+     */
+    private fun prefetchSurroundings(location: Location) {
+        val here = LatLon(location.latitude, location.longitude)
+        val now = SystemClock.elapsedRealtime()
+        if (surroundingsNear(here) != null) return
+        if (surroundingsJob?.isActive == true || now - lastSurroundingsFetch < SURROUNDINGS_MIN_GAP_MS) return
+        lastSurroundingsFetch = now
+        surroundingsJob = scope.launch {
+            SurroundingsSearch.around(here, SurroundingsSearch.AHEAD, SURROUNDINGS_FETCH_TIMEOUT_MS)?.let {
+                fetchedSurroundings = FetchedSurroundings(here, it, SystemClock.elapsedRealtime())
+            }
+        }
     }
 
     private fun answerQuestion(question: String) {
@@ -1938,6 +1992,7 @@ class NetraController(
      * real move since geocoding is not free.
      */
     private fun refreshNearbyPlace(location: Location) {
+        prefetchSurroundings(location)
         val last = addressFixedAt
         val movedFar = last == null ||
             RoutingManager.distanceBetween(
@@ -2347,6 +2402,13 @@ class NetraController(
         private const val PRECISE_ACCURACY_M = 12f
         private const val WHERE_FIX_TIMEOUT_MS = 10_000L
         private const val WHERE_SLOW_MS = 2_000L
+        private const val WHERE_MAP_TIMEOUT_MS = 6_000L
+
+        /** Fetched ahead with a 200 m radius, so it still covers anywhere within this of its centre. */
+        private const val SURROUNDINGS_REFETCH_M = 100.0
+        private const val SURROUNDINGS_MAX_AGE_MS = 30 * 60_000L
+        private const val SURROUNDINGS_MIN_GAP_MS = 60_000L
+        private const val SURROUNDINGS_FETCH_TIMEOUT_MS = 30_000L
 
         private val CANCEL_INTENTS = setOf(VoiceIntent.HOME, VoiceIntent.STOP_NAVIGATION, VoiceIntent.CONFIRM_NO)
         private val CANCEL_WORDS = setOf("cancel", "stop", "no", "dont", "wait", "abort")
