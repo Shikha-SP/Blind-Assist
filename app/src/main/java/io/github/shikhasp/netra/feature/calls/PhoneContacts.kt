@@ -20,8 +20,7 @@ class PhoneContacts(context: Context) {
     private var cache: List<PhoneContact>? = null
     private var loadedAt = 0L
 
-    fun hasPermission() =
-        ContextCompat.checkSelfPermission(app, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+    fun hasPermission() = ContextCompat.checkSelfPermission(app, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
 
     /** Everyone with a phone number. Blocking: call off the main thread. */
     fun load(): List<PhoneContact> {
