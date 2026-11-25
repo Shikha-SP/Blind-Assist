@@ -54,8 +54,9 @@ object PhoneAnswers {
     }
 
     fun internet(via: String?, working: Boolean = true): String = when {
-        via == null -> "You're not connected to the internet. Directions for a route already planned still work, " +
-            "but I can't look up new places or answer most questions."
+        via == null ->
+            "You're not connected to the internet. Directions for a route already planned still work, " +
+                "but I can't look up new places or answer most questions."
 
         !working -> "You're connected to $via, but the internet doesn't seem to be working through it."
 
@@ -72,15 +73,25 @@ object PhoneAnswers {
 
     private val PHRASES = mapOf(
         PhoneQuestion.BATTERY to listOf(
-            "battery", "battery level", "how much charge", "is my phone charging", "is it charging", "phone charge",
+            "battery",
+            "battery level",
+            "how much charge",
+            "is my phone charging",
+            "is it charging",
+            "phone charge"
         ),
         PhoneQuestion.INTERNET to listOf(
             "internet", "am i online", "am i connected", "is wifi on", "is the wifi on", "wifi", "mobile data",
-            "do i have data", "network connection",
+            "do i have data", "network connection"
         ),
         PhoneQuestion.LOCATION to listOf(
-            "is my location on", "is location on", "is gps on", "is my gps on", "location services", "is location turned on",
-        ),
+            "is my location on",
+            "is location on",
+            "is gps on",
+            "is my gps on",
+            "location services",
+            "is location turned on"
+        )
     ).mapValues { (_, list) -> list.map { it.split(" ") } }
 
     /**
@@ -98,7 +109,7 @@ object PhoneAnswers {
     }
 
     private val STATUS_CUES = setOf(
-        "my", "i", "am", "phone", "level", "charging", "charge", "connected", "online", "on", "much", "have", "left",
+        "my", "i", "am", "phone", "level", "charging", "charge", "connected", "online", "on", "much", "have", "left"
     )
 
     private const val MAX_WORDS = 9

@@ -670,7 +670,8 @@ object IntentRouter {
     private val WEATHER_PHRASES = phrases(
         "weather", "will it rain", "is it going to rain", "is it raining", "going to rain", "need an umbrella",
         "need my umbrella", "how hot is it", "how cold is it", "is it cold", "is it hot", "temperature outside",
-        "what is the temperature", "how warm is it", "rain today",
+        "what is the temperature", "how warm is it", "rain today", "forecast", "rain tonight", "rain later",
+        "rain tomorrow"
     )
 
     private val EMERGENCY_PHRASES = phrases(

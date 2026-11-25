@@ -65,12 +65,14 @@ import io.github.shikhasp.netra.feature.voice.RouterContext
 import io.github.shikhasp.netra.feature.voice.VoiceIntent
 import io.github.shikhasp.netra.feature.weather.WeatherReport
 import io.github.shikhasp.netra.feature.weather.WeatherService
+import io.github.shikhasp.netra.feature.weather.WeatherTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Calendar
 import kotlin.math.roundToInt
 
 private const val TAG = "Netra"
@@ -1121,11 +1123,14 @@ class NetraController(
         val status = PhoneStatus(app)
         val reply = when (PhoneQuestion.entries.firstOrNull { it.name == which }) {
             PhoneQuestion.BATTERY -> status.battery()
+
             PhoneQuestion.INTERNET -> status.internet()
+
             PhoneQuestion.LOCATION -> status.location(
                 enabled = LocationHelper.isLocationEnabled(app),
-                allowed = LocationHelper.hasLocationPermission(app),
+                allowed = LocationHelper.hasLocationPermission(app)
             )
+
             null -> "I can tell you about your battery, internet connection or location."
         }
         answerHere(asked, reply)
@@ -1149,7 +1154,14 @@ class NetraController(
             val reply = if (weather == null) {
                 "I couldn't get the weather right now. Check your internet connection and try again."
             } else {
-                WeatherReport.describe(weather, place = if (here == null) "Kathmandu" else null)
+                // "Later", "tonight", "tomorrow morning": the forecast for then,
+                // not just the conditions now.
+                val hourNow = weather.currentHour ?: Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                WeatherReport.describe(
+                    weather,
+                    place = if (here == null) "Kathmandu" else null,
+                    window = WeatherTime.parse(asked, hourNow),
+                )
             }
             finishTurn(reply)
             say(reply)
