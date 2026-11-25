@@ -62,6 +62,7 @@ object CallRequest {
         // Nepali.
         "ho", "hajur", "huncha", "hunchha", "haan", "han", "hus"
     )
+
     /** Yes to "did you mean Mamu?", but not to "say call to phone them". */
     private val LOOSE_YES = setOf("ok", "okay", "sure", "correct")
 
@@ -69,10 +70,6 @@ object CallRequest {
         "no", "nope", "nah", "not", "dont", "don't", "cancel", "stop", "wrong", "hoina", "hoena", "chaina", "pardaina"
     )
 
-    /**
-     * @param afterHelp true just after a help message, when Netra has asked
-     *   "say call to phone them", so a plain "yes" or "call them" is enough.
-     */
     /**
      * A yes or no to "did you mean Mamu?" or "say call to phone them", from
      * any of the recognizer's guesses. Short words are what it hears worst
@@ -95,6 +92,10 @@ object CallRequest {
         return null
     }
 
+    /**
+     * @param afterHelp true just after a help message, when Netra has asked
+     *   "say call to phone them", so a plain "yes" or "call them" is enough.
+     */
     fun parse(candidates: List<String>, afterHelp: Boolean = false): CallCommand? {
         // "Say call to phone them": a plain "yes", "kal" or "ho" will do.
         if (afterHelp && confirmReply(candidates, strict = true) == true) return CallCommand.EmergencyContact
