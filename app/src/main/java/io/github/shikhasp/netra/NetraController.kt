@@ -817,7 +817,7 @@ class NetraController(
                 delay(THINKING_FILLER_MS)
                 isThinking = true
                 statusMessage = "Thinking…"
-                tts.speak("One moment.", flush = false)
+                waitingCue("One moment.", alreadyWaitedMs = THINKING_FILLER_MS)
             }
             val routed = commands.process(candidates, routerContext())
             thinkingFiller?.cancel()
@@ -1356,10 +1356,7 @@ class NetraController(
         }
 
         scope.launch {
-            val filler = launch {
-                delay(THINKING_FILLER_MS)
-                tts.speak("Still working on that.", flush = false)
-            }
+            val filler = launch { waitingCue("Still working on that.") }
             // Gemini's answer arrives a sentence at a time: each is spoken and
             // shown as soon as it's complete, instead of after the whole reply.
             var streamed = ""
@@ -1383,6 +1380,26 @@ class NetraController(
             } else {
                 statusMessage = answer
             }
+        }
+    }
+
+    private var lastWaitWordsAt = 0L
+
+    /**
+     * While the user waits for an answer: a soft pip after a moment, and words
+     * only if it's really slow. Gemini usually starts answering within two or
+     * three seconds, and "still working on that" said just before the answer
+     * only got in its way.
+     */
+    private suspend fun waitingCue(words: String, alreadyWaitedMs: Long = 0) {
+        delay((WAIT_PIP_MS - alreadyWaitedMs).coerceAtLeast(0))
+        earcons.thinking()
+        delay(WAIT_WORDS_MS - maxOf(WAIT_PIP_MS, alreadyWaitedMs))
+        val now = SystemClock.elapsedRealtime()
+        // Once per wait: not "one moment" and then "still working on that".
+        if (now - lastWaitWordsAt > WAIT_WORDS_GAP_MS) {
+            lastWaitWordsAt = now
+            tts.speak(words, flush = false)
         }
     }
 
@@ -2705,6 +2722,9 @@ class NetraController(
          * is being consulted, which takes seconds on a mid-range phone.
          */
         private const val THINKING_FILLER_MS = 1200L
+        private const val WAIT_PIP_MS = 1500L
+        private const val WAIT_WORDS_MS = 6000L
+        private const val WAIT_WORDS_GAP_MS = 15_000L
 
         /** Give up on auto-listening after this many unintelligible turns. */
         private const val MAX_FAILED_ATTEMPTS = 3

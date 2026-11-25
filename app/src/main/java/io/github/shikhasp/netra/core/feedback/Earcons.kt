@@ -34,6 +34,9 @@ class Earcons(private val isEnabled: () -> Boolean = { true }) {
     /** Lower blip: the microphone has closed. */
     fun micClosed() = play(ToneGenerator.TONE_PROP_ACK, 90)
 
+    /** A soft pip: still working on it. Said in words only if it takes much longer. */
+    fun thinking() = play(ToneGenerator.TONE_CDMA_PIP, 80)
+
     /** Two-tone error cue, used when nothing could be understood. */
     fun failure() = play(ToneGenerator.TONE_PROP_NACK, 200)
 
