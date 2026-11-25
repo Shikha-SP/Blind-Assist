@@ -10,10 +10,14 @@ is a mishearing of the one-word name `name`.
 
 import re
 
-# Words people put around a name: "Biru dai", "Ram sir".
+from features import phonetic_key
+
+# Words people put around a name: "Biru dai", "Ram sir", "Arjun mama". On
+# their own they say who someone is to you, not which one.
 HONORIFICS = {
     "dai", "didi", "bhai", "baini", "bahini", "daju", "dada", "ji", "jee", "sir", "madam",
     "maam", "miss", "mister", "mr", "mrs", "ms", "uncle", "aunty", "auntie", "bro", "sis",
+    "mama", "maiju", "kaka", "kaki", "phupu", "fupu", "sanima", "bhinaju", "bhauju",
 }
 
 # The same person, saved under another word. ("Mama" is left out: in Nepali
@@ -30,6 +34,7 @@ RELATIONS = [
 ]
 
 HONORIFIC_PENALTY = 0.98  # "Biru" said for "Biru Dai": nearly as good as all of it
+HONORIFIC_ONLY_PENALTY = 0.95  # "mama" said for "Arjun Mama": which mama?
 RELATION_PENALTY = 0.92  # "mom" said for a contact saved as "Aama": clearly behind an exact name
 SPAN_PENALTY = 0.1  # per heard word left out of the match
 
@@ -78,8 +83,12 @@ def contact_score(heard_words, contact_name, pair_score):
 def _span_score(span, tokens, pair_score):
     plain = [w for w in span if w not in HONORIFICS]
     if not plain:
-        # Only "didi" or "dai": they are the name.
-        return _with_relations(span, tokens, pair_score)
+        # Only "didi" or "mama": the name of a contact saved as just that, but
+        # only a hint for "Arjun Mama", who may be one of several.
+        score = _with_relations(span, tokens, pair_score)
+        if any(t not in HONORIFICS for t in tokens):
+            score *= HONORIFIC_ONLY_PENALTY
+        return score
     score = _with_relations(plain, tokens, pair_score)
     # "Sita didi": the name decides; "didi" only counts against a contact
     # saved without it, and only a little.
@@ -96,9 +105,24 @@ def _with_relations(words, tokens, pair_score):
     return best
 
 
+def is_exact(heard_words, contact_name):
+    """True when what was heard sounds exactly like this contact's name."""
+    tokens = name_tokens(contact_name)
+    words = [w for w in heard_words if w]
+    if not words or not tokens:
+        return False
+    keys = {phonetic_key(t) for t in tokens}
+    plain = [w for w in words if w not in HONORIFICS]
+    if not plain:
+        # "Didi" is exactly the contact saved as "Didi", not "Gita Didi".
+        return all(t in HONORIFICS for t in tokens) and all(phonetic_key(w) in keys for w in words)
+    names = [t for t in tokens if t not in HONORIFICS]
+    return all(phonetic_key(w) in keys for w in plain) or phonetic_key("".join(plain)) == phonetic_key("".join(names))
+
+
 def rank(heard_words, contacts, pair_score):
-    """[(score, contact)] best first. `contacts` is a list of names."""
-    scored = [(contact_score(heard_words, c, pair_score), c) for c in contacts]
+    """[(score, contact, exact)] best first. `contacts` is a list of names."""
+    scored = [(contact_score(heard_words, c, pair_score), c, is_exact(heard_words, c)) for c in contacts]
     scored.sort(key=lambda x: -x[0])
     return scored
 
@@ -109,6 +133,9 @@ def decide(ranked, call_threshold, ask_threshold, margin, max_choices=3):
         return "not_found", []
     best = ranked[0][0]
     second = ranked[1][0] if len(ranked) > 1 else 0.0
-    if best >= call_threshold and best - second >= margin:
+    # Heard exactly as one contact is saved, and no other: "Mamu" is Mamu,
+    # however close "Arjun Mama" sounds.
+    only_exact = ranked[0][2] and not any(r[2] for r in ranked[1:] if r[0] >= ask_threshold)
+    if best >= call_threshold and (best - second >= margin or only_exact):
         return "call", [ranked[0][1]]
-    return "ask", [c for s, c in ranked[:max_choices] if s >= ask_threshold]
+    return "ask", [r[1] for r in ranked[:max_choices] if r[0] >= ask_threshold]

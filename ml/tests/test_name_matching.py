@@ -70,6 +70,23 @@ def test_relation_words_find_each_other():
 
 
 def test_decide():
-    assert M.decide([(0.99, "Biru"), (0.2, "Ram")], 0.9, 0.35, 0.05) == ("call", ["Biru"])
-    assert M.decide([(0.99, "Biru A"), (0.99, "Biru B")], 0.9, 0.35, 0.05)[0] == "ask"
-    assert M.decide([(0.2, "Ram")], 0.9, 0.35, 0.05) == ("not_found", [])
+    assert M.decide([(0.99, "Biru", False), (0.2, "Ram", False)], 0.9, 0.35, 0.05) == ("call", ["Biru"])
+    assert M.decide([(0.99, "Biru A", True), (0.99, "Biru B", True)], 0.9, 0.35, 0.05)[0] == "ask"
+    assert M.decide([(0.2, "Ram", False)], 0.9, 0.35, 0.05) == ("not_found", [])
+
+
+def test_an_exact_name_is_called_even_when_another_is_close():
+    ranked = [(0.998, "Mamu", True), (0.986, "Arjun Mama", False)]
+    assert M.decide(ranked, 0.9, 0.35, 0.05) == ("call", ["Mamu"])
+
+
+def test_exact_means_the_name_not_the_relation_word():
+    assert M.is_exact(["mamu"], "Mamu")
+    assert M.is_exact(["biru", "dai"], "Biru Shrestha")
+    assert not M.is_exact(["mama"], "Arjun Mama")
+    assert M.is_exact(["didi"], "Didi")
+    assert not M.is_exact(["didi"], "Gita Didi")
+
+
+def test_a_relation_word_alone_is_only_a_hint_for_a_named_contact():
+    assert M.contact_score(["mama"], "Arjun Mama", exact) < M.contact_score(["mama"], "Mama", exact)

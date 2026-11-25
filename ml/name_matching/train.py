@@ -340,16 +340,17 @@ def write_vectors(chosen, rng):
     pairs = [("viru", "biru"), ("battery", "biru"), ("geeta", "gita"), ("sham", "shyam"),
              ("camel", "kamal"), ("", "biru"), ("a", "b"), ("shresta", "shrestha")]
     pairs += [(mishear(n, rng), n) for n in rng.sample(N.all_single_names, 30)]
-    book = ["Biru Shrestha", "Biru Thapa", "Aama", "Gita Didi", "Ram Sir", "Shyam", "Sita Gurung"]
+    book = ["Biru Shrestha", "Biru Thapa", "Aama", "Gita Didi", "Ram Sir", "Shyam", "Sita Gurung",
+            "Mamu", "Arjun Mama", "Didi"]
     phrases = [["viru"], ["biru", "thapa"], ["mom"], ["geeta"], ["ram"], ["sham"],
-               ["sita", "didi"], ["battery"], ["biru", "at", "home"]]
+               ["sita", "didi"], ["battery"], ["biru", "at", "home"], ["mamu"], ["mama"], ["didi"]]
     data = {
         "features": [
             {"heard": h, "name": n, "features": F.features(h, n), "probability": chosen(h, n)}
             for h, n in pairs
         ],
         "contacts": [
-            {"heard": p, "contact": c, "score": M.contact_score(p, c, chosen)}
+            {"heard": p, "contact": c, "score": M.contact_score(p, c, chosen), "exact": M.is_exact(p, c)}
             for p in phrases for c in book
         ],
     }

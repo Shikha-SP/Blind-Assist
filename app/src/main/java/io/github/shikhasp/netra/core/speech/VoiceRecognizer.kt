@@ -39,6 +39,9 @@ class VoiceRecognizer(
     private var isListening = false
     private var hasSpoken = false
 
+    /** The latest partial result, in case the final one comes back empty. */
+    private var lastPartial: String? = null
+
     /** True while the current attempt is the offline retry of a failed one. */
     private var retryingOffline = false
 
@@ -87,6 +90,7 @@ class VoiceRecognizer(
         mainHandler.post {
             if (isListening) return@post
             hasSpoken = false
+            lastPartial = null
 
             if (speechRecognizer == null) createRecognizer()
             if (speechRecognizer == null) {
@@ -243,7 +247,16 @@ class VoiceRecognizer(
 
             else -> "error_$error"
         }
-        Log.w(TAG, "onError: $message ($error) (hasSpoken=$hasSpoken)")
+        Log.w(TAG, "onError: $message ($error) (hasSpoken=$hasSpoken, partial=$lastPartial)")
+
+        // Short answers like "yes" are often shown as a partial result and then
+        // reported as no match. What was shown is what the user said.
+        val partial = lastPartial
+        if (error == SpeechRecognizer.ERROR_NO_MATCH && !partial.isNullOrBlank()) {
+            lastPartial = null
+            mainHandler.post { onResult(listOf(partial)) }
+            return
+        }
 
         mainHandler.post {
             // These leave the underlying service in a state where the next
@@ -302,6 +315,7 @@ class VoiceRecognizer(
             ?.firstOrNull()
             ?.takeIf { it.isNotBlank() }
             ?: return
+        lastPartial = text
         mainHandler.post { onPartial(text) }
     }
 

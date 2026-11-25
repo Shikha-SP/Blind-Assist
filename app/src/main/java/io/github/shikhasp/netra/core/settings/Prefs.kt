@@ -104,6 +104,11 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_LEARNED_PLACES, null)
         set(value) = sp.edit().putString(KEY_LEARNED_PLACES, value).apply()
 
+    /** Who "call ..." turned out to mean, by how the name was heard (LearnedCalls). */
+    var learnedCalls: String?
+        get() = sp.getString(KEY_LEARNED_CALLS, null)
+        set(value) = sp.edit().putString(KEY_LEARNED_CALLS, value).apply()
+
     /** Who to text when the user asks for help. */
     var emergencyName: String?
         get() = sp.getString(KEY_EMERGENCY_NAME, null)
@@ -132,6 +137,7 @@ class Prefs(context: Context) {
         const val KEY_ONBOARDING_DONE = "onboarding_done"
         const val KEY_ONLINE_AI = "online_ai"
         const val KEY_LEARNED_PLACES = "learned_places"
+        const val KEY_LEARNED_CALLS = "learned_calls"
         const val KEY_EMERGENCY_NAME = "emergency_name"
         const val KEY_EMERGENCY_NUMBER = "emergency_number"
         const val KEY_HEARD_MENU = "heard_menu"

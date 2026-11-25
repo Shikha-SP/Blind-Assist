@@ -54,6 +54,23 @@ class ContactMatcherTest {
     }
 
     @Test
+    fun `the exact name heard is called even when another sounds close`() {
+        val mamu = PhoneContact("Mamu", "9841000007")
+        val arjunMama = PhoneContact("Arjun Mama", "9841000009")
+        assertEquals(CallMatch.Call(mamu), match("mamu", contacts = listOf(mamu, arjunMama, shyam)))
+    }
+
+    @Test
+    fun `a relation word alone asks which one`() {
+        val mamu = PhoneContact("Mamu", "9841000007")
+        val arjunMama = PhoneContact("Arjun Mama", "9841000009")
+        val result = match("mama", contacts = listOf(mamu, arjunMama, shyam))
+        assertTrue(result is CallMatch.Ask)
+        assertEquals(setOf(mamu, arjunMama), (result as CallMatch.Ask).choices.toSet())
+        assertEquals(CallMatch.Call(arjunMama), match("arjun", "mama", contacts = listOf(mamu, arjunMama, shyam)))
+    }
+
+    @Test
     fun `someone who isn't saved is not found`() {
         assertEquals(CallMatch.NotFound, match("battery"))
         assertEquals(CallMatch.NotFound, match("road"))

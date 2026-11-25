@@ -45,16 +45,16 @@ Biru, say), where asking is the right answer.
 
 | Model | right call | asked, right one offered | asked, wrong ones | wrong call | not found | correctly not found |
 | --- | --- | --- | --- | --- | --- | --- |
-| Logistic regression | 45.1% | 31.8% | 6.0% | 0.2% | 6.4% | 10.5% |
-| Neural network (MLP, 16 hidden units) | 48.5% | 32.8% | 7.2% | 0.4% | 1.8% | 9.3% |
-| Baseline (Jaro-Winkler, no training) | 33.1% | 40.7% | 10.2% | 0.0% | 7.8% | 8.2% |
+| Logistic regression | 45.4% | 31.5% | 6.0% | 0.2% | 6.4% | 10.5% |
+| Neural network (MLP, 16 hidden units) | 49.0% | 32.3% | 7.2% | 0.4% | 1.8% | 9.3% |
+| Baseline (Jaro-Winkler, no training) | 34.9% | 39.0% | 10.0% | 0.1% | 7.8% | 8.2% |
 
 ### Hand-written real-world mishearings (real_mishearings.csv) (87 calls)
 
 | Model | right call | asked, right one offered | asked, wrong ones | wrong call | not found | correctly not found |
 | --- | --- | --- | --- | --- | --- | --- |
-| Logistic regression | 42.5% | 44.8% | 0.0% | 1.1% | 11.5% | 0.0% |
-| Neural network (MLP, 16 hidden units) | 40.2% | 55.2% | 0.0% | 1.1% | 3.4% | 0.0% |
+| Logistic regression | 43.7% | 43.7% | 0.0% | 1.1% | 11.5% | 0.0% |
+| Neural network (MLP, 16 hidden units) | 42.5% | 52.9% | 0.0% | 1.1% | 3.4% | 0.0% |
 | Baseline (Jaro-Winkler, no training) | 29.9% | 56.3% | 2.3% | 1.1% | 10.3% | 0.0% |
 
 ## Chosen for the app

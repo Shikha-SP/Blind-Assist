@@ -729,49 +729,80 @@
     "viru"
    ],
    "contact": "Biru Shrestha",
-   "score": 0.9913103326240493
+   "score": 0.9913103326240493,
+   "exact": false
   },
   {
    "heard": [
     "viru"
    ],
    "contact": "Biru Thapa",
-   "score": 0.9913103326240493
+   "score": 0.9913103326240493,
+   "exact": false
   },
   {
    "heard": [
     "viru"
    ],
    "contact": "Aama",
-   "score": 5.212358957582787e-06
+   "score": 5.212358957582787e-06,
+   "exact": false
   },
   {
    "heard": [
     "viru"
    ],
    "contact": "Gita Didi",
-   "score": 5.93596226667869e-05
+   "score": 5.93596226667869e-05,
+   "exact": false
   },
   {
    "heard": [
     "viru"
    ],
    "contact": "Ram Sir",
-   "score": 5.212358957582787e-06
+   "score": 5.212358957582787e-06,
+   "exact": false
   },
   {
    "heard": [
     "viru"
    ],
    "contact": "Shyam",
-   "score": 1.650524003181391e-05
+   "score": 1.650524003181391e-05,
+   "exact": false
   },
   {
    "heard": [
     "viru"
    ],
    "contact": "Sita Gurung",
-   "score": 5.93596226667869e-05
+   "score": 5.93596226667869e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "viru"
+   ],
+   "contact": "Mamu",
+   "score": 7.889368640965118e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "viru"
+   ],
+   "contact": "Arjun Mama",
+   "score": 7.758842685725351e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "viru"
+   ],
+   "contact": "Didi",
+   "score": 5.93596226667869e-05,
+   "exact": false
   },
   {
    "heard": [
@@ -779,7 +810,8 @@
     "thapa"
    ],
    "contact": "Biru Shrestha",
-   "score": 0.8981272042488556
+   "score": 0.8981272042488556,
+   "exact": false
   },
   {
    "heard": [
@@ -787,7 +819,8 @@
     "thapa"
    ],
    "contact": "Biru Thapa",
-   "score": 0.9979191158320617
+   "score": 0.9979191158320617,
+   "exact": true
   },
   {
    "heard": [
@@ -795,7 +828,8 @@
     "thapa"
    ],
    "contact": "Aama",
-   "score": 7.551570769153554e-06
+   "score": 7.551570769153554e-06,
+   "exact": false
   },
   {
    "heard": [
@@ -803,7 +837,8 @@
     "thapa"
    ],
    "contact": "Gita Didi",
-   "score": 0.0023423960118403968
+   "score": 0.0023423960118403968,
+   "exact": false
   },
   {
    "heard": [
@@ -811,7 +846,8 @@
     "thapa"
    ],
    "contact": "Ram Sir",
-   "score": 5.212358957582787e-06
+   "score": 5.212358957582787e-06,
+   "exact": false
   },
   {
    "heard": [
@@ -819,7 +855,8 @@
     "thapa"
    ],
    "contact": "Shyam",
-   "score": 1.854565432396935e-05
+   "score": 1.854565432396935e-05,
+   "exact": false
   },
   {
    "heard": [
@@ -827,203 +864,355 @@
     "thapa"
    ],
    "contact": "Sita Gurung",
-   "score": 0.00014650018469655507
+   "score": 0.00014650018469655507,
+   "exact": false
+  },
+  {
+   "heard": [
+    "biru",
+    "thapa"
+   ],
+   "contact": "Mamu",
+   "score": 7.100431776868607e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "biru",
+    "thapa"
+   ],
+   "contact": "Arjun Mama",
+   "score": 0.0001954607492053598,
+   "exact": false
+  },
+  {
+   "heard": [
+    "biru",
+    "thapa"
+   ],
+   "contact": "Didi",
+   "score": 0.0023423960118403968,
+   "exact": false
   },
   {
    "heard": [
     "mom"
    ],
    "contact": "Biru Shrestha",
-   "score": 7.25821914968791e-05
+   "score": 7.25821914968791e-05,
+   "exact": false
   },
   {
    "heard": [
     "mom"
    ],
    "contact": "Biru Thapa",
-   "score": 7.25821914968791e-05
+   "score": 7.25821914968791e-05,
+   "exact": false
   },
   {
    "heard": [
     "mom"
    ],
    "contact": "Aama",
-   "score": 0.9180855865654968
+   "score": 0.9180855865654968,
+   "exact": false
   },
   {
    "heard": [
     "mom"
    ],
    "contact": "Gita Didi",
-   "score": 7.138135270867324e-05
+   "score": 7.138135270867324e-05,
+   "exact": false
   },
   {
    "heard": [
     "mom"
    ],
    "contact": "Ram Sir",
-   "score": 0.0014110834152890168
+   "score": 0.0014110834152890168,
+   "exact": false
   },
   {
    "heard": [
     "mom"
    ],
    "contact": "Shyam",
-   "score": 7.586194918651155e-06
+   "score": 7.586194918651155e-06,
+   "exact": false
   },
   {
    "heard": [
     "mom"
    ],
    "contact": "Sita Gurung",
-   "score": 7.138135270867324e-05
+   "score": 7.138135270867324e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mom"
+   ],
+   "contact": "Mamu",
+   "score": 0.9180855865654968,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mom"
+   ],
+   "contact": "Arjun Mama",
+   "score": 0.9069346169751209,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mom"
+   ],
+   "contact": "Didi",
+   "score": 7.138135270867324e-05,
+   "exact": false
   },
   {
    "heard": [
     "geeta"
    ],
    "contact": "Biru Shrestha",
-   "score": 1.650524003181391e-05
+   "score": 1.650524003181391e-05,
+   "exact": false
   },
   {
    "heard": [
     "geeta"
    ],
    "contact": "Biru Thapa",
-   "score": 0.0001611475836103994
+   "score": 0.00016114758361039937,
+   "exact": false
   },
   {
    "heard": [
     "geeta"
    ],
    "contact": "Aama",
-   "score": 1.752052885768822e-06
+   "score": 1.752052885768822e-06,
+   "exact": false
   },
   {
    "heard": [
     "geeta"
    ],
    "contact": "Gita Didi",
-   "score": 0.9943059105731207
+   "score": 0.9943059105731207,
+   "exact": true
   },
   {
    "heard": [
     "geeta"
    ],
    "contact": "Ram Sir",
-   "score": 5.212358957582787e-06
+   "score": 5.212358957582787e-06,
+   "exact": false
   },
   {
    "heard": [
     "geeta"
    ],
    "contact": "Shyam",
-   "score": 9.846047769803357e-06
+   "score": 9.846047769803357e-06,
+   "exact": false
   },
   {
    "heard": [
     "geeta"
    ],
    "contact": "Sita Gurung",
-   "score": 0.0007318369045075046
+   "score": 0.0007318369045075046,
+   "exact": false
+  },
+  {
+   "heard": [
+    "geeta"
+   ],
+   "contact": "Mamu",
+   "score": 7.758842685725351e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "geeta"
+   ],
+   "contact": "Arjun Mama",
+   "score": 6.690834977624512e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "geeta"
+   ],
+   "contact": "Didi",
+   "score": 1.650524003181391e-05,
+   "exact": false
   },
   {
    "heard": [
     "ram"
    ],
    "contact": "Biru Shrestha",
-   "score": 5.212358957582787e-06
+   "score": 5.212358957582787e-06,
+   "exact": false
   },
   {
    "heard": [
     "ram"
    ],
    "contact": "Biru Thapa",
-   "score": 5.212358957582787e-06
+   "score": 5.212358957582787e-06,
+   "exact": false
   },
   {
    "heard": [
     "ram"
    ],
    "contact": "Aama",
-   "score": 0.0015337863209663224
+   "score": 0.0015337863209663224,
+   "exact": false
   },
   {
    "heard": [
     "ram"
    ],
    "contact": "Gita Didi",
-   "score": 5.212358957582787e-06
+   "score": 5.212358957582787e-06,
+   "exact": false
   },
   {
    "heard": [
     "ram"
    ],
    "contact": "Ram Sir",
-   "score": 0.9979191158320617
+   "score": 0.9979191158320617,
+   "exact": true
   },
   {
    "heard": [
     "ram"
    ],
    "contact": "Shyam",
-   "score": 3.3584265732768367e-07
+   "score": 3.3584265732768367e-07,
+   "exact": false
   },
   {
    "heard": [
     "ram"
    ],
    "contact": "Sita Gurung",
-   "score": 5.212358957582787e-06
+   "score": 5.212358957582787e-06,
+   "exact": false
+  },
+  {
+   "heard": [
+    "ram"
+   ],
+   "contact": "Mamu",
+   "score": 3.6097229326431526e-06,
+   "exact": false
+  },
+  {
+   "heard": [
+    "ram"
+   ],
+   "contact": "Arjun Mama",
+   "score": 3.6088278055804666e-06,
+   "exact": false
+  },
+  {
+   "heard": [
+    "ram"
+   ],
+   "contact": "Didi",
+   "score": 5.212358957582787e-06,
+   "exact": false
   },
   {
    "heard": [
     "sham"
    ],
    "contact": "Biru Shrestha",
-   "score": 0.0005919648247258962
+   "score": 0.0005919648247258962,
+   "exact": false
   },
   {
    "heard": [
     "sham"
    ],
    "contact": "Biru Thapa",
-   "score": 5.212358957582787e-06
+   "score": 5.212358957582787e-06,
+   "exact": false
   },
   {
    "heard": [
     "sham"
    ],
    "contact": "Aama",
-   "score": 0.0008878202801480234
+   "score": 0.0008878202801480234,
+   "exact": false
   },
   {
    "heard": [
     "sham"
    ],
    "contact": "Gita Didi",
-   "score": 5.212358957582787e-06
+   "score": 5.212358957582787e-06,
+   "exact": false
   },
   {
    "heard": [
     "sham"
    ],
    "contact": "Ram Sir",
-   "score": 0.004156925369338046
+   "score": 0.004156925369338046,
+   "exact": false
   },
   {
    "heard": [
     "sham"
    ],
    "contact": "Shyam",
-   "score": 0.8830901992634638
+   "score": 0.8830901992634638,
+   "exact": false
   },
   {
    "heard": [
     "sham"
    ],
    "contact": "Sita Gurung",
-   "score": 0.0020508749064949644
+   "score": 0.0020508749064949644,
+   "exact": false
+  },
+  {
+   "heard": [
+    "sham"
+   ],
+   "contact": "Mamu",
+   "score": 1.1506017895524724e-06,
+   "exact": false
+  },
+  {
+   "heard": [
+    "sham"
+   ],
+   "contact": "Arjun Mama",
+   "score": 1.17964344505471e-06,
+   "exact": false
+  },
+  {
+   "heard": [
+    "sham"
+   ],
+   "contact": "Didi",
+   "score": 5.212358957582787e-06,
+   "exact": false
   },
   {
    "heard": [
@@ -1031,7 +1220,8 @@
     "didi"
    ],
    "contact": "Biru Shrestha",
-   "score": 0.0053982220190239546
+   "score": 0.005128310918072757,
+   "exact": false
   },
   {
    "heard": [
@@ -1039,7 +1229,8 @@
     "didi"
    ],
    "contact": "Biru Thapa",
-   "score": 0.0053982220190239546
+   "score": 0.005128310918072757,
+   "exact": false
   },
   {
    "heard": [
@@ -1047,7 +1238,8 @@
     "didi"
    ],
    "contact": "Aama",
-   "score": 4.691123061824508e-06
+   "score": 4.456566908733283e-06,
+   "exact": false
   },
   {
    "heard": [
@@ -1055,7 +1247,8 @@
     "didi"
    ],
    "contact": "Gita Didi",
-   "score": 0.8981272042488556
+   "score": 0.8532208440364127,
+   "exact": false
   },
   {
    "heard": [
@@ -1063,7 +1256,8 @@
     "didi"
    ],
    "contact": "Ram Sir",
-   "score": 0.019679412147818324
+   "score": 0.019679412147818324,
+   "exact": false
   },
   {
    "heard": [
@@ -1071,7 +1265,8 @@
     "didi"
    ],
    "contact": "Shyam",
-   "score": 0.00444446354836841
+   "score": 0.00444446354836841,
+   "exact": false
   },
   {
    "heard": [
@@ -1079,56 +1274,115 @@
     "didi"
    ],
    "contact": "Sita Gurung",
-   "score": 0.9779607335154205
+   "score": 0.9779607335154205,
+   "exact": true
+  },
+  {
+   "heard": [
+    "sita",
+    "didi"
+   ],
+   "contact": "Mamu",
+   "score": 7.603665832010844e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "sita",
+    "didi"
+   ],
+   "contact": "Arjun Mama",
+   "score": 8.664208141303521e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "sita",
+    "didi"
+   ],
+   "contact": "Didi",
+   "score": 0.8981272042488556,
+   "exact": false
   },
   {
    "heard": [
     "battery"
    ],
    "contact": "Biru Shrestha",
-   "score": 0.005951481312114709
+   "score": 0.005951481312114709,
+   "exact": false
   },
   {
    "heard": [
     "battery"
    ],
    "contact": "Biru Thapa",
-   "score": 0.005951481312114709
+   "score": 0.005951481312114709,
+   "exact": false
   },
   {
    "heard": [
     "battery"
    ],
    "contact": "Aama",
-   "score": 4.748622920967686e-08
+   "score": 4.748622920967686e-08,
+   "exact": false
   },
   {
    "heard": [
     "battery"
    ],
    "contact": "Gita Didi",
-   "score": 4.9075079271913e-07
+   "score": 4.9075079271913e-07,
+   "exact": false
   },
   {
    "heard": [
     "battery"
    ],
    "contact": "Ram Sir",
-   "score": 1.8965155705352524e-05
+   "score": 1.8965155705352524e-05,
+   "exact": false
   },
   {
    "heard": [
     "battery"
    ],
    "contact": "Shyam",
-   "score": 1.0067995484187705e-07
+   "score": 1.0067995484187705e-07,
+   "exact": false
   },
   {
    "heard": [
     "battery"
    ],
    "contact": "Sita Gurung",
-   "score": 9.142140053217982e-06
+   "score": 9.142140053217982e-06,
+   "exact": false
+  },
+  {
+   "heard": [
+    "battery"
+   ],
+   "contact": "Mamu",
+   "score": 4.064791086489798e-07,
+   "exact": false
+  },
+  {
+   "heard": [
+    "battery"
+   ],
+   "contact": "Arjun Mama",
+   "score": 3.373256082671615e-06,
+   "exact": false
+  },
+  {
+   "heard": [
+    "battery"
+   ],
+   "contact": "Didi",
+   "score": 1.1366831801301353e-07,
+   "exact": false
   },
   {
    "heard": [
@@ -1137,7 +1391,8 @@
     "home"
    ],
    "contact": "Biru Shrestha",
-   "score": 0.7983352926656494
+   "score": 0.7983352926656494,
+   "exact": false
   },
   {
    "heard": [
@@ -1146,7 +1401,8 @@
     "home"
    ],
    "contact": "Biru Thapa",
-   "score": 0.7983352926656494
+   "score": 0.7983352926656494,
+   "exact": false
   },
   {
    "heard": [
@@ -1155,7 +1411,8 @@
     "home"
    ],
    "contact": "Aama",
-   "score": 0.006239549649550879
+   "score": 0.006239549649550879,
+   "exact": false
   },
   {
    "heard": [
@@ -1164,7 +1421,8 @@
     "home"
    ],
    "contact": "Gita Didi",
-   "score": 6.207074148580282e-05
+   "score": 6.207074148580282e-05,
+   "exact": false
   },
   {
    "heard": [
@@ -1173,7 +1431,8 @@
     "home"
    ],
    "contact": "Ram Sir",
-   "score": 2.047837719855979e-05
+   "score": 2.047837719855979e-05,
+   "exact": false
   },
   {
    "heard": [
@@ -1182,7 +1441,8 @@
     "home"
    ],
    "contact": "Shyam",
-   "score": 1.3204192025451127e-05
+   "score": 1.3204192025451127e-05,
+   "exact": false
   },
   {
    "heard": [
@@ -1191,7 +1451,278 @@
     "home"
    ],
    "contact": "Sita Gurung",
-   "score": 6.207074148580282e-05
+   "score": 6.207074148580282e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "biru",
+    "at",
+    "home"
+   ],
+   "contact": "Mamu",
+   "score": 6.311494912772095e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "biru",
+    "at",
+    "home"
+   ],
+   "contact": "Arjun Mama",
+   "score": 0.0004996116468741155,
+   "exact": false
+  },
+  {
+   "heard": [
+    "biru",
+    "at",
+    "home"
+   ],
+   "contact": "Didi",
+   "score": 6.207074148580282e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mamu"
+   ],
+   "contact": "Biru Shrestha",
+   "score": 7.889368640965118e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mamu"
+   ],
+   "contact": "Biru Thapa",
+   "score": 7.889368640965118e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mamu"
+   ],
+   "contact": "Aama",
+   "score": 0.9180855865654968,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mamu"
+   ],
+   "contact": "Gita Didi",
+   "score": 7.758842685725351e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mamu"
+   ],
+   "contact": "Ram Sir",
+   "score": 0.0014110834152890168,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mamu"
+   ],
+   "contact": "Shyam",
+   "score": 7.586194918651155e-06,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mamu"
+   ],
+   "contact": "Sita Gurung",
+   "score": 7.758842685725351e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mamu"
+   ],
+   "contact": "Mamu",
+   "score": 0.9979191158320617,
+   "exact": true
+  },
+  {
+   "heard": [
+    "mamu"
+   ],
+   "contact": "Arjun Mama",
+   "score": 0.9857984967120879,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mamu"
+   ],
+   "contact": "Didi",
+   "score": 7.758842685725351e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mama"
+   ],
+   "contact": "Biru Shrestha",
+   "score": 7.370900551439083e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mama"
+   ],
+   "contact": "Biru Thapa",
+   "score": 0.00020631967971676868,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mama"
+   ],
+   "contact": "Aama",
+   "score": 7.447818332656767e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mama"
+   ],
+   "contact": "Gita Didi",
+   "score": 8.398977279835046e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mama"
+   ],
+   "contact": "Ram Sir",
+   "score": 4.951741009703648e-06,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mama"
+   ],
+   "contact": "Shyam",
+   "score": 1.131492478411615e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mama"
+   ],
+   "contact": "Sita Gurung",
+   "score": 8.398977279835046e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mama"
+   ],
+   "contact": "Mamu",
+   "score": 0.9365085718764834,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mama"
+   ],
+   "contact": "Arjun Mama",
+   "score": 0.9480231600404586,
+   "exact": false
+  },
+  {
+   "heard": [
+    "mama"
+   ],
+   "contact": "Didi",
+   "score": 7.758842685725351e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "didi"
+   ],
+   "contact": "Biru Shrestha",
+   "score": 0.005698123242303063,
+   "exact": false
+  },
+  {
+   "heard": [
+    "didi"
+   ],
+   "contact": "Biru Thapa",
+   "score": 0.005698123242303063,
+   "exact": false
+  },
+  {
+   "heard": [
+    "didi"
+   ],
+   "contact": "Aama",
+   "score": 4.951741009703648e-06,
+   "exact": false
+  },
+  {
+   "heard": [
+    "didi"
+   ],
+   "contact": "Gita Didi",
+   "score": 0.9480231600404586,
+   "exact": false
+  },
+  {
+   "heard": [
+    "didi"
+   ],
+   "contact": "Ram Sir",
+   "score": 0.0007190197719761137,
+   "exact": false
+  },
+  {
+   "heard": [
+    "didi"
+   ],
+   "contact": "Shyam",
+   "score": 0.0005656331295513495,
+   "exact": false
+  },
+  {
+   "heard": [
+    "didi"
+   ],
+   "contact": "Sita Gurung",
+   "score": 0.011269349553808901,
+   "exact": false
+  },
+  {
+   "heard": [
+    "didi"
+   ],
+   "contact": "Mamu",
+   "score": 7.370900551439083e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "didi"
+   ],
+   "contact": "Arjun Mama",
+   "score": 7.370900551439083e-05,
+   "exact": false
+  },
+  {
+   "heard": [
+    "didi"
+   ],
+   "contact": "Didi",
+   "score": 0.9979191158320617,
+   "exact": true
   }
  ]
 }

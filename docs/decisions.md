@@ -101,6 +101,20 @@ final report).
   ahead of a relation word for it (a contact saved as "Mummy"), and the
   emergency contact replaces their own phonebook entry, so one person saved
   twice isn't offered as two choices.
+* **Heard exactly as saved wins.** The model rates "mamu" and "mama" as
+  almost certainly the same name (one vowel apart), so "call Mamu" asked
+  about Arjun Mama too. Now a contact whose name sounds exactly like what
+  was heard is called, as long as no other contact does.
+* **Kinship words are hints, not names.** "Mama", "kaka", "didi" and the
+  like are treated like "sir": "call mama" asks which one, while "call
+  Arjun mama" calls him.
+* **It learns each voice** (`LearnedCalls`), like `LearnedPlaces`. Once the
+  user says yes to "did you mean Mamu?", hearing the same thing again calls
+  Mamu straight away. The recognizer is consistent about how it mishears a
+  person, so one answer fixes it for good.
+* **A "yes" shown on screen counts.** The recognizer sometimes shows a short
+  word as a partial result and then reports "no match"; the partial result
+  is used instead.
 * **"Ring road" isn't a call.** If nobody matches after "phone", "ring" or
   "dial", the words go through the normal understanding instead; only
   "call" says "couldn't find". Only the recognizer's best guess decides

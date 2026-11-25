@@ -1,5 +1,6 @@
 package io.github.shikhasp.netra.feature.calls
 
+import io.github.shikhasp.netra.feature.navigation.Gazetteer
 import java.util.Locale
 
 /** Someone Netra can phone. */
@@ -17,6 +18,9 @@ sealed interface CallMatch {
     data object NotFound : CallMatch
 }
 
+/** A contact's score for what was heard; [exact] when it sounds exactly like their name. */
+data class RankedContact(val contact: PhoneContact, val score: Double, val exact: Boolean)
+
 /**
  * Works out which contact the user meant from what the recognizer heard.
  *
@@ -27,9 +31,12 @@ sealed interface CallMatch {
  * logic as ml/name_matching/matcher.py, which the thresholds were tuned on.
  */
 object ContactMatcher {
+    // Words people put around a name: "Biru dai", "Ram sir", "Arjun mama". On
+    // their own they say who someone is to you, not which one.
     private val HONORIFICS = setOf(
         "dai", "didi", "bhai", "baini", "bahini", "daju", "dada", "ji", "jee", "sir", "madam",
-        "maam", "miss", "mister", "mr", "mrs", "ms", "uncle", "aunty", "auntie", "bro", "sis"
+        "maam", "miss", "mister", "mr", "mrs", "ms", "uncle", "aunty", "auntie", "bro", "sis",
+        "mama", "maiju", "kaka", "kaki", "phupu", "fupu", "sanima", "bhinaju", "bhauju"
     )
 
     // "Mama" is left out: in Nepali it is an uncle, not a mother.
@@ -45,6 +52,9 @@ object ContactMatcher {
     )
 
     private const val HONORIFIC_PENALTY = 0.98
+
+    // "Mama" said for "Arjun Mama": which mama?
+    private const val HONORIFIC_ONLY_PENALTY = 0.95
 
     // Low enough that a contact saved under the exact word said ("Mamu") is
     // called rather than asked about when another is saved as "Mummy".
@@ -67,26 +77,51 @@ object ContactMatcher {
         alternatives: List<List<String>>,
         contacts: List<PhoneContact>,
         pairScore: (String, String) -> Double = NameModel::probability,
-    ): List<Pair<PhoneContact, Double>> {
+    ): List<RankedContact> {
         val cache = HashMap<Pair<String, String>, Double>()
         val cached = { heard: String, name: String -> cache.getOrPut(heard to name) { pairScore(heard, name) } }
         return contacts
             .distinctBy { digits(it.number) }
-            .map { contact -> contact to alternatives.maxOf { contactScore(it, contact.name, cached) } }
-            .sortedByDescending { it.second }
+            .map { contact ->
+                RankedContact(
+                    contact = contact,
+                    score = alternatives.maxOf { contactScore(it, contact.name, cached) },
+                    exact = alternatives.any { isExact(it, contact.name) }
+                )
+            }
+            .sortedByDescending { it.score }
     }
 
     fun decide(
-        ranked: List<Pair<PhoneContact, Double>>,
+        ranked: List<RankedContact>,
         callThreshold: Double = NameModelWeights.CALL_THRESHOLD,
         askThreshold: Double = NameModelWeights.ASK_THRESHOLD,
         margin: Double = NameModelWeights.CALL_MARGIN,
     ): CallMatch {
-        val best = ranked.firstOrNull()?.second ?: return CallMatch.NotFound
+        val best = ranked.firstOrNull()?.score ?: return CallMatch.NotFound
         if (best < askThreshold) return CallMatch.NotFound
-        val second = ranked.getOrNull(1)?.second ?: 0.0
-        if (best >= callThreshold && best - second >= margin) return CallMatch.Call(ranked[0].first)
-        return CallMatch.Ask(ranked.take(MAX_CHOICES).filter { it.second >= askThreshold }.map { it.first })
+        val second = ranked.getOrNull(1)?.score ?: 0.0
+        // Heard exactly as one contact is saved, and no other: "Mamu" is Mamu,
+        // however close "Arjun Mama" sounds.
+        val onlyExact = ranked[0].exact && ranked.drop(1).none { it.exact && it.score >= askThreshold }
+        if (best >= callThreshold && (best - second >= margin || onlyExact)) return CallMatch.Call(ranked[0].contact)
+        return CallMatch.Ask(ranked.take(MAX_CHOICES).filter { it.score >= askThreshold }.map { it.contact })
+    }
+
+    /** True when [heardWords] sound exactly like this contact's name (not just a "didi" in it). */
+    fun isExact(heardWords: List<String>, contactName: String): Boolean {
+        val tokens = nameTokens(contactName)
+        val words = heardWords.filter { it.isNotEmpty() }
+        if (words.isEmpty() || tokens.isEmpty()) return false
+        val keys = tokens.map(Gazetteer::phoneticKey).toSet()
+        val plain = words.filter { it !in HONORIFICS }
+        if (plain.isEmpty()) {
+            // "Didi" is exactly the contact saved as "Didi", not "Gita Didi".
+            return tokens.all { it in HONORIFICS } && words.all { Gazetteer.phoneticKey(it) in keys }
+        }
+        val names = tokens.filter { it !in HONORIFICS }
+        return plain.all { Gazetteer.phoneticKey(it) in keys } ||
+            Gazetteer.phoneticKey(plain.joinToString("")) == Gazetteer.phoneticKey(names.joinToString(""))
     }
 
     /** A saved contact name as words: "Biru Dai 2 🙂" -> [biru, dai]. */
@@ -112,8 +147,12 @@ object ContactMatcher {
 
     private fun spanScore(span: List<String>, tokens: List<String>, pairScore: (String, String) -> Double): Double {
         val plain = span.filter { it !in HONORIFICS }
-        // Only "didi" or "dai": they are the name.
-        if (plain.isEmpty()) return withRelations(span, tokens, pairScore)
+        if (plain.isEmpty()) {
+            // Only "didi" or "mama": the name of a contact saved as just that,
+            // but only a hint for "Arjun Mama", who may be one of several.
+            val score = withRelations(span, tokens, pairScore)
+            return if (tokens.any { it !in HONORIFICS }) score * HONORIFIC_ONLY_PENALTY else score
+        }
         var score = withRelations(plain, tokens, pairScore)
         // "Sita didi": the name decides; "didi" only counts against a contact
         // saved without it, and only a little.

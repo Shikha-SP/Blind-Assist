@@ -49,6 +49,8 @@ class NameModelTest {
             val heard = row.getJSONArray("heard").let { a -> List(a.length()) { a.getString(it) } }
             val actual = ContactMatcher.contactScore(heard, row.getString("contact"), NameModel::probability)
             assertEquals("$heard/${row.getString("contact")}", row.getDouble("score"), actual, 1e-9)
+            val exact = ContactMatcher.isExact(heard, row.getString("contact"))
+            assertEquals("$heard/${row.getString("contact")} exact", row.getBoolean("exact"), exact)
         }
     }
 

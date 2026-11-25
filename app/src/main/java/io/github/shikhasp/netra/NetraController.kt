@@ -40,6 +40,7 @@ import io.github.shikhasp.netra.feature.calls.CallCommand
 import io.github.shikhasp.netra.feature.calls.CallMatch
 import io.github.shikhasp.netra.feature.calls.CallRequest
 import io.github.shikhasp.netra.feature.calls.ContactMatcher
+import io.github.shikhasp.netra.feature.calls.LearnedCalls
 import io.github.shikhasp.netra.feature.calls.PhoneContact
 import io.github.shikhasp.netra.feature.calls.PhoneContacts
 import io.github.shikhasp.netra.feature.emergency.EmergencyContact
@@ -125,6 +126,11 @@ class NetraController(
 
     /** People Netra has asked "did you mean …?" about, best guess first. */
     private var pendingCalls: List<PhoneContact> = emptyList()
+
+    /** How the name was heard for [pendingCalls], to learn from the answer. */
+    private var pendingCallHeard: List<List<String>> = emptyList()
+
+    private val learnedCalls by lazy { LearnedCalls(load = { prefs.learnedCalls }, save = { prefs.learnedCalls = it }) }
     private val commands = CommandProcessor(llm, prefs, gemini)
 
     /** True when a Gemini API key was built in. */
@@ -1542,8 +1548,16 @@ class NetraController(
             } else {
                 listOf(emergency) + saved.filterNot { it.name.equals(emergency.name, ignoreCase = true) }
             }
-            val match = withContext(Dispatchers.Default) { ContactMatcher.match(command.alternatives, contacts) }
-            Log.d(TAG, "call: heard ${command.alternatives} -> $match")
+            val learned = learnedCalls.find(command.alternatives, contacts)
+            val ranked = withContext(Dispatchers.Default) { ContactMatcher.rank(command.alternatives, contacts) }
+            // Someone the user has confirmed before for this exact sound comes first.
+            val match = learned?.let { CallMatch.Call(it) } ?: ContactMatcher.decide(ranked)
+            Log.d(
+                TAG,
+                "call: heard ${command.alternatives} -> $match" + (if (learned != null) " (learned)" else "") +
+                    " top: " + ranked.take(3).joinToString { "${it.contact.name}=${"%.3f".format(it.score)}${if (it.exact) "*" else ""}" }
+            )
+            pendingCallHeard = command.alternatives
             when {
                 // A microphone that opened by itself may have heard the room, so
                 // only a pressed request calls without asking.
@@ -1594,7 +1608,10 @@ class NetraController(
         val reply = IntentRouter.yesOrNo(said)
         return when {
             reply == true || (words.isNotEmpty() && words.all { it in CALL_REPLY_WORDS }) -> {
-                placeCall(pendingCalls.first())
+                val contact = pendingCalls.first()
+                // Next time it's heard the same way, call them straight away.
+                learnedCalls.remember(pendingCallHeard, contact)
+                placeCall(contact)
                 true
             }
 
