@@ -102,7 +102,7 @@ object WeatherReport {
 
     private val ADVICE_WORDS = setOf(
         "tip", "tips", "advice", "advise", "wear", "wearing", "clothes", "jacket", "coat", "sweater", "should",
-        "prepare", "plan", "recommend", "suggest", "suggestions", "safe", "careful", "bring", "carry", "precautions",
+        "prepare", "plan", "recommend", "suggest", "suggestions", "safe", "careful", "bring", "carry", "precautions"
     )
 
     /**
