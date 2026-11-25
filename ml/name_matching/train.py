@@ -218,7 +218,7 @@ def simulate(targets, rng, hear, count):
 
 def real_cases(rng):
     cases = []
-    with open(os.path.join(HERE, "real_mishearings.csv"), newline="") as f:
+    with open(os.path.join(HERE, "real_mishearings.csv"), encoding="utf-8", newline="") as f:
         for row in csv.DictReader(f):
             target = contact_name(row["meant"], rng)
             book = phonebook(rng, around=target)
@@ -330,7 +330,7 @@ def write_kotlin(chosen, thresholds, trained_on):
         "",
     ]
     os.makedirs(os.path.dirname(KOTLIN_OUT), exist_ok=True)
-    with open(KOTLIN_OUT, "w", newline="\n") as f:
+    with open(KOTLIN_OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines))
 
 
@@ -354,7 +354,7 @@ def write_vectors(chosen, rng):
         ],
     }
     os.makedirs(os.path.dirname(VECTORS_OUT), exist_ok=True)
-    with open(VECTORS_OUT, "w", newline="\n") as f:
+    with open(VECTORS_OUT, "w", encoding="utf-8", newline="\n") as f:
         json.dump(data, f, indent=1)
         f.write("\n")
 
@@ -491,7 +491,7 @@ def write_results(pair_rows, results, chosen, thresholds, n_train, n_test, p_tra
         "wasn't found.",
         "",
     ]
-    with open(RESULTS_OUT, "w", newline="\n") as f:
+    with open(RESULTS_OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines))
 
 

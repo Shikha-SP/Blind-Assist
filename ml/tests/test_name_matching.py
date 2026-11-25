@@ -37,7 +37,7 @@ def test_feature_vector_has_one_value_per_name():
 def test_features_still_match_what_the_app_was_tested_against():
     # The Kotlin tests compare the app's features with these vectors, so a
     # change here without retraining would break the app's model.
-    with open(VECTORS) as f:
+    with open(VECTORS, encoding="utf-8") as f:
         data = json.load(f)
     for row in data["features"]:
         got = F.features(row["heard"], row["name"])
