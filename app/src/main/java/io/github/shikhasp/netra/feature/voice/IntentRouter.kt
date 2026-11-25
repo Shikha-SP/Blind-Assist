@@ -383,7 +383,6 @@ object IntentRouter {
         return RoutedIntent(VoiceIntent.NAVIGATE, destination = place, confidence = 0.95f)
     }
 
-    /** "take me to X", "how do I get to X", "directions to X". */
     /**
      * "Save this place as home", "remember this location", "what places have
      * I saved", "delete the saved place called office".
@@ -410,6 +409,7 @@ object IntentRouter {
     /** "Call it home", "it's the office" in answer to "what should I call this place?". */
     private fun nameAfterLeadIn(raw: String): String = NAME_LEAD_IN.replace(raw.trim(), "")
 
+    /** "take me to X", "how do I get to X", "directions to X". */
     private fun navigationWithPlace(raw: String, tokens: List<String>): RoutedIntent? {
         // "no, take me to Kalanki instead" is a new destination, not a bare no,
         // so a leading rejection is stripped before looking for the lead-in.
