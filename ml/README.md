@@ -6,6 +6,9 @@ This folder holds the Python side of Netra:
   input, object detection, left/centre/right position, rough distance and
   spoken alerts. It is how the detection and alert logic was tried out before
   it moves into the Android app.
+* `name_matching/` — the scikit-learn model that matches a misheard name
+  ("call Viru") to the right contact. Trained here, run in the app. See its
+  [README](name_matching/README.md).
 * `training/` — dataset config and training scripts (local smoke test and
   Google Colab) for the custom hazard model.
 * `tests/` — unit tests for the pure logic (position, distance, alerts, GPS,
