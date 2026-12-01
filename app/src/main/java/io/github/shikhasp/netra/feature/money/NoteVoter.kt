@@ -20,8 +20,12 @@ class NoteVoter(
 ) {
     /** Something worth telling the user. */
     sealed interface Event {
-        /** A note was read. [label] is the classifier's, like "100". */
-        data class Note(val label: String) : Event
+        /**
+         * A note was read. [label] is the classifier's, like "100".
+         * [correction] means a different note was just said for what is
+         * still the same note in view, so the first one was wrong.
+         */
+        data class Note(val label: String, val correction: Boolean = false) : Event
 
         /** The picture has been too dark to read anything for a while. */
         data object Dark : Event
@@ -83,11 +87,12 @@ class NoteVoter(
         lastConfirmedAt = nowMs
         if (sameNote && !cameBack && !heldLong) return null
 
+        val correction = lastSpoken != null && !sameNote && !cameBack
         lastSpoken = label
         lastSpokenAt = nowMs
         quietSince = nowMs
         hints = 0
-        return Event.Note(label)
+        return Event.Note(label, correction)
     }
 
     private fun startStreak(label: String) {
@@ -114,7 +119,7 @@ class NoteVoter(
         const val THRESHOLD = 0.85f
 
         /** Frames in a row that must agree before a note is said. */
-        const val STREAK = 3
+        const val STREAK = 4
 
         /** A note out of view this long has gone away; showing it again says it again. */
         const val CLEAR_MS = 1_500L

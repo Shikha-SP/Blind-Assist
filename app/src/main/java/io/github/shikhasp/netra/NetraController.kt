@@ -2298,7 +2298,7 @@ class NetraController(
                 lastNote = words
                 haptics.confirm()
                 // Shown in large type already, so not in the banner as well.
-                say(words, show = false)
+                say(if (event.correction) "Sorry, it's $words." else words, show = false)
             }
 
             NoteVoter.Event.Dark -> when {
