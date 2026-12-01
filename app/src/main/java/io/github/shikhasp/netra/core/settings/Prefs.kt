@@ -147,6 +147,7 @@ class Prefs(context: Context) {
         const val KEY_ONBOARDING_DONE = "onboarding_done"
         const val KEY_ONLINE_AI = "online_ai"
         const val KEY_LEARNED_PLACES = "learned_places"
+
         // v2: what the first version learned may include wrong "yes" answers.
         const val KEY_LEARNED_CALLS = "learned_calls_v2"
         const val KEY_EMERGENCY_NAME = "emergency_name"
