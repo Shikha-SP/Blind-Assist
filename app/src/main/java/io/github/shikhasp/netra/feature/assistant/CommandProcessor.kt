@@ -31,7 +31,10 @@ class CommandProcessor(
     private val gemini: GeminiAssistant,
 ) {
 
-    private val geminiOn: Boolean get() = prefs.useOnlineAi && gemini.isConfigured
+    /** False once the day's free online answers are used up; see NetraPlus. */
+    var onlineAllowed: () -> Boolean = { true }
+
+    private val geminiOn: Boolean get() = prefs.useOnlineAi && gemini.isConfigured && onlineAllowed()
 
     /** True when the last [process] call had to wait on the language model. */
     @Volatile

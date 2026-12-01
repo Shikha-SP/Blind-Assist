@@ -310,4 +310,14 @@ class IntentRouterTest {
         assertEquals(VoiceIntent.ASK, intentOf("what currency do they use in japan"))
         assertEquals(VoiceIntent.NAVIGATE, intentOf("take me to the money exchange"))
     }
+
+    @Test
+    fun `netra plus by voice`() {
+        assertEquals(VoiceIntent.NETRA_PLUS, intentOf("what is netra plus"))
+        assertEquals(VoiceIntent.NETRA_PLUS, intentOf("I want to subscribe"))
+        assertEquals(VoiceIntent.PLUS_STATUS, intentOf("how many questions do I have left"))
+        assertEquals(VoiceIntent.CANCEL_PLUS, intentOf("cancel my subscription"))
+        assertEquals(VoiceIntent.CANCEL_PLUS, intentOf("cancel netra plus"))
+        assertEquals(VoiceIntent.HOME, intentOf("cancel"))
+    }
 }

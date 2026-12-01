@@ -41,6 +41,8 @@ import io.github.shikhasp.netra.feature.navigation.NavigationScreen
 import io.github.shikhasp.netra.feature.onboarding.OnboardingScreen
 import io.github.shikhasp.netra.feature.onboarding.OnboardingStep
 import io.github.shikhasp.netra.feature.places.SavedPlacesScreen
+import io.github.shikhasp.netra.feature.plus.PlusScreen
+import io.github.shikhasp.netra.feature.plus.statusLine
 import io.github.shikhasp.netra.feature.settings.PermissionItem
 import io.github.shikhasp.netra.feature.settings.SettingsScreen
 import io.github.shikhasp.netra.ui.components.NetraBottomBar
@@ -206,7 +208,7 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
     val topLevel = when (screen) {
         null -> TopLevel.Home
         MenuOption.EXPLORE, MenuOption.SAVED_PLACES -> TopLevel.Explore
-        MenuOption.SETTINGS -> TopLevel.Settings
+        MenuOption.SETTINGS, MenuOption.PLUS -> TopLevel.Settings
         else -> null
     }
 
@@ -387,6 +389,16 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
                     onReadAloud = readAloud
                 )
 
+                MenuOption.PLUS -> PlusScreen(
+                    status = remember(netra.plusVersion, netra.useOnlineAi) { netra.plusStatus() },
+                    message = netra.statusMessage,
+                    onGetPlus = netra::getPlusTapped,
+                    onCancelPlus = netra::cancelPlusTapped,
+                    onBack = { netra.selectOption(MenuOption.SETTINGS) },
+                    modifier = padding,
+                    onReadAloud = readAloud
+                )
+
                 MenuOption.SETTINGS -> SettingsScreen(
                     settings = settings,
                     speechRate = netra.speechRate,
@@ -409,6 +421,8 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
                     onLandmarkCalloutsChange = netra::applyLandmarkCallouts,
                     reduceNoise = netra.reduceNoise,
                     onReduceNoiseChange = netra::applyReduceNoise,
+                    plusSummary = remember(netra.plusVersion, netra.useOnlineAi) { statusLine(netra.plusStatus()) },
+                    onNetraPlus = { netra.selectOption(MenuOption.PLUS) },
                     isPhoneAssistant = remember(permissionsVersion) { netra.isPhoneAssistant() },
                     onChooseAssistant = netra::openAssistantSettings,
                     emergencyContact = netra.emergencyContact,

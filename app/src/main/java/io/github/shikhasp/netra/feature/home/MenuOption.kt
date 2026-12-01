@@ -18,6 +18,9 @@ enum class MenuOption {
 
     /** Reading rupee notes with the camera, opened from Explore. */
     MONEY,
+
+    /** Netra Plus, opened from Settings. */
+    PLUS,
     REPEAT,
     HOME,
     UNKNOWN,

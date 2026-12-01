@@ -77,6 +77,9 @@ fun SettingsScreen(
     onLandmarkCalloutsChange: (Boolean) -> Unit,
     reduceNoise: Boolean,
     onReduceNoiseChange: (Boolean) -> Unit,
+    /** One line about Netra Plus, like "You have 6 online answers left today." */
+    plusSummary: String,
+    onNetraPlus: () -> Unit,
     isPhoneAssistant: Boolean,
     onChooseAssistant: () -> Unit,
     emergencyContact: EmergencyContact?,
@@ -321,6 +324,15 @@ fun SettingsScreen(
                 title = "Forget learned places",
                 subtitle = "Netra remembers how it hears the places you confirm, to understand your pronunciation",
                 onClick = onForgetLearnedPlaces
+            )
+        }
+
+        SettingsGroup("Netra Plus") {
+            ActionRow(
+                title = "Netra Plus",
+                subtitle = "Unlimited online answers. $plusSummary",
+                icon = NetraIcons.Star,
+                onClick = onNetraPlus
             )
         }
 

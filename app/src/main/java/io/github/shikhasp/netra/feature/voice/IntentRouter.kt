@@ -88,6 +88,15 @@ enum class VoiceIntent {
     /** "What note is this?": the Money screen, which reads banknotes with the camera. */
     MONEY,
 
+    /** "What is Netra Plus?", "subscribe": explains Plus and offers it. */
+    NETRA_PLUS,
+
+    /** "How many questions do I have left?" */
+    PLUS_STATUS,
+
+    /** "Cancel Netra Plus." */
+    CANCEL_PLUS,
+
     /** Nothing matched confidently. */
     UNKNOWN,
 }
@@ -163,6 +172,12 @@ object IntentRouter {
         // menu; these are unmistakable, and Netra counts down before sending.
         if (matches(tokens, EMERGENCY_PHRASES)) {
             return RoutedIntent(VoiceIntent.EMERGENCY, confidence = 1f, transcript = raw)
+        }
+
+        // "What is Netra Plus?", "cancel my subscription". Before the
+        // question rules, which would send them to Gemini.
+        if (ctx.awaiting != Awaiting.DESTINATION) {
+            plusRequest(tokens)?.let { return it.copy(transcript = raw) }
         }
 
         // "Save this place as home", "delete the saved place office". Early,
@@ -423,6 +438,16 @@ object IntentRouter {
         return RoutedIntent(VoiceIntent.MONEY, confidence = 0.95f)
     }
 
+    private fun plusRequest(tokens: List<String>): RoutedIntent? {
+        val intent = when {
+            matches(tokens, CANCEL_PLUS_PHRASES) -> VoiceIntent.CANCEL_PLUS
+            matches(tokens, PLUS_STATUS_PHRASES) -> VoiceIntent.PLUS_STATUS
+            matches(tokens, NETRA_PLUS_PHRASES) -> VoiceIntent.NETRA_PLUS
+            else -> return null
+        }
+        return RoutedIntent(intent, confidence = 0.95f)
+    }
+
     /** "Call it home", "it's the office" in answer to "what should I call this place?". */
     private fun nameAfterLeadIn(raw: String): String = NAME_LEAD_IN.replace(raw.trim(), "")
 
@@ -660,6 +685,20 @@ object IntentRouter {
         "list my places",
         "saved locations",
         "my saved locations"
+    )
+
+    private val CANCEL_PLUS_PHRASES = phrases(
+        "cancel netra plus", "cancel plus", "cancel my subscription", "cancel the subscription",
+        "cancel subscription", "unsubscribe", "stop netra plus", "stop my subscription", "end my subscription"
+    )
+    private val PLUS_STATUS_PHRASES = phrases(
+        "questions left", "answers left", "questions do i have", "answers do i have", "how many questions",
+        "how many answers", "do i have netra plus", "do i have plus", "am i subscribed", "my subscription",
+        "when does netra plus end", "when does my plus end"
+    )
+    private val NETRA_PLUS_PHRASES = phrases(
+        "netra plus", "nitra plus", "netra premium", "get plus", "buy plus", "subscribe", "subscription",
+        "upgrade netra", "premium version", "unlimited answers", "unlimited questions"
     )
 
     private val MONEY_WORDS = setOf(

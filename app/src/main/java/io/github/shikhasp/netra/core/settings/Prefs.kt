@@ -45,6 +45,11 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_SAVED_PLACES, null)
         set(value) = sp.edit().putString(KEY_SAVED_PLACES, value).apply()
 
+    /** Netra Plus and today's count of online answers; see NetraPlus. */
+    var netraPlus: String?
+        get() = sp.getString(KEY_NETRA_PLUS, null)
+        set(value) = sp.edit().putString(KEY_NETRA_PLUS, value).apply()
+
     /** Clean up background noise before the recognizer hears it (voice isolation). */
     var reduceNoise: Boolean
         get() = sp.getBoolean(KEY_REDUCE_NOISE, false)
@@ -164,5 +169,6 @@ class Prefs(context: Context) {
         const val KEY_SAVED_PLACES = "saved_places"
         const val KEY_LANDMARK_CALLOUTS = "landmark_callouts"
         const val KEY_REDUCE_NOISE = "reduce_noise"
+        const val KEY_NETRA_PLUS = "netra_plus"
     }
 }

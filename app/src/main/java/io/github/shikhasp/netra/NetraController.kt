@@ -73,6 +73,9 @@ import io.github.shikhasp.netra.feature.nearby.NearbySearch
 import io.github.shikhasp.netra.feature.onboarding.OnboardingStep
 import io.github.shikhasp.netra.feature.places.SavedPlace
 import io.github.shikhasp.netra.feature.places.SavedPlaces
+import io.github.shikhasp.netra.feature.plus.NetraPlus
+import io.github.shikhasp.netra.feature.plus.PlusStatus
+import io.github.shikhasp.netra.feature.plus.statusLine
 import io.github.shikhasp.netra.feature.voice.Awaiting
 import io.github.shikhasp.netra.feature.voice.EchoFilter
 import io.github.shikhasp.netra.feature.voice.IntentRouter
@@ -89,7 +92,11 @@ import io.github.shikhasp.netra.feature.whereami.NominatimReverse
 import io.github.shikhasp.netra.feature.whereami.Surroundings
 import io.github.shikhasp.netra.feature.whereami.SurroundingsSearch
 import io.github.shikhasp.netra.feature.whereami.WhereAmIAnswer
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -149,6 +156,19 @@ class NetraController(
 
     private val learnedCalls by lazy { LearnedCalls(load = { prefs.learnedCalls }, save = { prefs.learnedCalls = it }) }
     private val commands = CommandProcessor(llm, prefs, gemini)
+    private val plus = NetraPlus(load = { prefs.netraPlus }, save = { prefs.netraPlus = it })
+
+    /** Bumped when Netra Plus changes, so its screen redraws. */
+    var plusVersion by mutableStateOf(0)
+        private set
+
+    /** Waiting for a yes or no about buying (true) or cancelling (false) Netra Plus. */
+    private var pendingPlus: Boolean? = null
+
+    init {
+        // Past the day's free online answers, questions are answered offline.
+        commands.onlineAllowed = { plus.isPlus(today()) || plus.canAnswerOnline(today()) }
+    }
 
     /** True when a Gemini API key was built in. */
     val onlineAiAvailable: Boolean get() = gemini.isConfigured
@@ -840,6 +860,24 @@ class NetraController(
         Log.d(TAG, "heard: $candidates (awaiting=$awaiting)")
         lastCandidates = candidates
 
+        // "Yes" or "no" to "do you want to get Netra Plus?".
+        pendingPlus?.let { buying ->
+            pendingPlus = null
+            when (candidates.take(3).firstNotNullOfOrNull { IntentRouter.yesOrNo(it) }) {
+                true -> {
+                    if (buying) buyPlus() else cancelPlus()
+                    return
+                }
+
+                false -> {
+                    say("Okay, nothing has changed.")
+                    return
+                }
+
+                null -> Unit
+            }
+        }
+
         // "Yes" or "no" to "did you mean Biru Thapa?".
         if (pendingCalls.isNotEmpty() && answerPendingCall(candidates)) return
         pendingCalls = emptyList()
@@ -1034,6 +1072,12 @@ class NetraController(
 
             VoiceIntent.MONEY -> openMoney()
 
+            VoiceIntent.NETRA_PLUS -> offerPlus()
+
+            VoiceIntent.PLUS_STATUS -> say(statusLine(plusStatus()))
+
+            VoiceIntent.CANCEL_PLUS -> offerCancelPlus()
+
             VoiceIntent.WEATHER -> tellWeather(routed.transcript.ifBlank { "What's the weather?" })
 
             VoiceIntent.FIND_NEARBY -> findNearby(routed.destination.orEmpty(), routed.transcript.ifBlank { routed.destination.orEmpty() })
@@ -1046,6 +1090,7 @@ class NetraController(
                 // on the screen the user is on.
                 val asked = routed.question
                 if (asked != null) {
+                    countOnlineAnswer()
                     if (!navState.isActive) currentScreen = MenuOption.ASK_NETRA
                     awaiting = Awaiting.NOTHING
                     lastQuestion = asked
@@ -1409,6 +1454,7 @@ class NetraController(
             question
         }
 
+        val online = onlineAnswersOn() && plus.canAnswerOnline(today())
         scope.launch {
             val filler = launch { waitingCue("Still working on that.") }
             // Gemini's answer arrives a sentence at a time: each is spoken and
@@ -1434,6 +1480,7 @@ class NetraController(
             } else {
                 statusMessage = answer
             }
+            if (online) countOnlineAnswer()
         }
     }
 
@@ -1488,6 +1535,12 @@ class NetraController(
 
             MenuOption.MONEY -> handleIntent(RoutedIntent(VoiceIntent.MONEY, confidence = 1f))
 
+            MenuOption.PLUS -> {
+                currentScreen = MenuOption.PLUS
+                awaiting = Awaiting.NOTHING
+                say("Netra Plus. ${statusLine(plusStatus())}", show = false)
+            }
+
             MenuOption.REPEAT -> handleIntent(RoutedIntent(VoiceIntent.REPEAT_MENU, confidence = 1f))
 
             MenuOption.HOME -> goHome()
@@ -1527,6 +1580,10 @@ class NetraController(
         }
         if (currentScreen == MenuOption.MONEY) {
             leaveMoney()
+            return
+        }
+        if (currentScreen == MenuOption.PLUS) {
+            selectOption(MenuOption.SETTINGS)
             return
         }
         val routeRunning = currentScreen == MenuOption.NAVIGATE && navState.isActive && !navState.isArrived
@@ -2271,6 +2328,96 @@ class NetraController(
         say(text, show = false)
     }
 
+    // ── Netra Plus ───────────────────────────────────────────────────────────
+
+    /** Today, as days since 1970 in local time; see [NetraPlus]. */
+    private fun today(): Long {
+        val now = System.currentTimeMillis()
+        return (now + TimeZone.getDefault().getOffset(now)) / DAY_MS
+    }
+
+    private fun spokenDay(day: Long): String = SimpleDateFormat("d MMMM", Locale.US)
+        .apply { timeZone = TimeZone.getTimeZone("UTC") }
+        .format(Date(day * DAY_MS))
+
+    private fun onlineAnswersOn(): Boolean = prefs.useOnlineAi && gemini.isConfigured
+
+    fun plusStatus(): PlusStatus {
+        val today = today()
+        return PlusStatus(
+            isPlus = plus.isPlus(today),
+            until = plus.plusUntil?.let(::spokenDay),
+            cancelled = plus.cancelled,
+            remainingToday = plus.remaining(today),
+            onlineAvailable = onlineAnswersOn()
+        )
+    }
+
+    /**
+     * Counts an answer that came from Gemini. When it was the day's last free
+     * one Netra says so, once, and never in the middle of a route.
+     */
+    private fun countOnlineAnswer() {
+        if (!onlineAnswersOn()) return
+        val lastFree = plus.recordOnlineAnswer(today())
+        plusVersion++
+        if (lastFree && !navState.isActive) {
+            say(
+                "That was your last online answer for today. I'll answer offline until tomorrow. " +
+                    "Say Netra Plus if you'd like unlimited online answers.",
+                flush = false
+            )
+        }
+    }
+
+    /** "What is Netra Plus?": explains it, and asks before anything is bought. */
+    private fun offerPlus() {
+        currentScreen = MenuOption.PLUS
+        val status = plusStatus()
+        if (status.isPlus) {
+            say(statusLine(status))
+            return
+        }
+        pendingPlus = true
+        ask(
+            "Netra Plus gives you unlimited online answers, for ${NetraPlus.PRICE}. Everything else in Netra " +
+                "stays free. This is a demo, so no money is taken. Do you want to get it?",
+            Awaiting.NOTHING
+        )
+    }
+
+    private fun offerCancelPlus() {
+        val status = plusStatus()
+        when {
+            !status.isPlus -> say("You don't have Netra Plus, so there's nothing to cancel.")
+
+            status.cancelled -> say("Netra Plus is already cancelled. It stays on until ${status.until}.")
+
+            else -> {
+                pendingPlus = false
+                ask("Do you want to cancel Netra Plus? It stays on until ${status.until}.", Awaiting.NOTHING)
+            }
+        }
+    }
+
+    private fun buyPlus() {
+        plus.subscribe(today())
+        plusVersion++
+        haptics.arrived()
+        say("Netra Plus is on until ${plusStatus().until}. Thank you!")
+    }
+
+    private fun cancelPlus() {
+        plus.cancel()
+        plusVersion++
+        say("Netra Plus is cancelled. It stays on until ${plusStatus().until}, and won't renew.")
+    }
+
+    /** The Get Netra Plus button: the price is on the button, so the tap is the yes. */
+    fun getPlusTapped() = buyPlus()
+
+    fun cancelPlusTapped() = cancelPlus()
+
     // ── Money ────────────────────────────────────────────────────────────────
 
     /** Opens the Money screen, and starts reading notes once the model has loaded. */
@@ -2878,6 +3025,7 @@ class NetraController(
 
         /** How long a second back gesture has to end a running route. */
         private const val BACK_CONFIRM_MS = 4_000L
+        private const val DAY_MS = 86_400_000L
 
         /** Time for the "mic open" beep to finish before the recognizer starts. */
         private const val EARCON_GAP_MS = 250L
