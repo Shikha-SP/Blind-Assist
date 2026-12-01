@@ -36,7 +36,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from labels import LABELS, label_for  # noqa: E402
+from labels import LABELS, label_for, read_classes_csv  # noqa: E402
 
 IMAGE_SIZE = 224
 THRESHOLD = 0.85  # the app only speaks above this (NoteVoter.THRESHOLD)
@@ -62,8 +62,11 @@ def resolve_root(folder, wanted):
 
 
 def images_in(folder):
-    """[(path, label)] for every image under folder/<note>/."""
+    """[(path, label)] for every image under folder/<note>/, or listed in folder/_classes.csv."""
     found = []
+    listing = os.path.join(folder or "", "_classes.csv")
+    if folder and os.path.isfile(listing):
+        return [(os.path.join(folder, name), label) for name, label in read_classes_csv(listing)]
     folder = resolve_root(folder, lambda d: label_for(d) is not None)
     if not folder or not os.path.isdir(folder):
         return found

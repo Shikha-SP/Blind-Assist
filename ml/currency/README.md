@@ -14,7 +14,9 @@ Roboflow's [Nepali "money detection"](https://universe.roboflow.com/nepali-curre
 set: about 9,700 images of the seven notes, CC BY 4.0.
 
 1. Sign in to Roboflow (free) and open the link.
-2. **Download Dataset** → format **Folder Structure** → download the ZIP.
+2. **Download Dataset** → download the ZIP. Either **Folder Structure** or
+   the classification CSV export works: in the CSV one, each of `train`, `valid`
+   and `test` holds the pictures plus a `_classes.csv` saying which note each is.
 3. Rename it `roboflow.zip`.
 
 ## 2. Your own photos (the important part)

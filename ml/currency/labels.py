@@ -3,6 +3,7 @@
 Kept free of TensorFlow so it can be tested anywhere (ml/tests).
 """
 
+import csv
 import re
 
 # Output order of the model; the app reads the same list from currency_labels.txt.
@@ -54,3 +55,25 @@ def spoken(label):
         "1000": "One thousand rupees",
     }
     return names.get(label)
+
+
+def read_classes_csv(path):
+    """[(file name, label)] from a Roboflow classification CSV (_classes.csv).
+
+    Roboflow's "Multi-Label Classification" export puts every image in one
+    folder and lists the notes as columns: "filename, fifty, five, ...", with
+    a 1 under the note each image shows. Rows that aren't exactly one note we
+    know are skipped.
+    """
+    found = []
+    with open(path, newline="", encoding="utf-8") as f:
+        rows = csv.reader(f)
+        header = [h.strip() for h in next(rows, [])]
+        columns = [label_for(h) for h in header[1:]]
+        for row in rows:
+            if not row:
+                continue
+            marked = [columns[i] for i, v in enumerate(row[1:]) if v.strip() == "1" and i < len(columns)]
+            if len(marked) == 1 and marked[0] is not None:
+                found.append((row[0].strip(), marked[0]))
+    return found
