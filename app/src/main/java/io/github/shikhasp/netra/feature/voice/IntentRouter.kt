@@ -49,6 +49,9 @@ enum class VoiceIntent {
     /** Step to the next installed text-to-speech voice. */
     CHANGE_VOICE,
 
+    /** "Shorter answers", "more detailed answers": [RoutedIntent.destination] is SHORT, NORMAL or DETAILED. */
+    ANSWER_LENGTH,
+
     /** A general question for the language model. */
     ASK,
 
@@ -349,7 +352,13 @@ object IntentRouter {
             return RoutedIntent(VoiceIntent.SET_RATE, number = 100, confidence = 0.95f)
         }
         if (matches(tokens, CHANGE_VOICE_PHRASES)) return RoutedIntent(VoiceIntent.CHANGE_VOICE, confidence = 0.95f)
-        return null
+        val length = when {
+            matches(tokens, SHORT_ANSWER_PHRASES) -> "SHORT"
+            matches(tokens, LONG_ANSWER_PHRASES) -> "DETAILED"
+            matches(tokens, NORMAL_ANSWER_PHRASES) -> "NORMAL"
+            else -> return null
+        }
+        return RoutedIntent(VoiceIntent.ANSWER_LENGTH, destination = length, confidence = 0.95f)
     }
 
     /** A speech-rate percentage, as digits ("100") or words ("hundred", "one fifty"). */
@@ -687,30 +696,55 @@ object IntentRouter {
         "my saved locations"
     )
 
+    private val SHORT_ANSWER_PHRASES = phrases(
+        "shorter answers", "short answers", "shorter answer", "answer shorter", "keep it short",
+        "keep answers short", "be brief", "briefer answers", "less detail"
+    )
+    private val LONG_ANSWER_PHRASES = phrases(
+        "longer answers",
+        "long answers",
+        "longer answer",
+        "detailed answers",
+        "more detailed answers",
+        "answers in more detail",
+        "answer in more detail",
+        "more detail in answers"
+    )
+    private val NORMAL_ANSWER_PHRASES = phrases(
+        "normal answers",
+        "normal length answers",
+        "medium answers"
+    )
+
     private val CANCEL_PLUS_PHRASES = phrases(
         "cancel netra plus", "cancel plus", "cancel my subscription", "cancel the subscription",
-        "cancel subscription", "unsubscribe", "stop netra plus", "stop my subscription", "end my subscription"
+        "cancel subscription", "unsubscribe", "stop netra plus", "stop my subscription",
+        "end my subscription"
     )
     private val PLUS_STATUS_PHRASES = phrases(
-        "questions left", "answers left", "questions do i have", "answers do i have", "how many questions",
-        "how many answers", "do i have netra plus", "do i have plus", "am i subscribed", "my subscription",
-        "when does netra plus end", "when does my plus end"
+        "questions left", "answers left", "questions do i have", "answers do i have",
+        "how many questions", "how many answers", "do i have netra plus", "do i have plus",
+        "am i subscribed", "my subscription", "when does netra plus end", "when does my plus end"
     )
     private val NETRA_PLUS_PHRASES = phrases(
-        "netra plus", "nitra plus", "netra premium", "get plus", "buy plus", "subscribe", "subscription",
-        "upgrade netra", "premium version", "unlimited answers", "unlimited questions"
+        "netra plus", "nitra plus", "netra premium", "get plus", "buy plus", "subscribe",
+        "subscription", "upgrade netra", "premium version", "unlimited answers",
+        "unlimited questions"
     )
 
     private val MONEY_WORDS = setOf(
-        "money", "currency", "cash", "note", "notes", "banknote", "banknotes", "rupee", "rupees", "paisa"
+        "money", "currency", "cash", "note", "notes", "banknote", "banknotes", "rupee", "rupees",
+        "paisa"
     )
     private val MONEY_PHRASES = phrases(
-        "what note is this", "which note is this", "what note is it", "which note is it", "what is this note",
-        "how much is this note", "how much is the note", "how much is this money", "how much money is this",
-        "how much money is it", "check this note", "check the note", "check my money", "check money",
-        "check the money", "read this note", "read the note", "read money", "read my money", "read the money",
-        "identify money", "identify this note", "identify the note", "recognise money", "recognize money",
-        "count money", "count my money", "money reader", "rupee note", "rupees note",
+        "what note is this", "which note is this", "what note is it", "which note is it",
+        "what is this note", "how much is this note", "how much is the note",
+        "how much is this money", "how much money is this", "how much money is it",
+        "check this note", "check the note", "check my money", "check money", "check the money",
+        "read this note", "read the note", "read money", "read my money", "read the money",
+        "identify money", "identify this note", "identify the note", "recognise money",
+        "recognize money", "count money", "count my money", "money reader", "rupee note",
+        "rupees note",
         // Nepali: "which note is it", "how much money is it".
         "kati ko note", "kun note", "kati paisa"
     )

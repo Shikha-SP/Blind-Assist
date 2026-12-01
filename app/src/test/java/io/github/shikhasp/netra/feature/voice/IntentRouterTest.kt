@@ -320,4 +320,13 @@ class IntentRouterTest {
         assertEquals(VoiceIntent.CANCEL_PLUS, intentOf("cancel netra plus"))
         assertEquals(VoiceIntent.HOME, intentOf("cancel"))
     }
+
+    @Test
+    fun `answer length by voice`() {
+        val short = IntentRouter.route("give me shorter answers", home)
+        assertEquals(VoiceIntent.ANSWER_LENGTH, short.intent)
+        assertEquals("SHORT", short.destination)
+        assertEquals("DETAILED", IntentRouter.route("I want more detailed answers", home).destination)
+        assertEquals("NORMAL", IntentRouter.route("normal answers please", home).destination)
+    }
 }

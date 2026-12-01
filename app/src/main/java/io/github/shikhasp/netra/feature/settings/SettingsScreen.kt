@@ -28,6 +28,7 @@ import io.github.shikhasp.netra.core.settings.NetraSettings
 import io.github.shikhasp.netra.core.settings.TextSize
 import io.github.shikhasp.netra.core.settings.ThemeChoice
 import io.github.shikhasp.netra.core.speech.TtsManager
+import io.github.shikhasp.netra.feature.assistant.AnswerLength
 import io.github.shikhasp.netra.feature.emergency.EmergencyContact
 import io.github.shikhasp.netra.feature.places.SavedPlace
 import io.github.shikhasp.netra.ui.components.ActionRow
@@ -77,6 +78,8 @@ fun SettingsScreen(
     onLandmarkCalloutsChange: (Boolean) -> Unit,
     reduceNoise: Boolean,
     onReduceNoiseChange: (Boolean) -> Unit,
+    answerLength: AnswerLength,
+    onAnswerLengthChange: (AnswerLength) -> Unit,
     /** One line about Netra Plus, like "You have 6 online answers left today." */
     plusSummary: String,
     onNetraPlus: () -> Unit,
@@ -294,6 +297,15 @@ fun SettingsScreen(
             )
         }
 
+        SettingsGroup("Ask Netra answers") {
+            ChoiceList(
+                options = AnswerLength.entries,
+                selected = answerLength,
+                label = { "${it.label}: ${it.example}" },
+                onSelect = onAnswerLengthChange
+            )
+        }
+
         SettingsGroup("Understanding you") {
             ToggleRow(
                 title = "Reduce background noise",
@@ -327,20 +339,21 @@ fun SettingsScreen(
             )
         }
 
-        SettingsGroup("Netra Plus") {
-            ActionRow(
-                title = "Netra Plus",
-                subtitle = "Unlimited online answers. $plusSummary",
-                icon = NetraIcons.Star,
-                onClick = onNetraPlus
-            )
-        }
-
         SettingsGroup("More") {
             ActionRow(
                 title = "Run setup again",
                 subtitle = "Go through the first-time questions again",
                 onClick = onRunSetup
+            )
+        }
+
+        // Last, so nobody has to go past it to reach the rest of Settings.
+        SettingsGroup("Netra Plus") {
+            ActionRow(
+                title = "Get Netra Plus",
+                subtitle = "Unlimited Gemini answers. $plusSummary",
+                icon = NetraIcons.Star,
+                onClick = onNetraPlus
             )
         }
         Spacer(Modifier.size(16.dp))

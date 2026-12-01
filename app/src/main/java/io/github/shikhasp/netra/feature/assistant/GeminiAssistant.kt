@@ -42,6 +42,10 @@ class GeminiAssistant(
     @Volatile
     var emergencyContactName: String? = null
 
+    /** How long answers should be; chosen in Settings. */
+    @Volatile
+    var answerLength: AnswerLength = AnswerLength.NORMAL
+
     /** Recent exchanges, so follow-ups like "how tall is it?" make sense. */
     private val history = ArrayDeque<Pair<String, String>>()
 
@@ -201,7 +205,7 @@ class GeminiAssistant(
         }
         contents.put(turn("user", user))
         return JSONObject()
-            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system + now()))))
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system + " " + answerLength.rule + now()))))
             .put("contents", contents)
             .put("generationConfig", config.put("maxOutputTokens", MAX_OUTPUT_TOKENS))
     }
@@ -352,7 +356,7 @@ class GeminiAssistant(
         """.trimIndent()
 
         const val VOICE_RULES = "Your replies are read aloud by text-to-speech to someone who may not see " +
-            "the screen: use one to three short sentences of plain spoken English, with no lists, markdown, " +
+            "the screen: use plain spoken English, with no lists, markdown, " +
             "emoji or links. Be warm and direct. You cannot see anything: you have no access to a camera, " +
             "so never describe the user's surroundings."
 

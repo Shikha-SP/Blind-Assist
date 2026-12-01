@@ -421,6 +421,8 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
                     onLandmarkCalloutsChange = netra::applyLandmarkCallouts,
                     reduceNoise = netra.reduceNoise,
                     onReduceNoiseChange = netra::applyReduceNoise,
+                    answerLength = netra.answerLength,
+                    onAnswerLengthChange = netra::applyAnswerLength,
                     plusSummary = remember(netra.plusVersion, netra.useOnlineAi) { statusLine(netra.plusStatus()) },
                     onNetraPlus = { netra.selectOption(MenuOption.PLUS) },
                     isPhoneAssistant = remember(permissionsVersion) { netra.isPhoneAssistant() },

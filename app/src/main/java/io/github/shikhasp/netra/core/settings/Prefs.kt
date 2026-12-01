@@ -45,6 +45,11 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_SAVED_PLACES, null)
         set(value) = sp.edit().putString(KEY_SAVED_PLACES, value).apply()
 
+    /** Short, normal or detailed answers in Ask Netra; see AnswerLength. */
+    var answerLength: String?
+        get() = sp.getString(KEY_ANSWER_LENGTH, null)
+        set(value) = sp.edit().putString(KEY_ANSWER_LENGTH, value).apply()
+
     /** Netra Plus and today's count of online answers; see NetraPlus. */
     var netraPlus: String?
         get() = sp.getString(KEY_NETRA_PLUS, null)
@@ -170,5 +175,6 @@ class Prefs(context: Context) {
         const val KEY_LANDMARK_CALLOUTS = "landmark_callouts"
         const val KEY_REDUCE_NOISE = "reduce_noise"
         const val KEY_NETRA_PLUS = "netra_plus"
+        const val KEY_ANSWER_LENGTH = "answer_length"
     }
 }

@@ -34,6 +34,7 @@ import io.github.shikhasp.netra.core.settings.Prefs
 import io.github.shikhasp.netra.core.speech.SpokenUnits
 import io.github.shikhasp.netra.core.speech.TtsManager
 import io.github.shikhasp.netra.core.speech.VoiceRecognizer
+import io.github.shikhasp.netra.feature.assistant.AnswerLength
 import io.github.shikhasp.netra.feature.assistant.ChatTurn
 import io.github.shikhasp.netra.feature.assistant.CommandProcessor
 import io.github.shikhasp.netra.feature.assistant.FunctionGemmaManager
@@ -166,6 +167,7 @@ class NetraController(
     private var pendingPlus: Boolean? = null
 
     init {
+        gemini.answerLength = AnswerLength.fromKey(prefs.answerLength)
         // Past the day's free online answers, questions are answered offline.
         commands.onlineAllowed = { plus.isPlus(today()) || plus.canAnswerOnline(today()) }
     }
@@ -342,6 +344,8 @@ class NetraController(
         private set
     var reduceNoise by mutableStateOf(prefs.reduceNoise)
         private set
+    var answerLength by mutableStateOf(AnswerLength.fromKey(prefs.answerLength))
+        private set
 
     /** The voice in use, as shown on the settings screen. */
     var voiceName by mutableStateOf(tts.voiceName)
@@ -429,6 +433,19 @@ class NetraController(
         prefs.landmarkCallouts = value
         landmarkCallouts = value
         say(if (value) "I'll mention places as you pass them." else "I won't mention places as you pass them.")
+    }
+
+    fun applyAnswerLength(value: AnswerLength) {
+        prefs.answerLength = value.name
+        answerLength = value
+        gemini.answerLength = value
+        say(
+            when (value) {
+                AnswerLength.SHORT -> "Short answers. I'll keep them to a sentence or two."
+                AnswerLength.NORMAL -> "Normal answers."
+                AnswerLength.DETAILED -> "Detailed answers. I'll explain a bit more."
+            }
+        )
     }
 
     fun applyReduceNoise(value: Boolean) {
@@ -1044,6 +1061,8 @@ class NetraController(
             }
 
             VoiceIntent.CHANGE_VOICE -> nextVoice()
+
+            VoiceIntent.ANSWER_LENGTH -> applyAnswerLength(AnswerLength.fromKey(routed.destination))
 
             VoiceIntent.ASK -> answerQuestion(routed.question ?: routed.transcript)
 
