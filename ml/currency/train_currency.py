@@ -86,7 +86,11 @@ def images_in(folder):
 
 
 def split_mine(items, rng):
-    """Half of each note's photos for training, half held out for testing."""
+    """Half of each note's photos for training, half held out for testing.
+
+    A note with only a handful of photos (a new design found online, say)
+    keeps most of them for training and holds back a quarter, at least one.
+    """
     by_label = {}
     for item in items:
         by_label.setdefault(item[1], []).append(item)
@@ -94,7 +98,7 @@ def split_mine(items, rng):
     for label, group in sorted(by_label.items()):
         group = group[:]
         rng.shuffle(group)
-        cut = len(group) // 2
+        cut = len(group) // 2 if len(group) >= 20 else len(group) - max(1, len(group) // 4)
         train += group[:cut]
         test += group[cut:]
     return train, test
