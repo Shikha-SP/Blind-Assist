@@ -70,6 +70,7 @@ private fun ExplorePreview() = Themed {
         onWhereAmI = {},
         onSavedPlaces = {},
         onLandmarksNearby = {},
+        onMoney = {},
         onComingSoon = {}
     )
 }

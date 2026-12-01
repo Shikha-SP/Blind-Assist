@@ -34,6 +34,7 @@ fun ExploreScreen(
     onWhereAmI: () -> Unit,
     onSavedPlaces: () -> Unit,
     onLandmarksNearby: () -> Unit,
+    onMoney: () -> Unit,
     onComingSoon: (String) -> Unit,
     modifier: Modifier = Modifier,
     onReadAloud: ((String) -> Unit)? = null,
@@ -85,6 +86,12 @@ fun ExploreScreen(
 
         SectionHeading("With the camera")
         ToolRow(
+            title = "Money",
+            subtitle = "Tell Nepali rupee notes apart",
+            icon = NetraIcons.Money,
+            onClick = onMoney
+        )
+        ToolRow(
             title = "Read text",
             subtitle = "Signs, labels and letters",
             icon = NetraIcons.Document,
@@ -96,13 +103,6 @@ fun ExploreScreen(
             subtitle = "A door, a chair, your bag",
             icon = NetraIcons.FindObject,
             onClick = { onComingSoon("Finding objects") },
-            tag = COMING_SOON
-        )
-        ToolRow(
-            title = "Money",
-            subtitle = "Tell Nepali rupee notes apart",
-            icon = NetraIcons.Money,
-            onClick = { onComingSoon("Recognising money") },
             tag = COMING_SOON
         )
         Spacer(Modifier.size(16.dp))

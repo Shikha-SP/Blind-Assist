@@ -15,6 +15,7 @@ camerax = "1.4.1"
 lifecycleRuntimeCompose = "2.8.7"
 orgJson = "20240303"
 litertlm = "0.10.2"
+litert = "1.4.1"
 spotless = "8.11.0"
 
 [libraries]
@@ -45,6 +46,9 @@ androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "l
 
 # On-device FunctionGemma 270M (replaces the Gemini REST API)
 litertlm-android = { group = "com.google.ai.edge.litertlm", name = "litertlm-android", version.ref = "litertlm" }
+
+# LiteRT (TensorFlow Lite) interpreter, for the small banknote classifier
+litert = { group = "com.google.ai.edge.litert", name = "litert", version.ref = "litert" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

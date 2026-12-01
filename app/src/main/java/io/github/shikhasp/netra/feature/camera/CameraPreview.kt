@@ -4,17 +4,22 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Log
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -49,12 +54,22 @@ fun interface FrameAnalyzer {
  *
  * @param analyzer when non-null an [ImageAnalysis] use case is bound as well, so
  *        obstacle detection can be dropped in without touching the UI layer.
+ * @param showPicture false binds only the analysis: the camera still works for
+ *        [analyzer], but nothing is drawn, which saves some battery.
+ * @param torchOn the camera's light, on phones that have one.
+ * @param rgbaFrames asks for RGBA frames, which [ImageProxy.toBitmap] converts
+ *        cheaply, instead of the default YUV.
+ * @param onCameraReady called once bound, with whether the camera has a light.
  */
 @Composable
 fun CameraPreview(
     modifier: Modifier = Modifier,
     analyzer: FrameAnalyzer? = null,
     onCameraError: (String) -> Unit = {},
+    showPicture: Boolean = true,
+    torchOn: Boolean = false,
+    rgbaFrames: Boolean = false,
+    onCameraReady: (hasLight: Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -62,6 +77,8 @@ fun CameraPreview(
     // Keep the newest lambdas without forcing a rebind when they change identity.
     val currentAnalyzer by rememberUpdatedState(analyzer)
     val currentOnError by rememberUpdatedState(onCameraError)
+    val currentOnReady by rememberUpdatedState(onCameraReady)
+    var camera by remember { mutableStateOf<Camera?>(null) }
 
     val previewView = remember {
         PreviewView(context).apply {
@@ -70,34 +87,38 @@ fun CameraPreview(
         }
     }
 
-    // One executor per preview instance, shut down with it.
-    val analysisExecutor: ExecutorService = remember { Executors.newSingleThreadExecutor() }
-
     val wantsAnalysis = analyzer != null
 
-    DisposableEffect(lifecycleOwner, wantsAnalysis) {
+    DisposableEffect(lifecycleOwner, wantsAnalysis, showPicture, rgbaFrames) {
         var provider: ProcessCameraProvider? = null
+        // One executor per binding, shut down with it. The effect runs again
+        // whenever a key changes, such as the analyzer arriving once a model
+        // has loaded, and a shared executor would already be shut down by then.
+        val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
         if (!hasCameraPermission(context)) {
             currentOnError("Camera permission not granted")
             return@DisposableEffect onDispose { analysisExecutor.shutdown() }
         }
+        if (!showPicture && !wantsAnalysis) return@DisposableEffect onDispose { analysisExecutor.shutdown() }
 
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
             try {
                 val cameraProvider = future.get().also { provider = it }
 
-                val preview = Preview.Builder().build().also {
-                    it.surfaceProvider = previewView.surfaceProvider
+                val useCases = mutableListOf<androidx.camera.core.UseCase>()
+                if (showPicture) {
+                    useCases += Preview.Builder().build().also {
+                        it.surfaceProvider = previewView.surfaceProvider
+                    }
                 }
 
-                val useCases = mutableListOf<androidx.camera.core.UseCase>(preview)
-
                 if (wantsAnalysis) {
-                    val analysis = ImageAnalysis.Builder()
+                    val builder = ImageAnalysis.Builder()
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                        .build()
+                    if (rgbaFrames) builder.setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+                    val analysis = builder.build()
                     analysis.setAnalyzer(analysisExecutor) { image ->
                         try {
                             currentAnalyzer?.analyze(image)
@@ -111,12 +132,14 @@ fun CameraPreview(
                 }
 
                 cameraProvider.unbindAll()
-                cameraProvider.bindToLifecycle(
+                val bound = cameraProvider.bindToLifecycle(
                     lifecycleOwner,
                     CameraSelector.DEFAULT_BACK_CAMERA,
                     *useCases.toTypedArray()
                 )
-                Log.d(TAG, "Camera bound (analysis=$wantsAnalysis)")
+                camera = bound
+                currentOnReady(bound.cameraInfo.hasFlashUnit())
+                Log.d(TAG, "Camera bound (picture=$showPicture, analysis=$wantsAnalysis)")
             } catch (e: Exception) {
                 Log.e(TAG, "Camera binding failed", e)
                 currentOnError(e.message ?: "Camera unavailable")
@@ -124,6 +147,7 @@ fun CameraPreview(
         }, ContextCompat.getMainExecutor(context))
 
         onDispose {
+            camera = null
             try {
                 provider?.unbindAll()
             } catch (e: Exception) {
@@ -133,7 +157,17 @@ fun CameraPreview(
         }
     }
 
-    AndroidView(modifier = modifier, factory = { previewView })
+    // Unbinding turns the light off by itself, so only switching needs doing here.
+    LaunchedEffect(camera, torchOn) {
+        val bound = camera ?: return@LaunchedEffect
+        if (bound.cameraInfo.hasFlashUnit()) bound.cameraControl.enableTorch(torchOn)
+    }
+
+    if (showPicture) {
+        AndroidView(modifier = modifier, factory = { previewView })
+    } else {
+        Box(modifier)
+    }
 }
 
 fun hasCameraPermission(context: Context): Boolean = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==

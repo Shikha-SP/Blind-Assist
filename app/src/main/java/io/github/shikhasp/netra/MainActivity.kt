@@ -36,6 +36,7 @@ import io.github.shikhasp.netra.feature.explore.ExploreScreen
 import io.github.shikhasp.netra.feature.home.AudioOnlyHome
 import io.github.shikhasp.netra.feature.home.HomeScreen
 import io.github.shikhasp.netra.feature.home.MenuOption
+import io.github.shikhasp.netra.feature.money.MoneyScreen
 import io.github.shikhasp.netra.feature.navigation.NavigationScreen
 import io.github.shikhasp.netra.feature.onboarding.OnboardingScreen
 import io.github.shikhasp.netra.feature.onboarding.OnboardingStep
@@ -342,7 +343,30 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
                     onWhereAmI = netra::whereAmI,
                     onSavedPlaces = { netra.selectOption(MenuOption.SAVED_PLACES) },
                     onLandmarksNearby = netra::landmarksNearby,
+                    onMoney = { netra.selectOption(MenuOption.MONEY) },
                     onComingSoon = netra::comingSoon,
+                    modifier = padding,
+                    onReadAloud = readAloud
+                )
+
+                MenuOption.MONEY -> MoneyScreen(
+                    showPicture = settings.showCameraPicture && settings.useVisual,
+                    hasCameraPermission = remember(permissionsVersion) { netra.hasPermission(Manifest.permission.CAMERA) },
+                    modelInstalled = netra.moneyModelInstalled,
+                    analyzer = netra.moneyReader,
+                    lightOn = netra.moneyLight,
+                    lastNote = netra.lastNote,
+                    statusMessage = netra.statusMessage,
+                    isListening = netra.isListening,
+                    isThinking = netra.isThinking,
+                    partialText = netra.partialText,
+                    screenReaderOn = screenReaderOn,
+                    onToggleListening = netra::toggleListening,
+                    onToggleLight = netra::toggleMoneyLight,
+                    onRepeat = netra::repeatLast,
+                    onAllowCamera = { netra.requestPermission(Manifest.permission.CAMERA) },
+                    onCameraReady = netra::onMoneyCamera,
+                    onBack = netra::leaveMoney,
                     modifier = padding,
                     onReadAloud = readAloud
                 )

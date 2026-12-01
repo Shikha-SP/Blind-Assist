@@ -369,7 +369,8 @@ class GeminiAssistant(
             "guesses to work out a name the first guess got wrong), confirm_yes or confirm_no (only when Netra asked to confirm " +
             "a destination), stop_navigation, home (the main menu), whats_around_me (the camera), " +
             "nearby_landmarks (named places around the user), save_place (save where the user is standing: " +
-            "put the name in destination), saved_places (list the user's saved places), settings, " +
+            "put the name in destination), saved_places (list the user's saved places), money (tell which rupee note the user " +
+            "is holding, with the camera), settings, " +
             "where_am_i, how_far, next_turn, repeat (say the last thing again), speak_faster, speak_slower, " +
             "change_voice, time, date, weather, call_contact (phone someone: put the person's name in " +
             "destination as said, or leave it empty for the emergency contact), new_conversation (forget the conversation so far and start " +
@@ -420,6 +421,7 @@ object GeminiActions {
         "nearby_landmarks" to VoiceIntent.NEARBY_LANDMARKS,
         "save_place" to VoiceIntent.SAVE_PLACE,
         "saved_places" to VoiceIntent.SAVED_PLACES,
+        "money" to VoiceIntent.MONEY,
         "reply" to VoiceIntent.CHAT,
         "unknown" to VoiceIntent.UNKNOWN
     )

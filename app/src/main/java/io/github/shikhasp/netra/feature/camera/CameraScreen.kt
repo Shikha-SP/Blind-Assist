@@ -137,7 +137,7 @@ fun CameraScreen(
 }
 
 @Composable
-private fun PictureMessage(text: String, action: (@Composable () -> Unit)? = null) {
+internal fun PictureMessage(text: String, action: (@Composable () -> Unit)? = null) {
     val c = NetraTheme.colors
     Column(
         modifier = Modifier

@@ -6,6 +6,29 @@ final report).
 
 ---
 
+## 2026-12 · Recognising rupee notes
+
+* **Transfer learning, not a model from scratch.** MobileNetV3-Small trained
+  on ImageNet already knows edges, colours and print patterns; only the last
+  layers are retrained on notes. A few hundred photos per note are enough,
+  training takes minutes on Colab, and the model is about 1 MB.
+* **Classification, not detection.** The user holds one note up to the
+  camera, so "which note is this" is the whole question; a detector would
+  need boxes drawn on every photo for no gain. "None" is its own class, so
+  an empty table or a hand isn't read as a note.
+* **Public dataset plus our own photos.** The Roboflow set alone looks like
+  someone else's camera and lighting. Half of our own photos are kept back
+  for testing, so the reported accuracy is on photos the model never saw.
+* **Spoken only when sure.** A note is said once the model is at least 85 %
+  sure on three frames in a row, and not again while it stays in view, so
+  holding a note still doesn't repeat it every second. Taking it away and
+  showing it again does. A wrong answer about money is worse than a slow one.
+* **The light comes on by itself** when the picture stays dark, because the
+  person holding the phone may not know the room is dim.
+* **LiteRT 1.4** (the TensorFlow Lite runtime, renamed) with the plain
+  `Interpreter` API: the model is small enough for the CPU, and the 1.x line
+  has nothing newer to learn for a single image classifier.
+
 ## 2026-11 · Faster answers, phone status and weather
 
 * **Answers are streamed.** Gemini's `streamGenerateContent` sends the reply
@@ -295,8 +318,9 @@ final report).
 * **Permissions only when needed.** Only the microphone is asked for at
   launch; location the first time navigation or Where am I needs it, and the
   camera from What's Around Me, when the reason is obvious.
-* **Honest about unfinished features.** Explore lists reading text, finding
-  objects and money as coming soon, and says so when tapped.
+* **Honest about unfinished features.** Explore lists reading text and
+  finding objects as coming soon, and says so when tapped. (Money was on
+  this list until 2026-12.)
 
 ## 2026-11 · Voice: the phone's text-to-speech instead of Piper
 

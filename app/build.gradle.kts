@@ -52,7 +52,7 @@ android {
 
     // Do not compress on-device model weights so they can be mmap'ed by the runtimes.
     androidResources {
-        noCompress += listOf("litertlm")
+        noCompress += listOf("litertlm", "tflite")
     }
 
     // Native libraries for every ABI (LiteRT-LM in particular) made a single
@@ -94,6 +94,9 @@ dependencies {
 
     // On-device FunctionGemma 270M for command understanding (replaces Gemini REST)
     implementation(libs.litertlm.android)
+
+    // Banknote recogniser (a small image classifier trained in ml/currency)
+    implementation(libs.litert)
 
     // OpenStreetMap & Location
     implementation(libs.osmdroid)

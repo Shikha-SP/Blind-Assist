@@ -49,7 +49,8 @@ feature/               One package per thing the user can do.
   assistant/           CommandProcessor, FunctionGemmaManager (on-device LLM), Wikipedia, AnswerScreen
   navigation/          NavigationEngine, NavigationState, RoutingManager, RouteModels,
                        PlaceResolver, Gazetteer, LearnedPlaces, NavigationScreen
-  camera/              CameraPreview (with a FrameAnalyzer hook), CameraScreen
+  camera/              CameraPreview (with a FrameAnalyzer hook, torch), CameraScreen
+  money/               CurrencyClassifier (LiteRT), NoteVoter, MoneyReader, MoneyScreen ("what note is this?")
   settings/            SettingsScreen
 
 ui/                    Shared UI with no feature knowledge.
@@ -132,6 +133,11 @@ FunctionGemma 270M (~297 MB, LiteRT-LM) is not in the APK. It is pushed into
 the app's private storage with `scripts/push-models.sh`; see
 [setup.md](setup.md). Speech uses the phone's own text-to-speech, so there is
 no voice model to ship.
+
+The banknote classifier (`currency.tflite`, about 1 MB, MobileNetV3-Small) is
+trained on Colab from `ml/currency` and copied into `app/src/main/assets/`
+with `currency_labels.txt`. It is stored uncompressed so LiteRT can memory-map
+it. Without it the Money screen says the model hasn't been added.
 
 ## Known issues and next steps
 

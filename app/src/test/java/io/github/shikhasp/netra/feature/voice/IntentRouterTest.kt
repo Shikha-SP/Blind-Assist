@@ -298,4 +298,16 @@ class IntentRouterTest {
         assertEquals(VoiceIntent.WHATS_AROUND_ME, intentOf("what is in front of me"))
         assertEquals(VoiceIntent.FIND_NEARBY, intentOf("is there a pharmacy near me"))
     }
+
+    @Test
+    fun `money questions open the note reader`() {
+        assertEquals(VoiceIntent.MONEY, intentOf("what note is this"))
+        assertEquals(VoiceIntent.MONEY, intentOf("how much is this note"))
+        assertEquals(VoiceIntent.MONEY, intentOf("hey netra check my money"))
+        assertEquals(VoiceIntent.MONEY, intentOf("money"))
+        assertEquals(VoiceIntent.MONEY, intentOf("open currency"))
+        assertEquals(VoiceIntent.MONEY, intentOf("yo kati ko note ho"))
+        assertEquals(VoiceIntent.ASK, intentOf("what currency do they use in japan"))
+        assertEquals(VoiceIntent.NAVIGATE, intentOf("take me to the money exchange"))
+    }
 }

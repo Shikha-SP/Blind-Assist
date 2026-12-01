@@ -15,6 +15,9 @@ enum class MenuOption {
 
     /** The user's saved places, opened from Explore. */
     SAVED_PLACES,
+
+    /** Reading rupee notes with the camera, opened from Explore. */
+    MONEY,
     REPEAT,
     HOME,
     UNKNOWN,

@@ -12,6 +12,7 @@ class GeminiHelpersTest {
         assertEquals(VoiceIntent.NAVIGATE, GeminiActions.toIntent("navigate"))
         assertEquals(VoiceIntent.CHAT, GeminiActions.toIntent("reply"))
         assertEquals(VoiceIntent.WHERE_AM_I, GeminiActions.toIntent(" Where_Am_I "))
+        assertEquals(VoiceIntent.MONEY, GeminiActions.toIntent("money"))
         assertNull(GeminiActions.toIntent("dance"))
     }
 

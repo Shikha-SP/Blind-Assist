@@ -85,6 +85,9 @@ enum class VoiceIntent {
     /** "Delete the saved place home". [RoutedIntent.destination] is the name. */
     DELETE_SAVED_PLACE,
 
+    /** "What note is this?": the Money screen, which reads banknotes with the camera. */
+    MONEY,
+
     /** Nothing matched confidently. */
     UNKNOWN,
 }
@@ -243,6 +246,9 @@ object IntentRouter {
 
         // Explicit navigation request carrying a place: "take me to Thamel".
         navigationWithPlace(raw, tokens)?.let { return it.copy(transcript = raw) }
+
+        // "What note is this?", "kati ko note ho": read money with the camera.
+        moneyRequest(tokens)?.let { return it.copy(transcript = raw) }
 
         tableMatch(tokens, ctx)?.let { return it.copy(transcript = raw) }
 
@@ -404,6 +410,17 @@ object IntentRouter {
             return RoutedIntent(VoiceIntent.SAVED_PLACES, confidence = 0.95f)
         }
         return null
+    }
+
+    /**
+     * "What note is this?", "check my money", or just "money". A bare money
+     * word only counts in a very short command, so "what currency do they use
+     * in Japan" stays a question.
+     */
+    private fun moneyRequest(tokens: List<String>): RoutedIntent? {
+        val bare = tokens.size <= 2 && tokens.any { it in MONEY_WORDS }
+        if (!bare && !matches(tokens, MONEY_PHRASES)) return null
+        return RoutedIntent(VoiceIntent.MONEY, confidence = 0.95f)
     }
 
     /** "Call it home", "it's the office" in answer to "what should I call this place?". */
@@ -643,6 +660,20 @@ object IntentRouter {
         "list my places",
         "saved locations",
         "my saved locations"
+    )
+
+    private val MONEY_WORDS = setOf(
+        "money", "currency", "cash", "note", "notes", "banknote", "banknotes", "rupee", "rupees", "paisa"
+    )
+    private val MONEY_PHRASES = phrases(
+        "what note is this", "which note is this", "what note is it", "which note is it", "what is this note",
+        "how much is this note", "how much is the note", "how much is this money", "how much money is this",
+        "how much money is it", "check this note", "check the note", "check my money", "check money",
+        "check the money", "read this note", "read the note", "read money", "read my money", "read the money",
+        "identify money", "identify this note", "identify the note", "recognise money", "recognize money",
+        "count money", "count my money", "money reader", "rupee note", "rupees note",
+        // Nepali: "which note is it", "how much money is it".
+        "kati ko note", "kun note", "kati paisa"
     )
 
     private val HOME_PHRASES = phrases(

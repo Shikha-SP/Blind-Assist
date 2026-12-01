@@ -88,6 +88,7 @@ object NetraIcons {
     val Building by lazy { icon("Building", "M4 21V8l8-5 8 5v13", "M9.5 21v-6h5v6", "M3 21h18") }
     val Target by lazy { icon("Target", circle(12f, 12f, 8.5f), circle(12f, 12f, 4.5f), circle(12f, 12f, 1f)) }
     val Money by lazy { icon("Money", rect(2.5f, 6f, 19f, 12f, 2f), circle(12f, 12f, 2.5f), "M6 9.5v5M18 9.5v5") }
+    val Torch by lazy { icon("Torch", "M7 3h10v4l-3 4v10h-4V11L7 7z", "M7 7h10", "M12 14v2") }
     val Star by lazy { icon("Star", "M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.2l-5.6 3 1.1-6.2L3 9.6l6.2-.9z") }
     val School by lazy { icon("School", "M12 3l9 4.5-9 4.5-9-4.5z", "M6 9.5v5c0 1.7 2.7 3.5 6 3.5s6-1.8 6-3.5v-5") }
     val Clock by lazy { icon("Clock", circle(12f, 12f, 9f), "M12 7v5l3 2") }

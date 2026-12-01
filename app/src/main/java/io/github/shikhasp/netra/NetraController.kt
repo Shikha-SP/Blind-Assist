@@ -45,10 +45,15 @@ import io.github.shikhasp.netra.feature.calls.ContactMatcher
 import io.github.shikhasp.netra.feature.calls.LearnedCalls
 import io.github.shikhasp.netra.feature.calls.PhoneContact
 import io.github.shikhasp.netra.feature.calls.PhoneContacts
+import io.github.shikhasp.netra.feature.camera.FrameAnalyzer
 import io.github.shikhasp.netra.feature.emergency.EmergencyContact
 import io.github.shikhasp.netra.feature.emergency.EmergencyMessage
 import io.github.shikhasp.netra.feature.emergency.EmergencyState
 import io.github.shikhasp.netra.feature.home.MenuOption
+import io.github.shikhasp.netra.feature.money.CurrencyClassifier
+import io.github.shikhasp.netra.feature.money.MoneyReader
+import io.github.shikhasp.netra.feature.money.NoteVoter
+import io.github.shikhasp.netra.feature.money.Rupees
 import io.github.shikhasp.netra.feature.navigation.Fix
 import io.github.shikhasp.netra.feature.navigation.Gazetteer
 import io.github.shikhasp.netra.feature.navigation.GeocodedPlace
@@ -435,6 +440,23 @@ class NetraController(
     var savedPlaceList by mutableStateOf(savedPlaces.all)
         private set
 
+    /** Reads notes on the Money screen; null until the note model has loaded. */
+    var moneyReader by mutableStateOf<FrameAnalyzer?>(null)
+        private set
+
+    /** Whether currency.tflite has been added to the app at all. */
+    val moneyModelInstalled: Boolean by lazy { CurrencyClassifier.isInstalled(app) }
+
+    /** The note the Money screen read last, shown there in large type. */
+    var lastNote by mutableStateOf<String?>(null)
+        private set
+
+    /** The camera light, on the Money screen. */
+    var moneyLight by mutableStateOf(false)
+        private set
+    private var moneyHasLight = false
+    private var currency: CurrencyClassifier? = null
+
     /** The last "what's nearby?" list, so "take me to" one of them goes to exactly that one. */
     private var listedLandmarks: List<Landmark> = emptyList()
     private val callouts = LandmarkCallouts()
@@ -580,6 +602,7 @@ class NetraController(
         tts.shutdown()
         earcons.release()
         llm.shutdown()
+        currency?.close()
     }
 
     /** How to tell the user to start talking, given how they drive the screen. */
@@ -993,6 +1016,8 @@ class NetraController(
             }
 
             VoiceIntent.DELETE_SAVED_PLACE -> deleteSavedPlace(routed.destination)
+
+            VoiceIntent.MONEY -> openMoney()
 
             VoiceIntent.WEATHER -> tellWeather(routed.transcript.ifBlank { "What's the weather?" })
 
@@ -1446,6 +1471,8 @@ class NetraController(
                 listSavedPlaces()
             }
 
+            MenuOption.MONEY -> handleIntent(RoutedIntent(VoiceIntent.MONEY, confidence = 1f))
+
             MenuOption.REPEAT -> handleIntent(RoutedIntent(VoiceIntent.REPEAT_MENU, confidence = 1f))
 
             MenuOption.HOME -> goHome()
@@ -1481,6 +1508,10 @@ class NetraController(
         }
         if (currentScreen == MenuOption.SAVED_PLACES) {
             selectOption(MenuOption.EXPLORE)
+            return
+        }
+        if (currentScreen == MenuOption.MONEY) {
+            leaveMoney()
             return
         }
         val routeRunning = currentScreen == MenuOption.NAVIGATE && navState.isActive && !navState.isArrived
@@ -2223,6 +2254,92 @@ class NetraController(
                 "You're ready. ${talkHint()} Say repeat to hear the last thing again. Tap Go to Home to start."
         }
         say(text, show = false)
+    }
+
+    // ── Money ────────────────────────────────────────────────────────────────
+
+    /** Opens the Money screen, and starts reading notes once the model has loaded. */
+    private fun openMoney() {
+        currentScreen = MenuOption.MONEY
+        awaiting = Awaiting.NOTHING
+        lastNote = null
+        moneyLight = false
+        moneyReader = null
+        if (!moneyModelInstalled) {
+            say("Reading money isn't ready yet. The note model hasn't been added to this copy of Netra.")
+            return
+        }
+        say(
+            if (hasPermission(Manifest.permission.CAMERA)) {
+                "Money. Hold a note flat in front of the camera, about a hand's length away."
+            } else {
+                "Money. Netra needs the camera for this. Tap Allow camera."
+            }
+        )
+        scope.launch {
+            val classifier = currency ?: withContext(Dispatchers.Default) { CurrencyClassifier.load(app) }
+            if (classifier == null) {
+                say("Sorry, the note model wouldn't load.")
+                return@launch
+            }
+            currency = classifier
+            if (currentScreen != MenuOption.MONEY) return@launch
+            // Events arrive on the camera's thread; handle them on the main one.
+            moneyReader = MoneyReader(classifier, onEvent = { event -> scope.launch { onMoneyEvent(event) } })
+        }
+    }
+
+    private fun onMoneyEvent(event: NoteVoter.Event) {
+        if (currentScreen != MenuOption.MONEY) return
+        when (event) {
+            is NoteVoter.Event.Note -> {
+                val words = Rupees.spoken(event.label) ?: return
+                lastNote = words
+                haptics.confirm()
+                // Shown in large type already, so not in the banner as well.
+                say(words, show = false)
+            }
+
+            NoteVoter.Event.Dark -> when {
+                moneyLight -> Unit
+
+                moneyHasLight -> {
+                    moneyLight = true
+                    say("It's dark, so I've turned on the light.")
+                }
+
+                else -> say("It's too dark to read the note. Try somewhere brighter.")
+            }
+
+            NoteVoter.Event.Hint -> say(
+                "Hold the note flat, about a hand's length from the camera, with the whole note in view."
+            )
+        }
+    }
+
+    /** The Light button on the Money screen. */
+    fun toggleMoneyLight() {
+        if (!moneyHasLight) {
+            say("I can't find a light on this phone's camera.")
+            return
+        }
+        moneyLight = !moneyLight
+        say(if (moneyLight) "Light on." else "Light off.", show = false)
+    }
+
+    /** The Money screen's camera is running; [hasLight] is whether it has a torch. */
+    fun onMoneyCamera(hasLight: Boolean) {
+        moneyHasLight = hasLight
+    }
+
+    /** Back from Money: to the route if one is running, otherwise to Explore. */
+    fun leaveMoney() {
+        if (navState.isActive) {
+            currentScreen = MenuOption.NAVIGATE
+            say("Back to your route.", show = false)
+        } else {
+            selectOption(MenuOption.EXPLORE)
+        }
     }
 
     // ── Buttons ──────────────────────────────────────────────────────────────

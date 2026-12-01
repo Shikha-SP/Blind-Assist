@@ -21,6 +21,7 @@ While smart canes and other assistive technologies exist, they can be expensive 
 - **Saved places** — "save this place as home", then "take me home". Kept on the phone, listed by voice or in Settings.
 - **Finds places nearby** — "is there a pharmacy near me?" searches OpenStreetMap around you, says how far and which way, and offers to take you there.
 - **Emergency help** — say "I need help" and, after a five-second chance to cancel, Netra texts a chosen contact a map link to where you are, then offers to call them.
+- **Tells rupee notes apart** — "what note is this?" opens the camera and Netra says the note ("One hundred rupees") once a few frames in a row agree, turning the light on by itself when it's dark. A MobileNetV3 image classifier fine-tuned on Nepali notes ([ml/currency](ml/currency)) and run on the phone with LiteRT.
 - **Calls anyone by name** — "call Biru dai" finds the closest-sounding contact with a small neural network trained in Python with scikit-learn ([ml/name_matching](ml/name_matching)) and run on the phone, so "call Viru" still calls Biru. When unsure it asks "did you mean …?" first.
 - **A familiar voice** — the phone's own text-to-speech, the voice users already know from TalkBack. With Audio off, every message has a speaker button instead.
 - **Screen-reader correct** — works with TalkBack on *or* off, with the interaction model changing to suit. Typeface: Atkinson Hyperlegible Next.
@@ -59,7 +60,7 @@ Inside the app, code is grouped by feature:
 ```
 io.github.shikhasp.netra
 ├── core/      geo, location, settings, speech, feedback
-├── feature/   home, onboarding, explore, emergency, voice, assistant, navigation, camera, settings
+├── feature/   home, onboarding, explore, emergency, voice, assistant, navigation, camera, money, settings
 └── ui/        theme, icons, shared components, previews
 ```
 
