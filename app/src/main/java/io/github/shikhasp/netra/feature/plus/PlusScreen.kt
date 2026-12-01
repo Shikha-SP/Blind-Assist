@@ -53,7 +53,8 @@ fun PlusScreen(
         SectionHeading("Always free")
         Text(
             "Navigation, where am I and landmarks. Emergency help and calls. Reading money. " +
-                "Offline answers, and ${NetraPlus.FREE_ANSWERS_PER_DAY} online answers a day.",
+                "Ask Netra, with ${NetraPlus.FREE_ANSWERS_PER_DAY} Gemini answers a day, then simpler answers " +
+                "from Wikipedia and the phone.",
             style = MaterialTheme.typography.bodyLarge,
             color = c.text
         )
@@ -97,7 +98,7 @@ fun statusLine(status: PlusStatus): String = when {
 
     status.isPlus -> "You have Netra Plus until ${status.until}."
 
-    !status.onlineAvailable -> "Online answers are off, so there's nothing to count. Everything works offline."
+    !status.onlineAvailable -> "Gemini answers are off, so there's nothing to count."
 
     status.remainingToday == 1 -> "You have 1 online answer left today."
 

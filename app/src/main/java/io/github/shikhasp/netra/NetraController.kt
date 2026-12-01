@@ -2363,7 +2363,8 @@ class NetraController(
         plusVersion++
         if (lastFree && !navState.isActive) {
             say(
-                "That was your last online answer for today. I'll answer offline until tomorrow. " +
+                "That was your last Gemini answer for today. Until tomorrow I'll give simpler answers, " +
+                    "from Wikipedia and the phone. " +
                     "Say Netra Plus if you'd like unlimited online answers.",
                 flush = false
             )
