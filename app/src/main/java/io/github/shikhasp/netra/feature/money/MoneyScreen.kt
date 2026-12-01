@@ -141,7 +141,7 @@ fun MoneyScreen(
                 )
                 InfoBanner(
                     statusMessage
-                        ?: "Hold a note flat, about a hand's length from the camera. I'll say what it is.",
+                        ?: "Hold a note in front of the back camera, about a hand's length away. I'll say what it is.",
                     onReadAloud = onReadAloud
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(d.gapSmall)) {

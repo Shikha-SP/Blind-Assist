@@ -2271,7 +2271,8 @@ class NetraController(
         }
         say(
             if (hasPermission(Manifest.permission.CAMERA)) {
-                "Money. Hold a note flat in front of the camera, about a hand's length away."
+                "Money. Hold a note in front of the back camera, about a hand's length away. " +
+                    "Either side, any way up. It doesn't all need to be in the picture."
             } else {
                 "Money. Netra needs the camera for this. Tap Allow camera."
             }
@@ -2312,7 +2313,8 @@ class NetraController(
             }
 
             NoteVoter.Event.Hint -> say(
-                "Hold the note flat, about a hand's length from the camera, with the whole note in view."
+                "I can't read a note yet. Hold it in front of the back camera, and slowly move it " +
+                    "a little closer or further away."
             )
         }
     }

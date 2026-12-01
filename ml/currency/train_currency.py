@@ -90,14 +90,17 @@ def split_mine(items, rng):
 
     A note with only a handful of photos (a new design found online, say)
     keeps most of them for training and holds back a quarter, at least one.
+
+    The split is by file name, not at random: photos cut from a video are
+    numbered in order, and neighbouring frames are near copies of each other.
+    Holding back the end of each video keeps the test honest.
     """
     by_label = {}
     for item in items:
         by_label.setdefault(item[1], []).append(item)
     train, test = [], []
     for label, group in sorted(by_label.items()):
-        group = group[:]
-        rng.shuffle(group)
+        group = sorted(group)
         cut = len(group) // 2 if len(group) >= 20 else len(group) - max(1, len(group) // 4)
         train += group[:cut]
         test += group[cut:]
@@ -133,12 +136,26 @@ def dataset(tf, items, batch, shuffle, augment=None):
     ds = tf.data.Dataset.from_tensor_slices((paths, labels))
     if shuffle:
         ds = ds.shuffle(len(paths), seed=SEED, reshuffle_each_iteration=True)
-    ds = ds.map(lambda p, y: (load_image(tf, p), y), num_parallel_calls=tf.data.AUTOTUNE).batch(batch)
+    ds = ds.map(lambda p, y: (load_image(tf, p), y), num_parallel_calls=tf.data.AUTOTUNE)
+    if augment is not None:
+        ds = ds.map(lambda x, y: (dull_colours(tf, x), y), num_parallel_calls=tf.data.AUTOTUNE)
+    ds = ds.batch(batch)
     if augment is not None:
         # In the data pipeline, not the model, so none of it ends up in the
         # exported file (TFLite has no random-rotation op).
         ds = ds.map(lambda x, y: (augment(x, training=True), y), num_parallel_calls=tf.data.AUTOTUNE)
     return ds.prefetch(tf.data.AUTOTUNE)
+
+
+def dull_colours(tf, image):
+    """Randomly less (or slightly more) colourful, one image at a time.
+
+    Roboflow's photos had their colours boosted, and a phone camera's frames
+    are much duller, so a Rs 5 looked like a Rs 20 to the first model. The
+    hue is left alone: colour is how a 5 and a 20 are told apart.
+    """
+    image = tf.image.random_saturation(image / 255.0, 0.45, 1.15)
+    return tf.clip_by_value(image, 0.0, 1.0) * 255.0
 
 
 def build_augment(tf):
@@ -147,7 +164,9 @@ def build_augment(tf):
     return keras.Sequential(
         [
             keras.layers.RandomRotation(0.5, fill_mode="reflect"),  # any way up
-            keras.layers.RandomZoom((-0.2, 0.25)),
+            # Zooming in up to 60% shows only part of the note, as when it
+            # is held close: someone who can't see it can't frame it either.
+            keras.layers.RandomZoom((-0.6, 0.25)),
             keras.layers.RandomTranslation(0.1, 0.1, fill_mode="reflect"),
             keras.layers.RandomBrightness(0.3, value_range=(0, 255)),
             keras.layers.RandomContrast(0.3),

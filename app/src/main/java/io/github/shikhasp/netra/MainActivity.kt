@@ -179,7 +179,11 @@ private fun NetraApp(netra: NetraController, screenReaderOn: Boolean) {
         modifier = Modifier
             .fillMaxSize()
             .holdToTalk(
-                enabled = !screenReaderOn && (onboarding == null || onboarding == OnboardingStep.WELCOME),
+                // Not on Money: the hand holding the phone up to a note rests
+                // on the screen, and Netra would start listening instead of
+                // saying the note. The Talk to Netra button still works there.
+                enabled = !screenReaderOn && netra.currentScreen != MenuOption.MONEY &&
+                    (onboarding == null || onboarding == OnboardingStep.WELCOME),
                 scope = scope,
                 onHoldStart = netra::onPressStart,
                 onHoldEnd = netra::onPressEnd
