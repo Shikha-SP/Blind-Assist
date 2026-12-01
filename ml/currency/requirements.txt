@@ -1,0 +1,4 @@
+# Training the banknote recogniser (train_currency.py). Colab already has these.
+tensorflow>=2.16
+numpy
+pillow
