@@ -6,6 +6,20 @@ final report).
 
 ---
 
+## 2026-12 · Voice isolation, first version
+
+* **Netra records the microphone itself** and hands the recognizer a
+  cleaned stream (`EXTRA_AUDIO_SOURCE`, Android 13+), instead of letting the
+  recognizer open the microphone. That is what makes any clean-up possible.
+* **Basic clean-up first:** Android's own noise suppressor where the phone
+  has one, a 120 Hz high-pass filter (traffic rumble and wind sit below the
+  voice) and a gentle noise gate that turns the background down between
+  words. A trained model (DTLN, then Kathmandu street noise) is meant to
+  replace `NoiseCleaner` later, measured against this.
+* **Off by default and falls back by itself.** Not every recognizer reads a
+  stream it is given; if it fails or never reads, Netra goes back to the
+  normal microphone for the rest of the session.
+
 ## 2026-12 · Recognising rupee notes
 
 * **Transfer learning, not a model from scratch.** MobileNetV3-Small trained

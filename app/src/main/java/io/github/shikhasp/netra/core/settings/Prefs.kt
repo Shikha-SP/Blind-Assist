@@ -45,6 +45,11 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_SAVED_PLACES, null)
         set(value) = sp.edit().putString(KEY_SAVED_PLACES, value).apply()
 
+    /** Clean up background noise before the recognizer hears it (voice isolation). */
+    var reduceNoise: Boolean
+        get() = sp.getBoolean(KEY_REDUCE_NOISE, false)
+        set(value) = sp.edit().putBoolean(KEY_REDUCE_NOISE, value).apply()
+
     /** "Passing Sanima Bank, on your right" while walking a route. */
     var landmarkCallouts: Boolean
         get() = sp.getBoolean(KEY_LANDMARK_CALLOUTS, true)
@@ -158,5 +163,6 @@ class Prefs(context: Context) {
         const val KEY_HEADING = "heading_guidance"
         const val KEY_SAVED_PLACES = "saved_places"
         const val KEY_LANDMARK_CALLOUTS = "landmark_callouts"
+        const val KEY_REDUCE_NOISE = "reduce_noise"
     }
 }

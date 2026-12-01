@@ -320,6 +320,8 @@ class NetraController(
         private set
     var landmarkCallouts by mutableStateOf(prefs.landmarkCallouts)
         private set
+    var reduceNoise by mutableStateOf(prefs.reduceNoise)
+        private set
 
     /** The voice in use, as shown on the settings screen. */
     var voiceName by mutableStateOf(tts.voiceName)
@@ -407,6 +409,18 @@ class NetraController(
         prefs.landmarkCallouts = value
         landmarkCallouts = value
         say(if (value) "I'll mention places as you pass them." else "I won't mention places as you pass them.")
+    }
+
+    fun applyReduceNoise(value: Boolean) {
+        prefs.reduceNoise = value
+        reduceNoise = value
+        say(
+            if (value) {
+                "Background noise reduction on. I'll clean up traffic and wind before listening."
+            } else {
+                "Background noise reduction off."
+            }
+        )
     }
 
     fun applyHeadingGuidance(value: Boolean) {
@@ -520,7 +534,8 @@ class NetraController(
                 releaseHeldSpeech()
                 onRecognitionError(code)
             },
-            onPartial = { text -> partialText = text }
+            onPartial = { text -> partialText = text },
+            reduceNoise = { prefs.reduceNoise }
         )
 
         tts.whenReady {

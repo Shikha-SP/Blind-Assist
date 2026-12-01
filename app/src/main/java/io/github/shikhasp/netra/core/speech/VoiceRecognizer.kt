@@ -3,10 +3,12 @@ package io.github.shikhasp.netra.core.speech
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.media.AudioFormat
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognitionService
@@ -36,7 +38,17 @@ class VoiceRecognizer(
     private val onError: (String, Boolean) -> Unit,
     /** Live text while the user is still speaking, for the on-screen display. */
     private val onPartial: (String) -> Unit = {},
+    /** Whether to clean the audio up first; see [CleanMic]. Read at every turn. */
+    private val reduceNoise: () -> Boolean = { false },
 ) : RecognitionListener {
+
+    private val cleanMic = CleanMic()
+
+    /** The pipe the recognizer is reading this turn's cleaned audio from. */
+    private var cleanSource: ParcelFileDescriptor? = null
+
+    /** Set when this phone's recognizer won't take Netra's audio; the normal microphone is used from then on. */
+    private var cleanMicRefused = false
 
     private var speechRecognizer: SpeechRecognizer? = null
     private var isListening = false
@@ -148,13 +160,23 @@ class VoiceRecognizer(
                 if (bias.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(bias))
                 }
+                if (reduceNoise() && !cleanMicRefused && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    cleanMic.start()?.let { source ->
+                        cleanSource = source
+                        putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, source)
+                        putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+                        putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+                        putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, CleanMic.SAMPLE_RATE)
+                    }
+                }
             }
             try {
                 speechRecognizer?.startListening(intent)
                 isListening = true
-                Log.d(TAG, "Started listening (offline=$preferOffline)")
+                Log.d(TAG, "Started listening (offline=$preferOffline, cleaned=${cleanSource != null})")
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to start listening", e)
+                endCleanAudio()
                 isListening = false
                 onError("client_error", false)
             }
@@ -167,6 +189,19 @@ class VoiceRecognizer(
                 speechRecognizer?.stopListening()
                 isListening = false
             }
+            endCleanAudio()
+        }
+    }
+
+    /** Stops feeding cleaned audio, if this turn was using it. */
+    private fun endCleanAudio() {
+        val source = cleanSource ?: return
+        cleanSource = null
+        cleanMic.stop()
+        try {
+            source.close()
+        } catch (e: Exception) {
+            // Already closed.
         }
     }
 
@@ -202,6 +237,7 @@ class VoiceRecognizer(
         mainHandler.post {
             speechRecognizer?.cancel()
             isListening = false
+            endCleanAudio()
         }
     }
 
@@ -220,6 +256,7 @@ class VoiceRecognizer(
         mainHandler.post {
             speechRecognizer?.cancel()
             isListening = false
+            endCleanAudio()
             mainHandler.postDelayed({ startListening(preferOffline = false) }, RESTART_DELAY_MS)
         }
     }
@@ -230,6 +267,7 @@ class VoiceRecognizer(
             speechRecognizer = null
             isListening = false
             hasSpoken = false
+            endCleanAudio()
         }
     }
 
@@ -246,6 +284,7 @@ class VoiceRecognizer(
 
     override fun onEndOfSpeech() {
         isListening = false
+        mainHandler.post { endCleanAudio() }
     }
 
     override fun onError(error: Int) {
@@ -284,11 +323,26 @@ class VoiceRecognizer(
         val partial = lastPartial
         if (error == SpeechRecognizer.ERROR_NO_MATCH && !partial.isNullOrBlank()) {
             lastPartial = null
-            mainHandler.post { onResult(listOf(partial)) }
+            mainHandler.post {
+                endCleanAudio()
+                onResult(listOf(partial))
+            }
             return
         }
 
         mainHandler.post {
+            val wasCleaned = cleanSource != null
+            endCleanAudio()
+            // The recognizer wouldn't take Netra's own audio: it either failed
+            // straight away, or never read it. Use the normal microphone from
+            // now on, and listen again so the user isn't left hanging.
+            if (wasCleaned && !hasSpoken && (cleanMic.readerStalled || error !in SILENCE_ERRORS)) {
+                cleanMicRefused = true
+                Log.w(TAG, "Recognizer refused cleaned audio (error $error); using the normal microphone")
+                mainHandler.postDelayed({ startListening(preferOffline = false) }, RESTART_DELAY_MS)
+                return@post
+            }
+
             // These leave the underlying service in a state where the next
             // startListening() would fail too, so rebuild it now.
             if (error == SpeechRecognizer.ERROR_CLIENT ||
@@ -335,6 +389,7 @@ class VoiceRecognizer(
         retryingOffline = false
         val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
         Log.d(TAG, "onResults: $matches (hasSpoken=$hasSpoken)")
+        mainHandler.post { endCleanAudio() }
         val candidates = matches?.filter { it.isNotBlank() }.orEmpty()
         mainHandler.post { onResult(candidates) }
     }
@@ -365,6 +420,9 @@ class VoiceRecognizer(
             SpeechRecognizer.ERROR_TOO_MANY_REQUESTS,
             SpeechRecognizer.ERROR_AUDIO
         )
+
+        /** Errors that only mean nobody spoke, not that the cleaned audio was refused. */
+        val SILENCE_ERRORS = setOf(SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
 
         /** Alternatives to ask for; all of them get scored by the intent router. */
         const val MAX_RESULTS = 10

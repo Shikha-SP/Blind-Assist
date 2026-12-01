@@ -407,6 +407,8 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
                     onDeleteSavedPlace = netra::removeSavedPlace,
                     landmarkCallouts = netra.landmarkCallouts,
                     onLandmarkCalloutsChange = netra::applyLandmarkCallouts,
+                    reduceNoise = netra.reduceNoise,
+                    onReduceNoiseChange = netra::applyReduceNoise,
                     isPhoneAssistant = remember(permissionsVersion) { netra.isPhoneAssistant() },
                     onChooseAssistant = netra::openAssistantSettings,
                     emergencyContact = netra.emergencyContact,

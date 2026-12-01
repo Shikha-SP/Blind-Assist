@@ -75,6 +75,8 @@ fun SettingsScreen(
     onDeleteSavedPlace: (SavedPlace) -> Unit,
     landmarkCallouts: Boolean,
     onLandmarkCalloutsChange: (Boolean) -> Unit,
+    reduceNoise: Boolean,
+    onReduceNoiseChange: (Boolean) -> Unit,
     isPhoneAssistant: Boolean,
     onChooseAssistant: () -> Unit,
     emergencyContact: EmergencyContact?,
@@ -290,6 +292,13 @@ fun SettingsScreen(
         }
 
         SettingsGroup("Understanding you") {
+            ToggleRow(
+                title = "Reduce background noise",
+                subtitle = "Cleans up traffic and wind before Netra listens. New, so turn it off if I hear you worse",
+                checked = reduceNoise,
+                onCheckedChange = onReduceNoiseChange
+            )
+            GroupDivider()
             ToggleRow(
                 title = "Online answers",
                 subtitle = if (onlineAiAvailable) {
