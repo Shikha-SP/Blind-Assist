@@ -31,10 +31,14 @@ class CommandProcessor(
     private val gemini: GeminiAssistant,
 ) {
 
-    /** False once the day's free online answers are used up; see NetraPlus. */
+    /**
+     * False once the day's free online answers are used up; see NetraPlus.
+     * Only answering questions is limited. Working out what a command meant
+     * ("take me to ...") is never limited: that is part of getting around.
+     */
     var onlineAllowed: () -> Boolean = { true }
 
-    private val geminiOn: Boolean get() = prefs.useOnlineAi && gemini.isConfigured && onlineAllowed()
+    private val geminiOn: Boolean get() = prefs.useOnlineAi && gemini.isConfigured
 
     /** True when the last [process] call had to wait on the language model. */
     @Volatile
@@ -117,7 +121,7 @@ class CommandProcessor(
     ): String {
         localAnswer(question)?.let { return it }
 
-        if (geminiOn) {
+        if (geminiOn && onlineAllowed()) {
             gemini.answer(question, situation = prompt.takeIf { it != question }, onSentence = onSentence)?.let { return it }
         }
 
