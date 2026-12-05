@@ -95,12 +95,8 @@ fun PlusScreen(
 /** The status, as both shown and spoken. */
 fun statusLine(status: PlusStatus): String = when {
     status.isPlus && status.cancelled -> "You have Netra Plus until ${status.until}. It won't renew."
-
     status.isPlus -> "You have Netra Plus until ${status.until}."
-
     !status.onlineAvailable -> "Gemini answers are off, so there's nothing to count."
-
     status.remainingToday == 1 -> "You have 1 online answer left today."
-
     else -> "You have ${status.remainingToday} online answers left today."
 }
