@@ -86,7 +86,7 @@ def images_in(folder):
 
 
 def split_mine(items, rng):
-    """Half of each note's photos for training, half held out for testing.
+    """Three quarters of each note's photos for training, a quarter held out for testing.
 
     A note with only a handful of photos (a new design found online, say)
     keeps most of them for training and holds back a quarter, at least one.
@@ -101,7 +101,7 @@ def split_mine(items, rng):
     train, test = [], []
     for label, group in sorted(by_label.items()):
         group = sorted(group)
-        cut = len(group) // 2 if len(group) >= 20 else len(group) - max(1, len(group) // 4)
+        cut = len(group) * 3 // 4 if len(group) >= 20 else len(group) - max(1, len(group) // 4)
         train += group[:cut]
         test += group[cut:]
     return train, test
