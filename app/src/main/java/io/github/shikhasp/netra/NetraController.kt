@@ -52,6 +52,7 @@ import io.github.shikhasp.netra.feature.emergency.EmergencyMessage
 import io.github.shikhasp.netra.feature.emergency.EmergencyState
 import io.github.shikhasp.netra.feature.home.MenuOption
 import io.github.shikhasp.netra.feature.money.CurrencyClassifier
+import io.github.shikhasp.netra.feature.money.FrameSaver
 import io.github.shikhasp.netra.feature.money.MoneyReader
 import io.github.shikhasp.netra.feature.money.NoteVoter
 import io.github.shikhasp.netra.feature.money.Rupees
@@ -2491,7 +2492,10 @@ class NetraController(
             currency = classifier
             if (currentScreen != MenuOption.MONEY) return@launch
             // Events arrive on the camera's thread; handle them on the main one.
-            moneyReader = MoneyReader(classifier, onEvent = { event -> scope.launch { onMoneyEvent(event) } })
+            // Debug builds keep some of the frames the model sees, so the
+            // next round of training can use exactly what the phone sees.
+            val saver = if (BuildConfig.DEBUG) FrameSaver.forToday(app) else null
+            moneyReader = MoneyReader(classifier, onEvent = { event -> scope.launch { onMoneyEvent(event) } }, saver = saver)
         }
     }
 

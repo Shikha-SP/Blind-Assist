@@ -34,13 +34,20 @@ class CurrencyClassifier private constructor(private val interpreter: Interprete
     private val output = Array(1) { FloatArray(labels.size) }
     private val pixels = IntArray(SIZE * SIZE)
 
-    /** Classifies one camera frame. Synchronized: an [Interpreter] is not safe to share between threads. */
+    /**
+     * Classifies one camera frame. Synchronized: an [Interpreter] is not safe
+     * to share between threads.
+     *
+     * @param seen given the exact 224 x 224 picture the model looked at,
+     *   before it is thrown away; see [FrameSaver].
+     */
     @Synchronized
-    fun read(frame: Bitmap): Reading {
+    fun read(frame: Bitmap, seen: ((Bitmap) -> Unit)? = null): Reading {
         val side = min(frame.width, frame.height)
         val square = Bitmap.createBitmap(frame, (frame.width - side) / 2, (frame.height - side) / 2, side, side)
         val scaled = Bitmap.createScaledBitmap(square, SIZE, SIZE, true)
         scaled.getPixels(pixels, 0, SIZE, 0, 0, SIZE, SIZE)
+        seen?.invoke(scaled)
         if (scaled !== square && scaled !== frame) scaled.recycle()
         if (square !== frame) square.recycle()
 

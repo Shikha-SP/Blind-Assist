@@ -14,6 +14,8 @@ import io.github.shikhasp.netra.feature.camera.FrameAnalyzer
 class MoneyReader(
     private val classifier: CurrencyClassifier,
     private val onEvent: (NoteVoter.Event) -> Unit,
+    /** Keeps some of what the model sees, for training; null in release builds. */
+    private val saver: FrameSaver? = null,
     private val clock: () -> Long = { SystemClock.elapsedRealtime() },
 ) : FrameAnalyzer {
 
@@ -29,7 +31,7 @@ class MoneyReader(
 
         val frame = image.toBitmap()
         val reading = try {
-            classifier.read(frame)
+            classifier.read(frame) { seen -> saver?.offer(seen, now) }
         } finally {
             frame.recycle()
         }
