@@ -77,6 +77,7 @@ import io.github.shikhasp.netra.feature.places.SavedPlaces
 import io.github.shikhasp.netra.feature.plus.NetraPlus
 import io.github.shikhasp.netra.feature.plus.PlusStatus
 import io.github.shikhasp.netra.feature.plus.statusLine
+import io.github.shikhasp.netra.feature.settings.SettingsPage
 import io.github.shikhasp.netra.feature.voice.Awaiting
 import io.github.shikhasp.netra.feature.voice.EchoFilter
 import io.github.shikhasp.netra.feature.voice.IntentRouter
@@ -158,6 +159,15 @@ class NetraController(
     private val learnedCalls by lazy { LearnedCalls(load = { prefs.learnedCalls }, save = { prefs.learnedCalls = it }) }
     private val commands = CommandProcessor(llm, prefs, gemini)
     private val plus = NetraPlus(load = { prefs.netraPlus }, save = { prefs.netraPlus = it })
+
+    /** Which Settings page is open; null is the list of pages. */
+    var settingsPage by mutableStateOf<SettingsPage?>(null)
+        private set
+
+    fun openSettingsPage(page: SettingsPage) {
+        settingsPage = page
+        say("${page.title}.", show = false)
+    }
 
     /** Bumped when Netra Plus changes, so its screen redraws. */
     var plusVersion by mutableStateOf(0)
@@ -1022,6 +1032,7 @@ class NetraController(
 
             VoiceIntent.SETTINGS -> {
                 currentScreen = MenuOption.SETTINGS
+                settingsPage = null
                 awaiting = Awaiting.NOTHING
                 say("Settings. You can tell me to speak faster or slower.")
             }
@@ -1603,6 +1614,10 @@ class NetraController(
         }
         if (currentScreen == MenuOption.PLUS) {
             selectOption(MenuOption.SETTINGS)
+            return
+        }
+        if (currentScreen == MenuOption.SETTINGS && settingsPage != null) {
+            settingsPage = null
             return
         }
         val routeRunning = currentScreen == MenuOption.NAVIGATE && navState.isActive && !navState.isArrived
@@ -2368,6 +2383,8 @@ class NetraController(
             until = plus.plusUntil?.let(::spokenDay),
             cancelled = plus.cancelled,
             remainingToday = plus.remaining(today),
+            usedToday = plus.usedOn(today).coerceAtMost(plus.dailyFree),
+            dailyFree = plus.dailyFree,
             onlineAvailable = onlineAnswersOn()
         )
     }

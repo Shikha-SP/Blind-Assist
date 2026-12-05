@@ -15,7 +15,7 @@ package io.github.shikhasp.netra.feature.plus
 class NetraPlus(
     private val load: () -> String?,
     private val save: (String) -> Unit,
-    private val dailyFree: Int = FREE_ANSWERS_PER_DAY,
+    val dailyFree: Int = FREE_ANSWERS_PER_DAY,
 ) {
     private var day = -1L
     private var used = 0
@@ -82,7 +82,8 @@ class NetraPlus(
         persist()
     }
 
-    private fun usedOn(today: Long): Int = if (day == today) used else 0
+    /** Gemini answers counted today (not counted while Plus is on). */
+    fun usedOn(today: Long): Int = if (day == today) used else 0
 
     private fun persist() {
         save(listOf(day, used, plusUntil ?: "", if (cancelled) "1" else "0", toldDay).joinToString("|"))
@@ -104,6 +105,9 @@ data class PlusStatus(
     val until: String?,
     val cancelled: Boolean,
     val remainingToday: Int,
+    /** Gemini answers used today, out of [dailyFree], for free users. */
+    val usedToday: Int = 0,
+    val dailyFree: Int = NetraPlus.FREE_ANSWERS_PER_DAY,
     /** False when online answers are off or not set up, so there's nothing to limit. */
     val onlineAvailable: Boolean,
 )

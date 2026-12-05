@@ -433,6 +433,9 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
                     permissions = remember(permissionsVersion) { permissionItems(netra) },
                     onOpenAppSettings = netra::openAppSettings,
                     onRunSetup = netra::restartOnboarding,
+                    page = netra.settingsPage,
+                    onOpenPage = netra::openSettingsPage,
+                    onBack = netra::onBackPressed,
                     modifier = padding
                 )
 
