@@ -20,10 +20,8 @@ class NoteVoterTest {
     private fun frames(count: Int, label: String, confidence: Float = 0.95f, light: Float = 120f): List<Event> = (1..count).mapNotNull { frame(label, confidence, light) }
 
     @Test
-    fun `a note is said after four agreeing frames, once`() {
-        assertNull(frame("100"))
-        assertNull(frame("100"))
-        assertNull(frame("100"))
+    fun `a note is said after six agreeing frames, once`() {
+        assertEquals(emptyList<Event>(), frames(5, "100"))
         assertEquals(Event.Note("100"), frame("100"))
         assertEquals(emptyList<Event>(), frames(10, "100"))
     }
@@ -35,26 +33,24 @@ class NoteVoterTest {
 
     @Test
     fun `a disagreeing frame starts the count again`() {
-        frame("50")
-        frame("50")
-        frame("50")
+        frames(5, "50")
         frame("20")
-        assertNull(frame("50"))
-        assertNull(frame("50"))
-        assertNull(frame("50"))
+        assertEquals(emptyList<Event>(), frames(5, "50"))
         assertEquals(Event.Note("50"), frame("50"))
     }
 
     @Test
     fun `a different note is said straight away`() {
-        frames(4, "100")
+        frames(6, "100")
         assertEquals(listOf<Event>(Event.Note("1000", correction = true)), frames(6, "1000"))
     }
 
     @Test
-    fun `the 500 and 1000 need six agreeing frames`() {
-        assertEquals(emptyList<Event>(), frames(5, "500"))
-        assertEquals(Event.Note("500"), frame("500"))
+    fun `a few frames of the wrong note are not said`() {
+        frames(6, "5")
+        frames(20, Rupees.NONE)
+        assertEquals(emptyList<Event>(), frames(4, "20"))
+        assertEquals(listOf<Event>(Event.Note("5")), frames(6, "5"))
     }
 
     @Test
@@ -67,7 +63,7 @@ class NoteVoterTest {
 
     @Test
     fun `a blurry frame or two does not repeat the same note`() {
-        frames(4, "100")
+        frames(6, "100")
         frame("100", confidence = 0.4f)
         frame(Rupees.NONE)
         assertEquals(emptyList<Event>(), frames(5, "100"))
@@ -75,9 +71,9 @@ class NoteVoterTest {
 
     @Test
     fun `the same note is said again after it was taken away`() {
-        frames(4, "100")
+        frames(6, "100")
         frames(10, Rupees.NONE)
-        assertEquals(listOf<Event>(Event.Note("100")), frames(4, "100"))
+        assertEquals(listOf<Event>(Event.Note("100")), frames(6, "100"))
     }
 
     @Test
@@ -113,7 +109,7 @@ class NoteVoterTest {
     @Test
     fun `reading a note puts off the hint`() {
         frames(20, Rupees.NONE)
-        frames(4, "10")
+        frames(6, "10")
         assertEquals(emptyList<Event>(), frames(20, Rupees.NONE))
     }
 
@@ -128,7 +124,7 @@ class NoteVoterTest {
 
     @Test
     fun `a different note after a gap is not a correction`() {
-        frames(4, "100")
+        frames(6, "100")
         frames(10, Rupees.NONE)
         assertEquals(listOf<Event>(Event.Note("500")), frames(6, "500"))
     }

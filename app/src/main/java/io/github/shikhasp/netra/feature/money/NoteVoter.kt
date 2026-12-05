@@ -7,9 +7,10 @@ package io.github.shikhasp.netra.feature.money
  * One frame is not to be trusted. A hand moving the note blurs it, a fold
  * hides the number, and the model can be sure of one note on one frame and of
  * another on the next. So a note is only said once the same one has been
- * read confidently on [streakNeeded] frames in a row, or [bigStreakNeeded]
- * for the 500 and 1000: those two get mixed up more than any others, and
- * being told 500 for a 1000 costs the most. It isn't said again
+ * read confidently on [streakNeeded] frames in a row, about 1.2 seconds.
+ * Four frames let through slips like a 5 read as 20 or a 1000 as 500 for a
+ * moment; a wrong note costs the user money, a fraction of a second doesn't.
+ * It isn't said again
  * while it stays in view, or holding a note still would mean hearing "one
  * hundred rupees" every second; it is said again when the note goes away and
  * comes back, or as a reminder after [REPEAT_MS].
@@ -19,7 +20,6 @@ package io.github.shikhasp.netra.feature.money
 class NoteVoter(
     private val threshold: Float = THRESHOLD,
     private val streakNeeded: Int = STREAK,
-    private val bigStreakNeeded: Int = BIG_STREAK,
 ) {
     /** Something worth telling the user. */
     sealed interface Event {
@@ -82,8 +82,7 @@ class NoteVoter(
         }
 
         if (label == candidate) streak++ else startStreak(label)
-        val needed = if (label in BIG_NOTES) bigStreakNeeded else streakNeeded
-        if (streak < needed) return null
+        if (streak < streakNeeded) return null
 
         val sameNote = label == lastSpoken
         val cameBack = nowMs - lastConfirmedAt >= CLEAR_MS
@@ -123,11 +122,7 @@ class NoteVoter(
         const val THRESHOLD = 0.85f
 
         /** Frames in a row that must agree before a note is said. */
-        const val STREAK = 4
-
-        /** The same for the 500 and 1000, about 1.2 seconds instead of 0.8. */
-        const val BIG_STREAK = 6
-        val BIG_NOTES = setOf("500", "1000")
+        const val STREAK = 6
 
         /** A note out of view this long has gone away; showing it again says it again. */
         const val CLEAR_MS = 1_500L
