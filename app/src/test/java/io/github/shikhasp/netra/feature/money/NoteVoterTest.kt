@@ -48,7 +48,21 @@ class NoteVoterTest {
     @Test
     fun `a different note is said straight away`() {
         frames(4, "100")
-        assertEquals(listOf<Event>(Event.Note("1000", correction = true)), frames(4, "1000"))
+        assertEquals(listOf<Event>(Event.Note("1000", correction = true)), frames(6, "1000"))
+    }
+
+    @Test
+    fun `the 500 and 1000 need six agreeing frames`() {
+        assertEquals(emptyList<Event>(), frames(5, "500"))
+        assertEquals(Event.Note("500"), frame("500"))
+    }
+
+    @Test
+    fun `a few frames of 500 in a 1000 are not said`() {
+        frames(6, "1000")
+        frames(20, Rupees.NONE)
+        assertEquals(emptyList<Event>(), frames(4, "500"))
+        assertEquals(listOf<Event>(Event.Note("1000")), frames(6, "1000"))
     }
 
     @Test
@@ -68,7 +82,7 @@ class NoteVoterTest {
 
     @Test
     fun `a note held still is repeated now and then`() {
-        frames(4, "500")
+        frames(6, "500")
         val events = frames(60, "500")
         assertEquals(listOf<Event>(Event.Note("500")), events)
     }
@@ -116,6 +130,6 @@ class NoteVoterTest {
     fun `a different note after a gap is not a correction`() {
         frames(4, "100")
         frames(10, Rupees.NONE)
-        assertEquals(listOf<Event>(Event.Note("500")), frames(4, "500"))
+        assertEquals(listOf<Event>(Event.Note("500")), frames(6, "500"))
     }
 }
