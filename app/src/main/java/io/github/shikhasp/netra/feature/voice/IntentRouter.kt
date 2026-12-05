@@ -97,6 +97,9 @@ enum class VoiceIntent {
     /** "How many questions do I have left?" */
     PLUS_STATUS,
 
+    /** "How is Netra Plus different?": what changes with Plus and what doesn't. */
+    PLUS_DIFFERENCE,
+
     /** "Cancel Netra Plus." */
     CANCEL_PLUS,
 
@@ -451,6 +454,7 @@ object IntentRouter {
         val intent = when {
             matches(tokens, CANCEL_PLUS_PHRASES) -> VoiceIntent.CANCEL_PLUS
             matches(tokens, PLUS_STATUS_PHRASES) -> VoiceIntent.PLUS_STATUS
+            matches(tokens, PLUS_DIFFERENCE_PHRASES) -> VoiceIntent.PLUS_DIFFERENCE
             matches(tokens, NETRA_PLUS_PHRASES) -> VoiceIntent.NETRA_PLUS
             else -> return null
         }
@@ -725,6 +729,21 @@ object IntentRouter {
         "questions left", "answers left", "questions do i have", "answers do i have",
         "how many questions", "how many answers", "do i have netra plus", "do i have plus",
         "am i subscribed", "my subscription", "when does netra plus end", "when does my plus end"
+    )
+    private val PLUS_DIFFERENCE_PHRASES = phrases(
+        "plus different",
+        "difference between free and plus",
+        "difference with plus",
+        "difference with netra plus",
+        "what do i get with plus",
+        "what do i get with netra plus",
+        "what does netra plus give",
+        "what does plus give",
+        "is netra plus worth",
+        "is plus worth",
+        "free and plus",
+        "free or plus",
+        "what is free"
     )
     private val NETRA_PLUS_PHRASES = phrases(
         "netra plus", "nitra plus", "netra premium", "get plus", "buy plus", "subscribe",

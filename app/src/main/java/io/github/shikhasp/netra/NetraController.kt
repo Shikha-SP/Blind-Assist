@@ -75,6 +75,7 @@ import io.github.shikhasp.netra.feature.onboarding.OnboardingStep
 import io.github.shikhasp.netra.feature.places.SavedPlace
 import io.github.shikhasp.netra.feature.places.SavedPlaces
 import io.github.shikhasp.netra.feature.plus.NetraPlus
+import io.github.shikhasp.netra.feature.plus.PlusDifferences
 import io.github.shikhasp.netra.feature.plus.PlusStatus
 import io.github.shikhasp.netra.feature.plus.statusLine
 import io.github.shikhasp.netra.feature.settings.SettingsPage
@@ -1105,6 +1106,11 @@ class NetraController(
             VoiceIntent.NETRA_PLUS -> offerPlus()
 
             VoiceIntent.PLUS_STATUS -> say(statusLine(plusStatus()))
+
+            VoiceIntent.PLUS_DIFFERENCE -> {
+                currentScreen = MenuOption.PLUS
+                say(PlusDifferences.spoken(plusStatus().isPlus))
+            }
 
             VoiceIntent.CANCEL_PLUS -> offerCancelPlus()
 

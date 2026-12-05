@@ -80,7 +80,15 @@ fun PlusScreen(
             color = c.text,
             modifier = Modifier.semantics { heading() }
         )
-        Comparison(status.isPlus)
+        Comparison()
+
+        Text(
+            "How Free and Plus differ",
+            style = MaterialTheme.typography.titleMedium,
+            color = c.text,
+            modifier = Modifier.semantics { heading() }
+        )
+        PlusDifferences.ALL.forEach { DifferenceCard(it) }
 
         when {
             !status.isPlus -> NetraButton(
@@ -174,9 +182,31 @@ private fun AnswersBar(used: Int, total: Int) {
     }
 }
 
+/** One thing explained: what it's like on Free, and with Plus. */
+@Composable
+private fun DifferenceCard(difference: PlusDifferences.Difference) {
+    val c = NetraTheme.colors
+    val d = NetraTheme.dimens
+    val shape = RoundedCornerShape(d.radiusMedium)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(c.surface)
+            .border(1.dp, c.outline, shape)
+            .padding(16.dp)
+            .semantics(mergeDescendants = true) { },
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(difference.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = c.text)
+        Text("Free: ${difference.free}", style = MaterialTheme.typography.bodyMedium, color = c.text)
+        Text("Plus: ${difference.plus}", style = MaterialTheme.typography.bodyMedium, color = c.text)
+    }
+}
+
 /** Free and Plus side by side, one row per feature, each read as a sentence. */
 @Composable
-private fun Comparison(isPlus: Boolean) {
+private fun Comparison() {
     val c = NetraTheme.colors
     val d = NetraTheme.dimens
     val shape = RoundedCornerShape(d.radiusMedium)
@@ -188,13 +218,6 @@ private fun Comparison(isPlus: Boolean) {
     ) {
         ComparisonRow("", "Free", "Plus", header = true)
         FEATURES.forEach { (feature, free, plus) -> ComparisonRow(feature, free, plus) }
-    }
-    if (!isPlus) {
-        Text(
-            "Navigation, emergency help, calls and reading money are never limited, with or without Plus.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = c.textSecondary
-        )
     }
 }
 

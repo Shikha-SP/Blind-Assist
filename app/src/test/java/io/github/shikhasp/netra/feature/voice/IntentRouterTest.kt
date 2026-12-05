@@ -319,6 +319,9 @@ class IntentRouterTest {
         assertEquals(VoiceIntent.CANCEL_PLUS, intentOf("cancel my subscription"))
         assertEquals(VoiceIntent.CANCEL_PLUS, intentOf("cancel netra plus"))
         assertEquals(VoiceIntent.HOME, intentOf("cancel"))
+        assertEquals(VoiceIntent.PLUS_DIFFERENCE, intentOf("how is netra plus different"))
+        assertEquals(VoiceIntent.PLUS_DIFFERENCE, intentOf("what do I get with netra plus"))
+        assertEquals(VoiceIntent.PLUS_DIFFERENCE, intentOf("what's the difference between free and plus"))
     }
 
     @Test
