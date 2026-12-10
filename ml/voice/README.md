@@ -1,0 +1,33 @@
+# Voice in noise
+
+Measures how well Netra's spoken commands are understood in street noise,
+with no cleaning, with the app's own `NoiseCleaner` (`noise_cleaner.py` is a
+Python copy of it) and with RNNoise, a small neural noise remover.
+
+## Recordings
+
+Put these in `ml/datasets/voice/` (not committed):
+
+- `quiet/` — one recording, in a quiet room, of the 20 commands in
+  `commands.txt`, in order, with a pause of 2–3 seconds between them.
+- `noise/` — one or more recordings of street noise with nobody talking to
+  the phone (traffic, horns, people), a couple of minutes in all.
+- `street/` (optional) — the same 20 commands, in order, said on a busy
+  street, holding the phone as you would when using Netra.
+
+Any format the phone's voice recorder makes (m4a, mp3, wav) works.
+
+## Run
+
+In WSL:
+
+    cd /mnt/c/Users/ACER/AndroidStudioProjects/BlindAssist/ml
+    conda activate netra
+    pip install -r voice/requirements.txt
+    python voice/eval_voice.py --data datasets/voice
+
+It writes `datasets/voice/out/results.md`, plus every cleaned version as a
+wav to listen to.
+
+Whisper stands in for the phone's Google recogniser, so the numbers compare
+the cleaners with each other rather than giving the phone's own accuracy.
