@@ -18,3 +18,5 @@ local.properties
 /app/src/main/assets/models/
 *.litertlm
 *.onnx
+# The speaker model is small, Apache 2.0 and needed for "only answer my voice".
+!/app/src/main/assets/speaker.onnx

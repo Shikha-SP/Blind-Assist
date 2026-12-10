@@ -1,6 +1,8 @@
 package io.github.shikhasp.netra.feature.voice
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -309,6 +311,26 @@ class IntentRouterTest {
         assertEquals(VoiceIntent.MONEY, intentOf("yo kati ko note ho"))
         assertEquals(VoiceIntent.ASK, intentOf("what currency do they use in japan"))
         assertEquals(VoiceIntent.NAVIGATE, intentOf("take me to the money exchange"))
+    }
+
+    @Test
+    fun `owner voice by voice`() {
+        assertEquals(VoiceIntent.OWNER_VOICE_SETUP, intentOf("learn my voice"))
+        assertEquals(VoiceIntent.OWNER_VOICE_SETUP, intentOf("record my voice again"))
+        assertEquals(VoiceIntent.OWNER_VOICE_ON, intentOf("only answer my voice"))
+        assertEquals(VoiceIntent.OWNER_VOICE_ON, intentOf("only listen to me"))
+        assertEquals(VoiceIntent.OWNER_VOICE_OFF, intentOf("answer everyone"))
+        assertEquals(VoiceIntent.OWNER_VOICE_OFF, intentOf("stop checking my voice"))
+        assertEquals(VoiceIntent.OWNER_VOICE_OFF, intentOf("don't check my voice"))
+        assertEquals(VoiceIntent.OWNER_VOICE_STATUS, intentOf("do you ignore other people's voices"))
+        assertEquals(VoiceIntent.OWNER_VOICE_STATUS, intentOf("will you answer anyone else"))
+        assertEquals(VoiceIntent.OWNER_VOICE_STATUS, intentOf("do you only listen to me"))
+        assertEquals(VoiceIntent.OWNER_VOICE_STATUS, intentOf("do you know my voice"))
+        assertNotEquals(VoiceIntent.OWNER_VOICE_STATUS, intentOf("can you check if someone is at the door"))
+        assertNotEquals(VoiceIntent.OWNER_VOICE_STATUS, intentOf("do people listen to music in Nepal"))
+        assertNotEquals(VoiceIntent.OWNER_VOICE_STATUS, intentOf("do you know the way to Thamel"))
+        assertTrue(IntentRouter.isEmergency("help I need emergency"))
+        assertFalse(IntentRouter.isEmergency("take me home"))
     }
 
     @Test

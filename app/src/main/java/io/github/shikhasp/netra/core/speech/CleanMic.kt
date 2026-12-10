@@ -9,6 +9,7 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
 import java.io.IOException
+import kotlin.math.sqrt
 
 /**
  * Netra's own microphone, for voice isolation.
@@ -19,6 +20,15 @@ import java.io.IOException
  * microphone, turns on Android's own noise suppressor where the phone has
  * one, runs every 20 ms through [NoiseCleaner], and writes the result into a
  * pipe whose other end goes to the recognizer.
+ *
+ * It also keeps a copy of what it heard, before any cleaning, so Netra can
+ * check whose voice it was ([recording]; see feature/ownervoice). With
+ * `clean` off it does only that, and the recognizer hears the plain
+ * microphone.
+ *
+ * A recognizer given a stream may wait for it to end rather than notice the
+ * user has stopped talking, so the stream is ended once they pause (see
+ * [Endpointer]), as the recognizer would do with its own microphone.
  *
  * Not every recognizer reads from a stream it is given. If it doesn't, the
  * pipe fills up and writing stalls; [readerStalled] reports that so
@@ -33,6 +43,11 @@ class CleanMic {
     @Volatile var readerStalled = false
         private set
 
+    /** This turn's audio as the microphone gave it, before cleaning. */
+    private val heard = ShortArray(SAMPLE_RATE * (MAX_MS / 1000).toInt())
+
+    @Volatile private var heardCount = 0
+
     /** Whether the phone's own noise suppressor was on, for the log. */
     @Volatile var phoneSuppressor = false
         private set
@@ -40,11 +55,15 @@ class CleanMic {
     /**
      * Starts recording and returns the end of the pipe the recognizer reads,
      * or null if the microphone couldn't be opened.
+     *
+     * @param clean run the noise suppressor and [NoiseCleaner] on what the
+     *   recognizer hears; otherwise it gets the microphone as it is.
      */
     @SuppressLint("MissingPermission") // Netra only listens once RECORD_AUDIO is granted.
-    fun start(): ParcelFileDescriptor? {
+    fun start(clean: Boolean = true): ParcelFileDescriptor? {
         stop()
         readerStalled = false
+        heardCount = 0
         val minBuffer = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL, ENCODING)
         if (minBuffer <= 0) return null
         val record = try {
@@ -57,7 +76,7 @@ class CleanMic {
             record.release()
             return null
         }
-        val suppressor = if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(record.audioSessionId) else null
+        val suppressor = if (clean && NoiseSuppressor.isAvailable()) NoiseSuppressor.create(record.audioSessionId) else null
         suppressor?.enabled = true
         phoneSuppressor = suppressor?.enabled == true
 
@@ -79,13 +98,16 @@ class CleanMic {
             return null
         }
         running = true
-        thread = Thread({ pump(record, suppressor, writeEnd) }, "CleanMic").apply {
+        thread = Thread({ pump(record, suppressor, writeEnd, clean) }, "CleanMic").apply {
             isDaemon = true
             start()
         }
-        Log.d(TAG, "Recording (phone noise suppressor: $phoneSuppressor)")
+        Log.d(TAG, "Recording (cleaning: $clean, phone noise suppressor: $phoneSuppressor)")
         return readEnd
     }
+
+    /** What this turn has heard so far, before cleaning, 16 kHz mono. */
+    fun recording(): ShortArray = heard.copyOf(heardCount)
 
     /** Stops recording. The recognizer sees the end of the stream. */
     fun stop() {
@@ -93,8 +115,10 @@ class CleanMic {
         thread = null
     }
 
-    private fun pump(record: AudioRecord, suppressor: NoiseSuppressor?, writeEnd: ParcelFileDescriptor) {
+    private fun pump(record: AudioRecord, suppressor: NoiseSuppressor?, writeEnd: ParcelFileDescriptor, clean: Boolean) {
         val cleaner = NoiseCleaner(SAMPLE_RATE)
+        // A little longer than the recognizer's own pause (see VoiceRecognizer), so nobody is cut off.
+        val endpointer = Endpointer(waitMs = WAIT_MS, endSilenceMs = 1_800, maxMs = MAX_MS.toInt())
         val samples = ShortArray(SAMPLE_RATE / 50)
         val bytes = ByteArray(samples.size * 2)
         val started = SystemClock.elapsedRealtime()
@@ -104,7 +128,15 @@ class CleanMic {
                 while (running && SystemClock.elapsedRealtime() - started < MAX_MS) {
                     val n = record.read(samples, 0, samples.size)
                     if (n <= 0) break
-                    cleaner.process(samples, n)
+                    val room = minOf(n, heard.size - heardCount)
+                    if (room > 0) {
+                        System.arraycopy(samples, 0, heard, heardCount, room)
+                        heardCount += room
+                    }
+                    var sum = 0.0
+                    for (i in 0 until n) sum += samples[i].toDouble() * samples[i]
+                    val state = endpointer.offer(sqrt(sum / n).toFloat())
+                    if (clean) cleaner.process(samples, n)
                     for (i in 0 until n) {
                         val s = samples[i].toInt()
                         bytes[2 * i] = s.toByte()
@@ -120,6 +152,10 @@ class CleanMic {
                         break
                     }
                     written += n * 2
+                    if (state == Endpointer.State.DONE || state == Endpointer.State.NO_SPEECH) {
+                        Log.d(TAG, "Ending the stream: $state")
+                        break
+                    }
                 }
             }
         } catch (e: IOException) {
@@ -145,5 +181,8 @@ class CleanMic {
         /** Longest a single turn is recorded, in case the recognizer never stops. */
         private const val MAX_MS = 15_000L
         private const val STALL_MS = 1_000L
+
+        /** Ends the stream if nobody has started talking by then. */
+        private const val WAIT_MS = 8_000
     }
 }

@@ -3,3 +3,4 @@ jiwer
 soundfile
 scipy
 pyrnnoise
+sherpa-onnx
