@@ -47,6 +47,9 @@ class VoiceRecognizer(
     /** The pipe the recognizer is reading this turn's cleaned audio from. */
     private var cleanSource: ParcelFileDescriptor? = null
 
+    /** Whether the current or last turn was sent through [cleanMic]. */
+    private var turnCleaned = false
+
     /** Set when this phone's recognizer won't take Netra's audio; the normal microphone is used from then on. */
     private var cleanMicRefused = false
 
@@ -160,9 +163,11 @@ class VoiceRecognizer(
                 if (bias.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(bias))
                 }
+                turnCleaned = false
                 if (reduceNoise() && !cleanMicRefused && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     cleanMic.start()?.let { source ->
                         cleanSource = source
+                        turnCleaned = true
                         putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, source)
                         putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
                         putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
@@ -391,6 +396,16 @@ class VoiceRecognizer(
         Log.d(TAG, "onResults: $matches (hasSpoken=$hasSpoken)")
         mainHandler.post { endCleanAudio() }
         val candidates = matches?.filter { it.isNotBlank() }.orEmpty()
+        // Netra's audio went in and nothing came out: this phone's recognizer
+        // takes the stream but doesn't really listen to it. Use the normal
+        // microphone from now on and listen again.
+        if (candidates.isEmpty() && turnCleaned && !cleanMicRefused) {
+            cleanMicRefused = true
+            turnCleaned = false
+            Log.w(TAG, "Empty result from Netra's own audio; using the normal microphone")
+            mainHandler.postDelayed({ startListening(preferOffline = false) }, RESTART_DELAY_MS)
+            return
+        }
         mainHandler.post { onResult(candidates) }
     }
 

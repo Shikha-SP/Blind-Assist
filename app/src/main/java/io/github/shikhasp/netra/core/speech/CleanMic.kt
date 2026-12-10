@@ -9,6 +9,7 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
 import java.io.IOException
+import kotlin.math.sqrt
 
 /**
  * Netra's own microphone, for voice isolation.
@@ -19,6 +20,10 @@ import java.io.IOException
  * microphone, turns on Android's own noise suppressor where the phone has
  * one, runs every 20 ms through [NoiseCleaner], and writes the result into a
  * pipe whose other end goes to the recognizer.
+ *
+ * A recognizer given a stream may wait for it to end rather than notice the
+ * user has stopped talking, so the stream is ended once they pause (see
+ * [Endpointer]), as the recognizer would do with its own microphone.
  *
  * Not every recognizer reads from a stream it is given. If it doesn't, the
  * pipe fills up and writing stalls; [readerStalled] reports that so
@@ -95,6 +100,8 @@ class CleanMic {
 
     private fun pump(record: AudioRecord, suppressor: NoiseSuppressor?, writeEnd: ParcelFileDescriptor) {
         val cleaner = NoiseCleaner(SAMPLE_RATE)
+        // A little longer than the recognizer's own pause (see VoiceRecognizer), so nobody is cut off.
+        val endpointer = Endpointer(waitMs = WAIT_MS, endSilenceMs = 1_800, maxMs = MAX_MS.toInt())
         val samples = ShortArray(SAMPLE_RATE / 50)
         val bytes = ByteArray(samples.size * 2)
         val started = SystemClock.elapsedRealtime()
@@ -104,6 +111,9 @@ class CleanMic {
                 while (running && SystemClock.elapsedRealtime() - started < MAX_MS) {
                     val n = record.read(samples, 0, samples.size)
                     if (n <= 0) break
+                    var sum = 0.0
+                    for (i in 0 until n) sum += samples[i].toDouble() * samples[i]
+                    val state = endpointer.offer(sqrt(sum / n).toFloat())
                     cleaner.process(samples, n)
                     for (i in 0 until n) {
                         val s = samples[i].toInt()
@@ -120,6 +130,10 @@ class CleanMic {
                         break
                     }
                     written += n * 2
+                    if (state == Endpointer.State.DONE || state == Endpointer.State.NO_SPEECH) {
+                        Log.d(TAG, "Ending the stream: $state")
+                        break
+                    }
                 }
             }
         } catch (e: IOException) {
@@ -145,5 +159,8 @@ class CleanMic {
         /** Longest a single turn is recorded, in case the recognizer never stops. */
         private const val MAX_MS = 15_000L
         private const val STALL_MS = 1_000L
+
+        /** Ends the stream if nobody has started talking by then. */
+        private const val WAIT_MS = 8_000
     }
 }
