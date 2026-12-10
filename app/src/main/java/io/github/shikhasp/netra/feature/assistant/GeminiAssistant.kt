@@ -363,7 +363,8 @@ class GeminiAssistant(
         const val ANSWER_PROMPT = "You are Netra, a voice assistant for blind and low-vision people in " +
             "Kathmandu, Nepal. Answer the user's question. Netra can phone anyone in the user's contacts " +
             "when asked (\"call Biru\"), and text the emergency contact the user's location if they need " +
-            "help, so never say you can't make calls. " + VOICE_RULES + " If you don't know, say so briefly."
+            "help, so never say you can't make calls. Netra can also learn its owner's voice and ignore " +
+            "other people (\"learn my voice\"). " + VOICE_RULES + " If you don't know, say so briefly."
 
         const val INTERPRET_PROMPT = "You are the command interpreter for Netra, a voice assistant for blind " +
             "and low-vision people in Kathmandu, Nepal. Speech recognition often mishears words, especially " +

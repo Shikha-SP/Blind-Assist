@@ -55,7 +55,7 @@ android {
 
     // Do not compress on-device model weights so they can be mmap'ed by the runtimes.
     androidResources {
-        noCompress += listOf("litertlm", "tflite")
+        noCompress += listOf("litertlm", "tflite", "onnx")
     }
 
     // Native libraries for every ABI (LiteRT-LM in particular) made a single
@@ -81,6 +81,10 @@ android {
 }
 
 dependencies {
+    // sherpa-onnx 2.0.4 (k2-fsa, Apache 2.0), for the speaker model behind
+    // "only answer my voice". The release AAR with the x86 libraries removed,
+    // since x86 isn't built (see splits).
+    implementation(files("libs/sherpa-onnx-2.0.4-no-x86.aar"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)

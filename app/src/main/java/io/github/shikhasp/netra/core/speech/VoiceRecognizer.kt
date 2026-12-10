@@ -40,6 +40,8 @@ class VoiceRecognizer(
     private val onPartial: (String) -> Unit = {},
     /** Whether to clean the audio up first; see [CleanMic]. Read at every turn. */
     private val reduceNoise: () -> Boolean = { false },
+    /** Whether to keep each turn's audio so the speaker can be checked; see [lastTurnAudio]. Read at every turn. */
+    private val keepAudio: () -> Boolean = { false },
 ) : RecognitionListener {
 
     private val cleanMic = CleanMic()
@@ -47,8 +49,18 @@ class VoiceRecognizer(
     /** The pipe the recognizer is reading this turn's cleaned audio from. */
     private var cleanSource: ParcelFileDescriptor? = null
 
-    /** Whether the current or last turn was sent through [cleanMic]. */
-    private var turnCleaned = false
+    /** Whether the current or last turn went through [cleanMic], so its audio was kept. */
+    private var turnRecorded = false
+
+    /**
+     * What the user said in the last turn, 16 kHz mono, or null if it wasn't
+     * recorded: [keepAudio] was off, the phone is older than Android 13, or
+     * its recognizer wouldn't take Netra's audio.
+     */
+    fun lastTurnAudio(): ShortArray? = if (turnRecorded) cleanMic.recording() else null
+
+    /** False once this phone's recognizer has shown it won't listen to Netra's own audio. */
+    val canUseOwnAudio: Boolean get() = !cleanMicRefused
 
     /** Set when this phone's recognizer won't take Netra's audio; the normal microphone is used from then on. */
     private var cleanMicRefused = false
@@ -163,11 +175,12 @@ class VoiceRecognizer(
                 if (bias.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(bias))
                 }
-                turnCleaned = false
-                if (reduceNoise() && !cleanMicRefused && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    cleanMic.start()?.let { source ->
+                val clean = reduceNoise()
+                turnRecorded = false
+                if ((clean || keepAudio()) && !cleanMicRefused && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    cleanMic.start(clean)?.let { source ->
                         cleanSource = source
-                        turnCleaned = true
+                        turnRecorded = true
                         putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, source)
                         putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
                         putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
@@ -399,9 +412,9 @@ class VoiceRecognizer(
         // Netra's audio went in and nothing came out: this phone's recognizer
         // takes the stream but doesn't really listen to it. Use the normal
         // microphone from now on and listen again.
-        if (candidates.isEmpty() && turnCleaned && !cleanMicRefused) {
+        if (candidates.isEmpty() && turnRecorded && !cleanMicRefused) {
             cleanMicRefused = true
-            turnCleaned = false
+            turnRecorded = false
             Log.w(TAG, "Empty result from Netra's own audio; using the normal microphone")
             mainHandler.postDelayed({ startListening(preferOffline = false) }, RESTART_DELAY_MS)
             return

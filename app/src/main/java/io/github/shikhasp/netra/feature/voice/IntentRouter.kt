@@ -103,6 +103,18 @@ enum class VoiceIntent {
     /** "Cancel Netra Plus." */
     CANCEL_PLUS,
 
+    /** "Learn my voice", "record my voice again": set up "only answer my voice". */
+    OWNER_VOICE_SETUP,
+
+    /** "Only answer my voice": turn the check on, setting it up first if needed. */
+    OWNER_VOICE_ON,
+
+    /** "Answer everyone", "stop checking my voice". */
+    OWNER_VOICE_OFF,
+
+    /** "Do you ignore other people's voices?": whether the check is on. */
+    OWNER_VOICE_STATUS,
+
     /** Nothing matched confidently. */
     UNKNOWN,
 }
@@ -184,6 +196,7 @@ object IntentRouter {
         // question rules, which would send them to Gemini.
         if (ctx.awaiting != Awaiting.DESTINATION) {
             plusRequest(tokens)?.let { return it.copy(transcript = raw) }
+            ownerVoiceRequest(tokens)?.let { return it.copy(transcript = raw) }
         }
 
         // "Save this place as home", "delete the saved place office". Early,
@@ -460,6 +473,36 @@ object IntentRouter {
         }
         return RoutedIntent(intent, confidence = 0.95f)
     }
+
+    private fun ownerVoiceRequest(tokens: List<String>): RoutedIntent? {
+        val intent = when {
+            asksAboutOwnerVoice(tokens) -> VoiceIntent.OWNER_VOICE_STATUS
+            matches(tokens, OWNER_VOICE_OFF_PHRASES) -> VoiceIntent.OWNER_VOICE_OFF
+            matches(tokens, OWNER_VOICE_SETUP_PHRASES) -> VoiceIntent.OWNER_VOICE_SETUP
+            matches(tokens, OWNER_VOICE_ON_PHRASES) -> VoiceIntent.OWNER_VOICE_ON
+            else -> return null
+        }
+        return RoutedIntent(intent, confidence = 0.95f)
+    }
+
+    /**
+     * A question about the voice check rather than an order: "do you ignore
+     * other voices?", "will you answer other people?", "do you know my voice?".
+     */
+    private fun asksAboutOwnerVoice(tokens: List<String>): Boolean {
+        if (tokens.size < 3 || tokens[0] !in QUESTION_STARTS || "you" !in tokens) return false
+        val voice = "voice" in tokens || "voices" in tokens
+        val others = tokens.any { it in OTHER_PEOPLE }
+        val onlyMe = "only" in tokens && ("me" in tokens || "my" in tokens)
+        val checking = tokens.any { it in VOICE_CHECK_VERBS }
+        return (voice || others || onlyMe) && (checking || voice)
+    }
+
+    /**
+     * Whether [text] asks for help, like "help I need emergency". Such a
+     * request is never held back by the owner-voice check.
+     */
+    fun isEmergency(text: String): Boolean = matches(tokenize(text), EMERGENCY_PHRASES)
 
     /** "Call it home", "it's the office" in answer to "what should I call this place?". */
     private fun nameAfterLeadIn(raw: String): String = NAME_LEAD_IN.replace(raw.trim(), "")
@@ -749,6 +792,43 @@ object IntentRouter {
         "netra plus", "nitra plus", "netra premium", "get plus", "buy plus", "subscribe",
         "subscription", "upgrade netra", "premium version", "unlimited answers",
         "unlimited questions"
+    )
+
+    private val QUESTION_STARTS = setOf("do", "does", "are", "will", "would", "can", "is", "did")
+    private val OTHER_PEOPLE = setOf("others", "other", "anyone", "anybody", "everyone", "everybody", "strangers")
+    private val VOICE_CHECK_VERBS = setOf("ignore", "listen", "answer", "respond", "follow", "obey")
+
+    private val OWNER_VOICE_SETUP_PHRASES = phrases(
+        "learn my voice",
+        "record my voice",
+        "set up my voice",
+        "setup my voice",
+        "save my voice",
+        "remember my voice",
+        "teach you my voice",
+        "change my voice print",
+        "my voice again"
+    )
+    private val OWNER_VOICE_ON_PHRASES = phrases(
+        "only answer my voice",
+        "only answer me",
+        "only listen to me",
+        "only listen to my voice",
+        "only respond to me",
+        "only my voice",
+        "check my voice",
+        "recognise my voice",
+        "recognize my voice"
+    )
+    private val OWNER_VOICE_OFF_PHRASES = phrases(
+        "answer everyone",
+        "listen to everyone",
+        "anyone can talk",
+        "stop checking my voice",
+        "do not check my voice",
+        "forget my voice",
+        "turn off voice check",
+        "turn off my voice check"
     )
 
     private val MONEY_WORDS = setOf(

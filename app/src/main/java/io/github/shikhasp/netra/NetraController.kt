@@ -31,6 +31,7 @@ import io.github.shikhasp.netra.core.location.LocationHelper
 import io.github.shikhasp.netra.core.location.LocationMode
 import io.github.shikhasp.netra.core.settings.NetraSettings
 import io.github.shikhasp.netra.core.settings.Prefs
+import io.github.shikhasp.netra.core.speech.MicRecorder
 import io.github.shikhasp.netra.core.speech.SpokenUnits
 import io.github.shikhasp.netra.core.speech.TtsManager
 import io.github.shikhasp.netra.core.speech.VoiceRecognizer
@@ -73,6 +74,9 @@ import io.github.shikhasp.netra.feature.nearby.NearbyCategories
 import io.github.shikhasp.netra.feature.nearby.NearbyPlace
 import io.github.shikhasp.netra.feature.nearby.NearbySearch
 import io.github.shikhasp.netra.feature.onboarding.OnboardingStep
+import io.github.shikhasp.netra.feature.ownervoice.OwnerCheck
+import io.github.shikhasp.netra.feature.ownervoice.OwnerVoice
+import io.github.shikhasp.netra.feature.ownervoice.VoicePrint
 import io.github.shikhasp.netra.feature.places.SavedPlace
 import io.github.shikhasp.netra.feature.places.SavedPlaces
 import io.github.shikhasp.netra.feature.plus.Khalti
@@ -103,6 +107,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -110,7 +115,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val TAG = "Netra"
 
@@ -377,6 +384,28 @@ class NetraController(
         private set
     var reduceNoise by mutableStateOf(prefs.reduceNoise)
         private set
+
+    private val ownerVoice = OwnerVoice(app, prefs)
+
+    /** "Only answer my voice" is on and a voice is set up. */
+    var ownerVoiceOn by mutableStateOf(ownerVoice.isChecking)
+        private set
+
+    /** The owner has recorded their voice. */
+    var ownerVoiceSetUp by mutableStateOf(ownerVoice.isSetUp)
+        private set
+
+    /** True while Netra is recording the owner's setup sentences; talking is paused. */
+    var voiceSetupRunning by mutableStateOf(false)
+        private set
+    private var voiceSetupJob: Job? = null
+
+    /** Turns in a row that didn't sound like the owner. */
+    private var strangerTurns = 0
+
+    /** Set when this phone's speech recognizer won't share its audio, so voices can't be checked. */
+    var voiceCheckBlocked by mutableStateOf(false)
+        private set
     var answerLength by mutableStateOf(AnswerLength.fromKey(prefs.answerLength))
         private set
 
@@ -493,6 +522,162 @@ class NetraController(
         )
     }
 
+    // ── Owner voice ─────────────────────────────────────────────────────────
+
+    /** From Settings: switch "Only answer my voice", setting it up first if needed. */
+    fun applyOwnerVoice(value: Boolean) {
+        if (!value) {
+            prefs.ownerVoiceCheck = false
+            ownerVoiceOn = false
+            say("Okay. I'll answer anyone who speaks. Your voice is still saved if you want it back.")
+            return
+        }
+        if (!ownerVoice.isSetUp) {
+            startVoiceSetup()
+            return
+        }
+        prefs.ownerVoiceCheck = true
+        ownerVoiceOn = true
+        say("Okay. I'll only follow your voice.")
+    }
+
+    /** Answers "do you ignore other people's voices?". */
+    private fun ownerVoiceStatus(): String = when {
+        ownerVoiceOn && voiceCheckBlocked ->
+            "I'd like to, but this phone's speech recognition won't let me hear your voice myself, " +
+                "so for now I answer anyone."
+
+        ownerVoiceOn ->
+            "Yes. I know your voice, and I ignore other people talking near the phone. " +
+                "If someone else gives me a command, I'll say it didn't sound like you. " +
+                "Asking for emergency help always works, whoever says it. To turn this off, say answer everyone."
+
+        ownerVoiceSetUp -> "Not right now. I know your voice, but I'm answering everyone. Say only answer my voice to turn the check on."
+
+        else -> "Not yet. I answer anyone who speaks. Say learn my voice, and after that I'll only follow you."
+    }
+
+    /** Forgets the owner's voice altogether. */
+    fun forgetOwnerVoice() {
+        ownerVoice.forget()
+        ownerVoiceOn = false
+        ownerVoiceSetUp = false
+        say("I've forgotten your voice. I'll answer anyone who speaks.")
+    }
+
+    /**
+     * Records three sentences and keeps them as the owner's voice. Each one
+     * is read out, then a beep, then Netra listens until the user pauses.
+     */
+    fun startVoiceSetup() {
+        if (voiceSetupRunning) return
+        if (!hasMic()) {
+            say("I need microphone access to learn your voice. Please allow it.") {
+                onRequestPermissions?.invoke(arrayOf(Manifest.permission.RECORD_AUDIO))
+            }
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            say("Checking your voice needs Android 13 or newer, so it won't work on this phone.")
+            return
+        }
+        if (!ownerVoice.isAvailable) {
+            say("The voice model isn't in this copy of Netra, so I can't learn your voice yet.")
+            return
+        }
+        cancelListening()
+        voiceSetupRunning = true
+        voiceSetupJob = scope.launch {
+            try {
+                runVoiceSetup()
+            } finally {
+                voiceSetupRunning = false
+            }
+        }
+    }
+
+    private suspend fun runVoiceSetup() {
+        sayAndWait(
+            "I'll learn your voice, so that I only follow you and not other people nearby. " +
+                "I'll read out three sentences. After each beep, say the sentence back to me in your normal voice."
+        )
+        val embeddings = mutableListOf<FloatArray>()
+        for ((index, sentence) in SETUP_SENTENCES.withIndex()) {
+            var embedding: FloatArray? = null
+            var tries = 0
+            while (embedding == null && tries < SETUP_TRIES) {
+                tries++
+                sayAndWait(if (tries == 1) "Sentence ${index + 1}. $sentence" else "Once more. $sentence")
+                delay(MIC_SETTLE_MS)
+                earcons.micOpen()
+                haptics.micOpen()
+                val audio = MicRecorder.recordSentence()
+                earcons.micClosed()
+                embedding = audio?.let { withContext(Dispatchers.Default) { ownerVoice.setupEmbedding(it) } }
+                if (embedding == null && tries < SETUP_TRIES) sayAndWait("I didn't hear enough of that.")
+            }
+            if (embedding == null) {
+                say("I couldn't hear you clearly enough. Try again somewhere quieter. Your old setting hasn't changed.")
+                return
+            }
+            embeddings += embedding
+        }
+        val print = VoicePrint(embeddings)
+        val consistency = print.consistency()
+        Log.d(TAG, "Voice setup: consistency ${"%.2f".format(consistency)}")
+        if (consistency < OwnerCheck.MIN_CONSISTENCY) {
+            say(
+                "Those recordings didn't sound alike, maybe because of noise or someone else talking. " +
+                    "Try again somewhere quieter. Your old setting hasn't changed."
+            )
+            return
+        }
+        ownerVoice.save(print)
+        ownerVoiceSetUp = true
+        ownerVoiceOn = true
+        strangerTurns = 0
+        haptics.confirm()
+        say(
+            "Done. I know your voice now, and I'll only follow you. " +
+                "If someone else talks to me, I'll ignore them. " +
+                "To change this, say answer everyone, or go to Settings, Ask Netra."
+        )
+    }
+
+    /** Says [text] and returns once it has been spoken, or after a while if speech never reports back. */
+    private suspend fun sayAndWait(text: String) {
+        withTimeoutOrNull(SAY_TIMEOUT_MS) {
+            suspendCancellableCoroutine { done ->
+                say(text) { if (done.isActive) done.resume(Unit) }
+            }
+        }
+    }
+
+    /** Lets the turn through if it was the owner; otherwise says so and drops it. */
+    private fun checkSpeaker(audio: ShortArray, candidates: List<String>, deliberate: Boolean) {
+        scope.launch {
+            val verdict = withContext(Dispatchers.Default) { ownerVoice.check(audio) }
+            if (verdict != OwnerCheck.Verdict.STRANGER) {
+                strangerTurns = 0
+                releaseHeldSpeech()
+                onSpeech(candidates, deliberate)
+                return@launch
+            }
+            strangerTurns++
+            Log.d(TAG, "Not the owner's voice, ignoring: $candidates")
+            releaseHeldSpeech()
+            haptics.error()
+            say(
+                if (strangerTurns < STRANGER_HINT_AFTER) {
+                    "That didn't sound like your voice, so I ignored it. If it was you, say it again."
+                } else {
+                    "That didn't sound like you either. If I keep missing your voice, " +
+                        "say learn my voice to record it again, or answer everyone to turn this off."
+                }
+            )
+        }
+    }
+
     fun applyHeadingGuidance(value: Boolean) {
         prefs.headingGuidance = value
         headingGuidance = value
@@ -594,8 +779,21 @@ class NetraController(
                     return@VoiceRecognizer
                 }
                 echoRetries = 0
-                releaseHeldSpeech()
-                onSpeech(candidates, deliberate)
+                val audio = recognizer?.lastTurnAudio()
+                if (ownerVoice.isChecking && audio != null && candidates.none(IntentRouter::isEmergency)) {
+                    checkSpeaker(audio, candidates, deliberate)
+                } else {
+                    releaseHeldSpeech()
+                    onSpeech(candidates, deliberate)
+                    if (ownerVoice.isChecking && recognizer?.canUseOwnAudio == false && !voiceCheckBlocked) {
+                        voiceCheckBlocked = true
+                        say(
+                            "By the way, this phone's speech recognition won't let me hear your voice myself, " +
+                                "so I can't check who is speaking. I'll answer anyone for now.",
+                            flush = false
+                        )
+                    }
+                }
             },
             onError = { code, _ ->
                 listenWatchdog?.cancel()
@@ -605,7 +803,8 @@ class NetraController(
                 onRecognitionError(code)
             },
             onPartial = { text -> partialText = text },
-            reduceNoise = { prefs.reduceNoise }
+            reduceNoise = { prefs.reduceNoise },
+            keepAudio = { ownerVoice.isChecking }
         )
 
         tts.whenReady {
@@ -688,6 +887,8 @@ class NetraController(
         earcons.release()
         llm.shutdown()
         currency?.close()
+        voiceSetupJob?.cancel()
+        ownerVoice.close()
     }
 
     /** How to tell the user to start talking, given how they drive the screen. */
@@ -755,6 +956,8 @@ class NetraController(
         // Holding the screen on the welcome page skips setup and goes
         // straight to talking, for people who can't see the buttons.
         if (onboardingStep != null) finishOnboarding(announce = false)
+        // Netra is recording the owner's voice; a press would talk over it.
+        if (voiceSetupRunning) return
         if (!hasMic()) {
             say("Netra needs microphone access to hear you. Please allow it.") {
                 onRequestPermissions?.invoke(arrayOf(Manifest.permission.RECORD_AUDIO))
@@ -1135,6 +1338,14 @@ class NetraController(
             }
 
             VoiceIntent.CANCEL_PLUS -> offerCancelPlus()
+
+            VoiceIntent.OWNER_VOICE_SETUP -> startVoiceSetup()
+
+            VoiceIntent.OWNER_VOICE_ON -> applyOwnerVoice(true)
+
+            VoiceIntent.OWNER_VOICE_OFF -> applyOwnerVoice(false)
+
+            VoiceIntent.OWNER_VOICE_STATUS -> say(ownerVoiceStatus())
 
             VoiceIntent.WEATHER -> tellWeather(routed.transcript.ifBlank { "What's the weather?" })
 
@@ -3173,6 +3384,26 @@ class NetraController(
 
         /** Pause between an announcement ending and the microphone opening. */
         private const val MIC_SETTLE_MS = 300L
+
+        /**
+         * Read out for the owner to repeat while Netra learns their voice.
+         * Like real commands, with Kathmandu names, and long enough (two to
+         * four seconds) for the speaker model.
+         */
+        private val SETUP_SENTENCES = listOf(
+            "Netra, take me to the nearest bus stop on the main road.",
+            "What is the weather like in Kathmandu this afternoon?",
+            "Please read this note and tell me how much money it is."
+        )
+
+        /** Longest any one setup announcement is waited for. */
+        private const val SAY_TIMEOUT_MS = 20_000L
+
+        /** Tries per setup sentence before giving up. */
+        private const val SETUP_TRIES = 3
+
+        /** After this many turns in a row that weren't the owner, explain how to fix it. */
+        private const val STRANGER_HINT_AFTER = 3
 
         /** Before listening for a yes or no; the question ends with a name, so an echo is harmless. */
         private const val REPLY_SETTLE_MS = 120L

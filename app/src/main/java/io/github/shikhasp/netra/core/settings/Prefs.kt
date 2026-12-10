@@ -60,6 +60,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_REDUCE_NOISE, false)
         set(value) = sp.edit().putBoolean(KEY_REDUCE_NOISE, value).apply()
 
+    /** The owner's voice print, from [io.github.shikhasp.netra.feature.ownervoice.VoicePrint.encode]. */
+    var ownerVoicePrint: String?
+        get() = sp.getString(KEY_OWNER_VOICE_PRINT, null)
+        set(value) = sp.edit().putString(KEY_OWNER_VOICE_PRINT, value).apply()
+
+    /** Only follow the owner's voice. */
+    var ownerVoiceCheck: Boolean
+        get() = sp.getBoolean(KEY_OWNER_VOICE_CHECK, false)
+        set(value) = sp.edit().putBoolean(KEY_OWNER_VOICE_CHECK, value).apply()
+
     /** "Passing Sanima Bank, on your right" while walking a route. */
     var landmarkCallouts: Boolean
         get() = sp.getBoolean(KEY_LANDMARK_CALLOUTS, true)
@@ -174,6 +184,8 @@ class Prefs(context: Context) {
         const val KEY_SAVED_PLACES = "saved_places"
         const val KEY_LANDMARK_CALLOUTS = "landmark_callouts"
         const val KEY_REDUCE_NOISE = "reduce_noise"
+        const val KEY_OWNER_VOICE_PRINT = "owner_voice_print"
+        const val KEY_OWNER_VOICE_CHECK = "owner_voice_check"
         const val KEY_NETRA_PLUS = "netra_plus"
         const val KEY_ANSWER_LENGTH = "answer_length"
     }

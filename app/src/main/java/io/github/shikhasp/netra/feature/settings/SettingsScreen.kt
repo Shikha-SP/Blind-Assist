@@ -82,6 +82,17 @@ fun SettingsScreen(
     onLandmarkCalloutsChange: (Boolean) -> Unit,
     reduceNoise: Boolean,
     onReduceNoiseChange: (Boolean) -> Unit,
+    /** "Only answer my voice" is on. */
+    ownerVoiceOn: Boolean,
+    /** The owner's voice has been recorded. */
+    ownerVoiceSetUp: Boolean,
+    /** Netra is recording the owner's voice right now. */
+    voiceSetupRunning: Boolean,
+    /** This phone's recognizer won't share its audio, so voices can't be checked. */
+    voiceCheckBlocked: Boolean,
+    onOwnerVoiceChange: (Boolean) -> Unit,
+    onSetUpOwnerVoice: () -> Unit,
+    onForgetOwnerVoice: () -> Unit,
     answerLength: AnswerLength,
     onAnswerLengthChange: (AnswerLength) -> Unit,
     /** One line about Netra Plus, like "You have 6 online answers left today." */
@@ -311,6 +322,32 @@ fun SettingsScreen(
                         checked = reduceNoise,
                         onCheckedChange = onReduceNoiseChange
                     )
+                    GroupDivider()
+                    ToggleRow(
+                        title = "Only answer my voice",
+                        subtitle = when {
+                            voiceSetupRunning -> "Learning your voice now. Follow the spoken instructions"
+                            voiceCheckBlocked -> "Not working on this phone: its speech recognition won't share your voice with Netra"
+                            ownerVoiceSetUp -> "Netra ignores other people talking near the phone. Your voice stays on this phone"
+                            else -> "Netra learns your voice from three sentences, then ignores other people. Needs Android 13 or newer"
+                        },
+                        checked = ownerVoiceOn,
+                        onCheckedChange = onOwnerVoiceChange
+                    )
+                    if (ownerVoiceSetUp && !voiceSetupRunning) {
+                        GroupDivider()
+                        ActionRow(
+                            title = "Record my voice again",
+                            subtitle = "If Netra often says it didn't recognise you",
+                            onClick = onSetUpOwnerVoice
+                        )
+                        GroupDivider()
+                        ActionRow(
+                            title = "Forget my voice",
+                            subtitle = "Deletes your saved voice from this phone",
+                            onClick = onForgetOwnerVoice
+                        )
+                    }
                     GroupDivider()
                     ToggleRow(
                         title = "Online answers",
