@@ -41,6 +41,7 @@ import io.github.shikhasp.netra.feature.navigation.NavigationScreen
 import io.github.shikhasp.netra.feature.onboarding.OnboardingScreen
 import io.github.shikhasp.netra.feature.onboarding.OnboardingStep
 import io.github.shikhasp.netra.feature.places.SavedPlacesScreen
+import io.github.shikhasp.netra.feature.plus.KhaltiCheckout
 import io.github.shikhasp.netra.feature.plus.PlusScreen
 import io.github.shikhasp.netra.feature.plus.statusLine
 import io.github.shikhasp.netra.feature.settings.PermissionItem
@@ -86,15 +87,21 @@ class MainActivity : ComponentActivity() {
                     uri?.let(netra::setEmergencyContact)
                 }
 
+                val khaltiCheckout = rememberLauncherForActivityResult(KhaltiCheckout.Pay()) { returnUrl ->
+                    netra.onKhaltiReturned(returnUrl)
+                }
+
                 DisposableEffect(netra) {
                     netra.onRequestPermissions = { permissionLauncher.launch(it) }
                     netra.onPickContact = { contactPicker.launch(Unit) }
+                    netra.onPayWithKhalti = { khaltiCheckout.launch(it) }
                     netra.start()
                     val debugHook = if (BuildConfig.DEBUG) registerDebugSpeech(netra) else null
                     onDispose {
                         debugHook?.let { unregisterReceiver(it) }
                         netra.onRequestPermissions = null
                         netra.onPickContact = null
+                        netra.onPayWithKhalti = null
                         netra.stop()
                     }
                 }
@@ -396,7 +403,9 @@ private fun MainScreens(netra: NetraController, screenReaderOn: Boolean) {
                     onCancelPlus = netra::cancelPlusTapped,
                     onBack = { netra.selectOption(MenuOption.SETTINGS) },
                     modifier = padding,
-                    onReadAloud = readAloud
+                    onReadAloud = readAloud,
+                    paysWithKhalti = netra.paysWithKhalti,
+                    paying = netra.khaltiBusy
                 )
 
                 MenuOption.SETTINGS -> SettingsScreen(

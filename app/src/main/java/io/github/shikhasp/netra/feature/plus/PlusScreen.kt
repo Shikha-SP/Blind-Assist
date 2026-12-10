@@ -54,6 +54,10 @@ fun PlusScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onReadAloud: ((String) -> Unit)? = null,
+    /** Plus is paid for with Khalti rather than given away as a demo. */
+    paysWithKhalti: Boolean = false,
+    /** A Khalti payment is being started or checked. */
+    paying: Boolean = false,
 ) {
     val d = NetraTheme.dimens
     val c = NetraTheme.colors
@@ -92,11 +96,19 @@ fun PlusScreen(
 
         when {
             !status.isPlus -> NetraButton(
-                "Get Netra Plus, ${NetraPlus.PRICE}",
-                onGetPlus,
+                when {
+                    paying -> "Talking to Khalti…"
+                    paysWithKhalti -> "Pay with Khalti, ${NetraPlus.PRICE}"
+                    else -> "Get Netra Plus, ${NetraPlus.PRICE}"
+                },
+                { if (!paying) onGetPlus() },
                 Modifier.fillMaxWidth(),
                 icon = NetraIcons.Star,
-                spokenLabel = "Get Netra Plus, ${NetraPlus.PRICE}. Demo, no money is taken."
+                spokenLabel = when {
+                    paying -> "Talking to Khalti. Please wait."
+                    paysWithKhalti -> "Get Netra Plus, ${NetraPlus.PRICE}, paid with Khalti. Test mode, no real money is taken."
+                    else -> "Get Netra Plus, ${NetraPlus.PRICE}. Demo, no money is taken."
+                }
             )
 
             !status.cancelled -> NetraButton(
@@ -108,7 +120,13 @@ fun PlusScreen(
             )
         }
         Text(
-            "Demo for the project: no money is taken. Cancelling keeps Plus until the end of the month you paid for.",
+            if (paysWithKhalti) {
+                "Paid through Khalti's test mode, for the project: on Khalti's page use Khalti ID " +
+                    "${Khalti.TEST_ID}, MPIN ${Khalti.TEST_MPIN} and code ${Khalti.TEST_OTP}. No real money is taken. " +
+                    "Cancelling keeps Plus until the end of the month you paid for."
+            } else {
+                "Demo for the project: no money is taken. Cancelling keeps Plus until the end of the month you paid for."
+            },
             style = MaterialTheme.typography.bodyMedium,
             color = c.textSecondary
         )

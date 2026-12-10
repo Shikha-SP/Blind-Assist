@@ -75,6 +75,8 @@ import io.github.shikhasp.netra.feature.nearby.NearbySearch
 import io.github.shikhasp.netra.feature.onboarding.OnboardingStep
 import io.github.shikhasp.netra.feature.places.SavedPlace
 import io.github.shikhasp.netra.feature.places.SavedPlaces
+import io.github.shikhasp.netra.feature.plus.Khalti
+import io.github.shikhasp.netra.feature.plus.KhaltiClient
 import io.github.shikhasp.netra.feature.plus.NetraPlus
 import io.github.shikhasp.netra.feature.plus.PlusDifferences
 import io.github.shikhasp.netra.feature.plus.PlusStatus
@@ -177,6 +179,25 @@ class NetraController(
 
     /** Waiting for a yes or no about buying (true) or cancelling (false) Netra Plus. */
     private var pendingPlus: Boolean? = null
+
+    /** Pays for Netra Plus. Without a key, Plus is a free demo. */
+    private val khalti = KhaltiClient()
+
+    /** Whether Netra Plus is paid for with Khalti, for the Plus screen. */
+    val paysWithKhalti: Boolean get() = khalti.isConfigured
+
+    /** True while a Khalti payment is being started or checked. */
+    var khaltiBusy by mutableStateOf(false)
+        private set
+
+    /** The payment open on Khalti's page, until it is confirmed. */
+    private var khaltiPidx: String? = null
+
+    /** Payments already turned into Plus, so one can't count twice. */
+    private val khaltiDone = mutableSetOf<String>()
+
+    /** Opens Khalti's payment page at the given address. Set by MainActivity. */
+    var onPayWithKhalti: ((String) -> Unit)? = null
 
     init {
         gemini.answerLength = AnswerLength.fromKey(prefs.answerLength)
@@ -2422,10 +2443,24 @@ class NetraController(
             say(statusLine(status))
             return
         }
+        // A payment was left open: if it went through after all, that's the answer.
+        if (khaltiPidx != null && khalti.isConfigured) {
+            recheckKhalti { askToBuyPlus() }
+            return
+        }
+        askToBuyPlus()
+    }
+
+    private fun askToBuyPlus() {
         pendingPlus = true
+        val paying = when {
+            !khalti.isConfigured -> "This is a demo, so no money is taken."
+            khalti.isSandbox -> "You'd pay with Khalti, in its test mode, so no real money is taken."
+            else -> "You'd pay with Khalti."
+        }
         ask(
             "Netra Plus gives you unlimited online answers, for ${NetraPlus.PRICE}. Everything else in Netra " +
-                "stays free. This is a demo, so no money is taken. Do you want to get it?",
+                "stays free. $paying Do you want to get it?",
             Awaiting.NOTHING
         )
     }
@@ -2445,10 +2480,138 @@ class NetraController(
     }
 
     private fun buyPlus() {
+        if (khalti.isConfigured) {
+            payWithKhalti()
+            return
+        }
+        turnOnPlus()
+    }
+
+    private fun turnOnPlus(receipt: String = "") {
         plus.subscribe(today())
         plusVersion++
         haptics.arrived()
-        say("Netra Plus is on until ${plusStatus().until}. Thank you!")
+        say("${receipt}Netra Plus is on until ${plusStatus().until}. Thank you!")
+    }
+
+    /**
+     * Starts a Khalti payment and opens Khalti's page. Its page is read by
+     * the screen reader like any website, so Netra first says what the page
+     * will ask for, and in test mode which test account to use.
+     */
+    private fun payWithKhalti() {
+        if (khaltiBusy) return
+        khaltiBusy = true
+        currentScreen = MenuOption.PLUS
+        say("Opening Khalti.")
+        scope.launch {
+            val started = khalti.start(
+                amountPaisa = Khalti.PLUS_PRICE_PAISA,
+                orderId = "netra-plus-${System.currentTimeMillis()}",
+                orderName = "Netra Plus, 30 days"
+            )
+            khaltiBusy = false
+            when (started) {
+                is KhaltiClient.Result.Failed -> {
+                    haptics.error()
+                    say(
+                        if (started.offline) {
+                            "I couldn't reach Khalti. Check your internet connection and try again. Nothing was charged."
+                        } else {
+                            "Khalti wouldn't start the payment, so nothing was charged. It said: ${started.reason}"
+                        }
+                    )
+                }
+
+                is KhaltiClient.Result.Ok -> {
+                    khaltiPidx = started.value.pidx
+                    val guide = if (khalti.isSandbox) {
+                        " This is Khalti's test mode. For the Khalti ID, enter ${spell(Khalti.TEST_ID)}. " +
+                            "For the MPIN, ${spell(Khalti.TEST_MPIN)}. For the code, ${spell(Khalti.TEST_OTP)}."
+                    } else {
+                        ""
+                    }
+                    say(
+                        "Khalti's payment page is opening. It's Khalti's page, not Netra's: your screen reader " +
+                            "will read it. It asks for your Khalti ID, then your MPIN, then a code sent to your phone.$guide " +
+                            "When you're done, I'll tell you if it worked."
+                    ) { onPayWithKhalti?.invoke(started.value.paymentUrl) }
+                }
+            }
+        }
+    }
+
+    /** Checks a payment left open; turns Plus on if it was paid, otherwise forgets it and carries on. */
+    private fun recheckKhalti(otherwise: () -> Unit) {
+        val pidx = khaltiPidx ?: return otherwise()
+        khaltiBusy = true
+        scope.launch {
+            val checked = khalti.check(pidx)
+            khaltiBusy = false
+            val paid = (checked as? KhaltiClient.Result.Ok)?.value?.status == Khalti.Status.COMPLETED
+            if (paid && pidx !in khaltiDone) {
+                khaltiDone += pidx
+                khaltiPidx = null
+                turnOnPlus(receipt = "Your Khalti payment went through. ")
+            } else {
+                if (checked is KhaltiClient.Result.Ok) khaltiPidx = null
+                otherwise()
+            }
+        }
+    }
+
+    /** Digits one by one, so "9800000001" isn't read as a large number. */
+    private fun spell(digits: String): String = digits.toList().joinToString(" ")
+
+    /**
+     * Back from Khalti's page. [returnUrl] is where the page went when it
+     * finished, or null if the user left it. Either way Khalti is asked
+     * directly what happened, since only its answer can be trusted.
+     */
+    fun onKhaltiReturned(returnUrl: String?) {
+        val returned = returnUrl?.let(Khalti::parseReturn)
+        val pidx = returned?.pidx ?: khaltiPidx ?: return
+        if (pidx in khaltiDone) return
+        khaltiBusy = true
+        scope.launch {
+            val checked = khalti.check(pidx)
+            khaltiBusy = false
+            if (checked is KhaltiClient.Result.Failed) {
+                say(
+                    "I couldn't check the payment with Khalti just now. If you paid, say Netra Plus in a moment " +
+                        "and I'll check again."
+                )
+                return@launch
+            }
+            val result = (checked as KhaltiClient.Result.Ok).value
+            Log.d(TAG, "Khalti payment $pidx: ${result.status}, transaction ${result.transactionId}")
+            when (result.status) {
+                Khalti.Status.COMPLETED -> {
+                    khaltiDone += pidx
+                    khaltiPidx = null
+                    turnOnPlus(receipt = "Payment received by Khalti. ")
+                }
+
+                Khalti.Status.PENDING -> if (returnUrl == null) {
+                    khaltiPidx = null
+                    say("You left Khalti's page before paying, so nothing was charged.")
+                } else {
+                    say("Khalti is still processing the payment. Say Netra Plus in a minute and I'll check again.")
+                }
+
+                Khalti.Status.CANCELED -> {
+                    khaltiPidx = null
+                    say("The payment was cancelled on Khalti's page. Nothing was charged.")
+                }
+
+                Khalti.Status.EXPIRED -> {
+                    khaltiPidx = null
+                    say("The payment took too long and expired. Nothing was charged. You can try again.")
+                }
+
+                else -> say("Khalti says the payment didn't go through. Nothing was charged.")
+            }
+        }
     }
 
     private fun cancelPlus() {

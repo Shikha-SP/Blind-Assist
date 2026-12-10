@@ -32,6 +32,9 @@ android {
         // Online answers, see docs/setup.md.
         buildConfigField("String", "GEMINI_API_KEY", "\"${secret("GEMINI_API_KEY")}\"")
         buildConfigField("String", "GEMINI_MODEL", "\"${secret("GEMINI_MODEL", "gemini-3.5-flash-lite")}\"")
+        // Khalti, for paying for Netra Plus. Leave the key out and Plus stays a free demo.
+        buildConfigField("String", "KHALTI_SECRET_KEY", "\"${secret("KHALTI_SECRET_KEY")}\"")
+        buildConfigField("String", "KHALTI_BASE_URL", "\"${secret("KHALTI_BASE_URL", "https://dev.khalti.com/api/v2/")}\"")
     }
 
     buildTypes {

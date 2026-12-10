@@ -54,6 +54,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Netra">
         <activity
+            android:name=".feature.plus.KhaltiCheckout"
+            android:exported="false"
+            android:label="Pay with Khalti"
+            android:theme="@style/Theme.Netra" />
+
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"

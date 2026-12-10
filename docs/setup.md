@@ -84,6 +84,31 @@ products; audio is never sent.
 
 To see what's happening: `adb logcat -s GeminiAssistant CommandProcessor`.
 
+## Khalti (paying for Netra Plus)
+
+Optional. Without a key, Netra Plus is a free demo. With one, "Get Netra
+Plus" pays through Khalti's ePayment gateway, in its sandbox, where nothing
+is real money.
+
+1. Sign up as a merchant at <https://test-admin.khalti.com> (the sandbox
+   login code is `987654`).
+2. Copy the **live secret key** shown there (in the sandbox it is a test key
+   despite the name) into `local.properties`:
+
+   ```properties
+   KHALTI_SECRET_KEY=paste-your-key-here
+   ```
+
+3. Sync Gradle and run. On Khalti's page use Khalti ID `9800000001`, MPIN
+   `1111` and code `987654`; Netra reads these out too. The price is under
+   Khalti's Rs 999 test limit.
+
+A secret key inside an app is only acceptable for a test account: a real
+Netra would start and check payments from its own server. Set
+`KHALTI_BASE_URL` only to point at Khalti's live API.
+
+To see what's happening: `adb logcat -s Khalti Netra`.
+
 ## FunctionGemma model
 
 The FunctionGemma bundle (~300 MB) is too large for the APK and is not in Git.
